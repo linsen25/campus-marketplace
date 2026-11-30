@@ -5,14 +5,12 @@ import {
   CircleCheck,
   ListFilter,
   Package,
-  Plus,
   Search,
   X,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
-import ShiningButton from '@/components/animata/button/shining-button'
 import FilterInteraction from '@/components/filter-interaction'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { ProductCostDialog } from '@/components/shops/shop-costs-manager'
@@ -25,6 +23,7 @@ import { ExpandableCard } from '@/components/velora/expandable-card'
 import { useContentReveal } from '@/components/ui/content-reveal'
 import { LocalTabContent } from '@/components/ui/local-tab-content'
 import { ListingSkeletonGrid } from '@/components/ui/workspace-skeletons'
+import { downloadProductImportTemplate } from '@/lib/product-import-csv'
 import { listingCategories } from '@/lib/listing-metadata'
 import {
   deleteListing,
@@ -38,12 +37,13 @@ import { Favorites } from './favorites'
 import listingColumns from './favorites.module.css'
 import { ListingConfirmation } from './listing-confirmation'
 import { ListingCreationSheet } from './listing-creation-sheet'
+import { ProductActionDropdown } from './product-action-dropdown'
+import { ProductImportDialog } from './product-import-dialog'
 import type { ListingLeaveGuard } from './listing-form'
 import { ListingSortFilter } from './listing-sort-filter'
 import styles from './listing-workspace.module.css'
 import type { MarketFilterValues } from './market-filter'
 import { useMarketplaceSession } from './marketplace-session'
-import { ResaleManagementCard } from './resale-management-card'
 import { PublishedListingDetails } from './published-listing-details'
 import resaleStyles from './resale-management.module.css'
 import shopStyles from './shop-management.module.css'
@@ -126,6 +126,8 @@ function ManagementTools({
   onSort,
   onFilter,
   onCreate,
+  onImport,
+  onDownloadTemplate,
   search,
   onSearch,
   tab,
@@ -139,6 +141,8 @@ function ManagementTools({
   onSort: (sort: string) => void
   onFilter: (values: MarketFilterValues) => void
   onCreate: () => void
+  onImport: () => void
+  onDownloadTemplate: () => void
   tab: number
   onTab: (tab: number) => void
 }) {
@@ -213,37 +217,12 @@ function ManagementTools({
         onSort={onSort}
         onFilter={onFilter}
       />
-      {channel === 'resale' ? (
-        <ShiningButton
-          size="compact"
-          variant="purple"
-          showArrow={false}
-          onClick={onCreate}
-        >
-          <span className={resaleStyles.createContent}>
-            <Plus size={16} aria-hidden={true} />
-            <span className={resaleStyles.fullCreateLabel}>Create Resale</span>
-            <span className={resaleStyles.compactCreateLabel}>Create</span>
-          </span>
-        </ShiningButton>
-      ) : (
-        <ShiningButton
-          size="compact"
-          variant="green"
-          showArrow={false}
-          onClick={onCreate}
-        >
-          <span className={resaleStyles.createContent}>
-            <Plus size={16} aria-hidden={true} />
-            <span className={resaleStyles.fullCreateLabel}>
-              Add Shop Product
-            </span>
-            <span className={resaleStyles.compactCreateLabel}>
-              Add Shop Product
-            </span>
-          </span>
-        </ShiningButton>
-      )}
+      <ProductActionDropdown
+        channel={channel as 'resale' | 'shop'}
+        onCreate={onCreate}
+        onImport={onImport}
+        onDownloadTemplate={onDownloadTemplate}
+      />
     </div>
   )
 }
@@ -389,11 +368,14 @@ function OwnerListings({
   onSelect,
   onGuardChange,
   demoProducts,
+  onShopSetupRequired,
 }: {
   page: string
   demoProducts?: Listing[]
   onSelect: (page: string) => void
   onGuardChange: (guard: ListingLeaveGuard | null) => void
+  /** The Home shell supplies this only for a trusted Trial awaiting Provision. */
+  onShopSetupRequired?: () => void
 }) {
   const [items, setItems] = useState<Listing[]>([])
   const [tab, setTab] = useState(0)
@@ -419,6 +401,7 @@ function OwnerListings({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [importOpen, setImportOpen] = useState(false)
   const pending = useRef(false)
   const version = useRef(0)
   const scope = listingScope(page)
@@ -436,6 +419,15 @@ function OwnerListings({
     'create-shop-listing',
   ].includes(page)
   const [creationOpen, setCreationOpen] = useState(creationPage)
+
+  const requestShopAction = (action: 'create' | 'import') => {
+    if (channel === 'shop' && onShopSetupRequired) {
+      onShopSetupRequired()
+      return
+    }
+    if (action === 'create') setCreationOpen(true)
+    else setImportOpen(true)
+  }
 
   useEffect(() => {
     setCreationOpen(creationPage)
@@ -631,7 +623,7 @@ function OwnerListings({
       aria-label={scope.label}
       data-management-channel={channel}
     >
-      {shopStats && (
+      {shopStats && !loading && !error && (
         <div className={shopStyles.stats} aria-label="Product statistics">
           <div>
             <span className={shopStyles.statIcon} data-tone="purple">
@@ -685,7 +677,12 @@ function OwnerListings({
             setApplied(values)
             setShopPage(1)
           }}
-          onCreate={() => setCreationOpen(true)}
+          onCreate={() => requestShopAction('create')}
+          onImport={() => requestShopAction('import')}
+          onDownloadTemplate={() => {
+            downloadProductImportTemplate(channel)
+            setNotice('CSV template downloaded')
+          }}
           onSearch={(value) => {
             setSearch(value)
             setShopPage(1)
@@ -705,7 +702,12 @@ function OwnerListings({
             search={search}
             onSort={setSort}
             onFilter={setApplied}
-            onCreate={() => setCreationOpen(true)}
+            onCreate={() => requestShopAction('create')}
+            onImport={() => requestShopAction('import')}
+            onDownloadTemplate={() => {
+              downloadProductImportTemplate(channel)
+              setNotice('CSV template downloaded')
+            }}
             onSearch={setSearch}
             tab={tab}
             onTab={setTab}
@@ -737,44 +739,28 @@ function OwnerListings({
             {managementEmptyMessage(channel, tab, applied, search)}
           </WorkspaceEmpty>
         )}
-        {channel === 'shop' ? (
-          <div className={reveal} hidden={!visible.length}>
-            <ShopProductTable
-              items={visible}
-              demo={showShopDemo}
-              onPreview={(listing, trigger) => {
-                setPreviewReturnFocus(trigger)
-                setPreview(listing)
-              }}
-              onCost={setCostProduct}
-              onInventory={setInventoryProduct}
-              onEdit={setEdit}
-              onDelete={(listing) => {
-                setError('')
-                setConfirmation({ listing, action: 'delete' })
-              }}
-              onMarkSold={(listing) => {
-                setError('')
-                setConfirmation({ listing, action: 'sold' })
-              }}
-            />
-          </div>
-        ) : (
-          <div className={`${gridClass} ${reveal}`} hidden={!visible.length}>
-            {visible.map((listing) => (
-              <ResaleManagementCard
-                key={listing.id}
-                listing={listing}
-                channel={channel}
-                onEdit={() => setEdit(listing)}
-                onDelete={() => {
-                  setError('')
-                  setConfirmation({ listing, action: 'delete' })
-                }}
-              />
-            ))}
-          </div>
-        )}
+        <div className={reveal} hidden={!visible.length || Boolean(error)}>
+          <ShopProductTable
+            channel={channel}
+            items={visible}
+            demo={showShopDemo}
+            onPreview={(listing, trigger) => {
+              setPreviewReturnFocus(trigger)
+              setPreview(listing)
+            }}
+            onCost={setCostProduct}
+            onInventory={setInventoryProduct}
+            onEdit={setEdit}
+            onDelete={(listing) => {
+              setError('')
+              setConfirmation({ listing, action: 'delete' })
+            }}
+            onMarkSold={(listing) => {
+              setError('')
+              setConfirmation({ listing, action: 'sold' })
+            }}
+          />
+        </div>
         {channel === 'shop' && filtered.length > shopPageSize && (
           <nav className={shopStyles.pagination} aria-label="Product pages">
             <button
@@ -855,6 +841,19 @@ function OwnerListings({
             onClose={closeCreation}
             onSaved={saved}
             onGuardChange={onGuardChange}
+          />
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {importOpen && (
+          <ProductImportDialog
+            channel={channel}
+            onClose={() => setImportOpen(false)}
+            onTemplateDownloaded={() => setNotice('CSV template downloaded')}
+            onImported={() => {
+              setNotice('Imported products were published.')
+              void load()
+            }}
           />
         )}
       </AnimatePresence>

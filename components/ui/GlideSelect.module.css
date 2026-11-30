@@ -350,3 +350,31 @@
   max-height: var(--gs-list-height, 220px);
   overscroll-behavior: contain;
 }
+
+/* UU-RESALE-DETAILS-DROPDOWN-FIX-20261120
+   Resale creation/edit only: reveal options at their final coordinates.
+   Keep menu opacity animation; avoid nested vertical glides and scaling
+   which make the selection check appear to shift when opening. */
+:global([data-listing-channel='resale']) .glide-select__menu {
+  transform: translateY(0) scale(1);
+  transition: opacity var(--gs-pop) var(--gs-ease-out);
+}
+
+:global([data-listing-channel='resale']) .glide-select__list,
+:global([data-listing-channel='resale']) .glide-select__option {
+  transform: none;
+  transition-property: opacity, background-color;
+  transition-duration: var(--dropdown-content-enter), 150ms;
+  transition-timing-function: var(--gs-ease-out), ease;
+  transition-delay: 0ms, 0ms;
+}
+
+:global([data-listing-channel='resale'])
+  .glide-select__menu[data-state='closing']
+  .glide-select__list,
+:global([data-listing-channel='resale'])
+  .glide-select__menu[data-state='closing']
+  .glide-select__option {
+  transform: none;
+  transition-delay: 0ms, 0ms;
+}

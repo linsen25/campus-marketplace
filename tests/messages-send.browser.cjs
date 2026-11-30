@@ -176,12 +176,12 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE)
       await history.evaluate((el) => {
         el.scrollTop = 0
       })
-      assert(await send.isDisabled())
+      assert(await send.isEnabled())
       await send.evaluate((el) => el.click())
       assert.equal(await rows.count(), 24)
       assert.equal(await history.evaluate((el) => el.scrollTop), 0)
       await input.fill('   ')
-      assert(await send.isDisabled())
+      assert(await send.isEnabled())
       await send.evaluate((el) => el.click())
       await input.press('Enter')
       assert.equal(await rows.count(), 24)
@@ -262,7 +262,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE)
       await input.fill('')
       await page.waitForTimeout(900)
       assert.equal(await send.getAttribute('data-state'), 'idle')
-      assert(await send.isDisabled())
+      assert(await send.isEnabled())
       const states = await page.evaluate(() => window.sendStates)
       assert(
         states.includes('loading') &&

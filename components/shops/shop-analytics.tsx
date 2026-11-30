@@ -757,8 +757,10 @@ function RealCoverage({ data }: { data: RealShopAnalysis }) {
 
 function LiveAnalysisFrame({
   headerActionsTarget,
+  analyticsEnabled,
 }: {
   headerActionsTarget?: HTMLElement | null
+  analyticsEnabled: boolean
 }) {
   const [wide, setWide] = useState(false)
   useEffect(() => {
@@ -770,7 +772,7 @@ function LiveAnalysisFrame({
   }, [])
   const reduced = useReducedMotion()
   return (
-    <RealShopAnalysisView>
+    <RealShopAnalysisView analyticsEnabled={analyticsEnabled}>
       {(state) => (
         <motion.section
           className={styles.page}
@@ -797,9 +799,22 @@ function LiveAnalysisFrame({
             />
           )}
           {state.error && (
-            <div className={styles.empty} role="alert">
-              {state.error}
-              <ShiningButton onClick={() => state.retry()}>Retry</ShiningButton>
+            <div
+              className={styles.empty}
+              role="status"
+              aria-label="Shop analytics could not be loaded"
+            >
+              <p>{state.error}</p>
+              {analyticsEnabled && (
+                <ShiningButton
+                  size="compact"
+                  variant="purple"
+                  showArrow={false}
+                  onClick={() => state.retry()}
+                >
+                  Retry
+                </ShiningButton>
+              )}
             </div>
           )}
           {state.data && !state.loading && !state.error && (
@@ -833,9 +848,16 @@ function LiveAnalysisFrame({
   )
 }
 
-export function ShopAnalysis(props: Parameters<typeof DemoShopAnalysis>[0]) {
+export function ShopAnalysis(
+  props: Parameters<typeof DemoShopAnalysis>[0] & { analyticsEnabled?: boolean }
+) {
   if (props.loadDemo || props.demoAccess) return <DemoShopAnalysis {...props} />
-  return <LiveAnalysisFrame headerActionsTarget={props.headerActionsTarget} />
+  return (
+    <LiveAnalysisFrame
+      headerActionsTarget={props.headerActionsTarget}
+      analyticsEnabled={props.analyticsEnabled ?? true}
+    />
+  )
 }
 
 function DemoShopAnalysis({
@@ -930,9 +952,17 @@ function DemoShopAnalysis({
       </DateRangePlacement>
       <>
         {error && (
-          <div className={styles.empty} role="alert">
-            {error}
-            <ShiningButton onClick={() => setRetry((v) => v + 1)}>
+          <div
+            className={styles.empty}
+            role="status"
+            aria-label="Shop analytics could not be loaded"
+          >
+            <ShiningButton
+              size="compact"
+              variant="purple"
+              showArrow={false}
+              onClick={() => setRetry((v) => v + 1)}
+            >
               Retry
             </ShiningButton>
           </div>

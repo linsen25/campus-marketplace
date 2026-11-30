@@ -27,6 +27,7 @@ export default function MultiStepForm({
   disabled = false,
   embedded = false,
   contentSizedDesktop = false,
+  offerTheme,
 }: {
   steps: WizardStep[]
   onContinue: (step: number) => Promise<boolean>
@@ -35,6 +36,7 @@ export default function MultiStepForm({
   disabled?: boolean
   embedded?: boolean
   contentSizedDesktop?: boolean
+  offerTheme?: 'shop' | 'resale'
 }) {
   const [currentStep, setCurrentStep] = useState(0)
   const [continuing, setContinuing] = useState(false)
@@ -120,12 +122,12 @@ export default function MultiStepForm({
                 <h2 ref={heading} tabIndex={-1}>
                   {steps[currentStep].title}
                 </h2>
-                <p>{steps[currentStep].description}</p>
+                {!offerTheme && <p>{steps[currentStep].description}</p>}
               </div>
               <div
                 className={styles.progress}
                 role="progressbar"
-                aria-label="Listing creation progress"
+                aria-label={offerTheme ? "Offer progress" : "Listing creation progress"}
                 aria-valuemin={1}
                 aria-valuemax={steps.length}
                 aria-valuenow={currentStep + 1}
@@ -138,6 +140,12 @@ export default function MultiStepForm({
                 ))}
               </div>
             </header>
+            {offerTheme && (
+              <div className={styles.offerStepStrip}>
+                <span className={styles.offerStepNumber} aria-hidden="true">{currentStep + 1}</span>
+                <span><strong>Step {currentStep + 1} of {steps.length}</strong>{' · '}{steps[currentStep].description.split(' · ').slice(1).join(' · ')}</span>
+              </div>
+            )}
             <motion.div
               animate={{ height: bounds.height > 0 ? bounds.height : 'auto' }}
               ref={scrollRegion}
@@ -178,7 +186,8 @@ export default function MultiStepForm({
             </motion.div>
             <footer className={styles.footer}>
               <ShiningButton
-                variant="purple"
+                variant={offerTheme === 'shop' ? 'green' : 'purple'}
+                showArrow={!offerTheme}
                 desktopAppearance
                 arrowDirection="left"
                 disabled={currentStep === 0 || disabled || continuing}
@@ -195,7 +204,8 @@ export default function MultiStepForm({
                 </span>
               ) : (
                 <ShiningButton
-                  variant="purple"
+                  variant={offerTheme === 'shop' ? 'green' : 'purple'}
+                  showArrow={!offerTheme}
                   desktopAppearance
                   disabled={disabled || continuing}
                   loading={continuing}

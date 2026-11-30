@@ -24,8 +24,9 @@ const plans = {
     features: [
       'Your own storefront',
       'Product & inventory management',
+      'Product search & filters',
       'Customer reviews',
-      'Sales analytics',
+      'Basic sales analytics',
       'Billing & sales records',
     ],
   },
@@ -34,6 +35,8 @@ const plans = {
     subtitle: 'Grow your shop',
     features: [
       'Everything in Plus',
+      'Advanced product insights',
+      'Revenue distribution & top sellers',
       'Featured Shop promotion',
       'Promotion performance analytics',
     ],
@@ -59,6 +62,8 @@ export default function PricingCard({
   trialPreview = false,
   purchaseUnavailable = false,
   onPreviewNotice,
+  onClaimTrial,
+  onCheckout,
 }: {
   trialEligibility?: ShopTrialEligibility
   /** Visual prototype only; does not assert eligibility or grant access. */
@@ -69,6 +74,13 @@ export default function PricingCard({
   purchaseUnavailable?: boolean
   /** Development-only completion feedback; never calls payment or Trial APIs. */
   onPreviewNotice?: (message: string) => void
+  /** Server-authorized Trial claim; no plan, price, or provider fields leave this UI. */
+  onClaimTrial?: () => Promise<void>
+  /** Server-authorized checkout only; no price or provider ID leaves this UI. */
+  onCheckout?: (input: {
+    tier: keyof typeof plans
+    billingTerm: 'one_month' | 'auto_renew'
+  }) => Promise<void>
 }) {
   const id = useId()
   const reduced = useReducedMotion()
@@ -77,6 +89,7 @@ export default function PricingCard({
   const [pendingPreview, setPendingPreview] = useState<
     'checkout' | 'trial' | null
   >(null)
+  const [checkoutError, setCheckoutError] = useState('')
   const previewTimer = useRef<ReturnType<typeof setTimeout>>()
   const plan = plans[selectedPlan]
   const price = billingPrices[selectedPlan][billingMode]
@@ -101,6 +114,41 @@ export default function PricingCard({
           : 'Checkout is not connected yet.'
       )
     }, 450)
+  }
+  async function checkout() {
+    if (!onCheckout || pendingPreview) return
+    setCheckoutError('')
+    setPendingPreview('checkout')
+    try {
+      await onCheckout({
+        tier: selectedPlan,
+        billingTerm: billingMode === 'auto' ? 'auto_renew' : 'one_month',
+      })
+    } catch (error) {
+      setCheckoutError(
+        error instanceof Error
+          ? error.message
+          : 'Shop Billing checkout is unavailable. Please retry.'
+      )
+    } finally {
+      setPendingPreview(null)
+    }
+  }
+  async function claimTrial() {
+    if (!onClaimTrial || pendingPreview) return
+    setCheckoutError('')
+    setPendingPreview('trial')
+    try {
+      await onClaimTrial()
+    } catch (error) {
+      setCheckoutError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to start the Shop Trial. Please retry.'
+      )
+    } finally {
+      setPendingPreview(null)
+    }
   }
   return (
     <LayoutGroup id={id}>
@@ -261,12 +309,10 @@ export default function PricingCard({
                 variant="green"
                 showArrow={false}
                 disabled={
-                  !interactivePreview ||
-                  purchaseUnavailable ||
-                  Boolean(pendingPreview)
+                  !onClaimTrial || Boolean(pendingPreview)
                 }
                 loading={pendingPreview === 'trial'}
-                onClick={() => preview('trial')}
+                onClick={() => void claimTrial()}
               >
                 <Gift size={18} aria-hidden="true" />
                 Start 2-Month Free Pro Trial
@@ -283,17 +329,25 @@ export default function PricingCard({
             variant="green"
             showArrow={false}
             disabled={
-              !interactivePreview ||
+              (!interactivePreview && !onCheckout) ||
               purchaseUnavailable ||
               Boolean(pendingPreview)
             }
             loading={pendingPreview === 'checkout'}
-            onClick={() => preview('checkout')}
+            onClick={() => {
+              if (onCheckout) void checkout()
+              else preview('checkout')
+            }}
           >
             {`Continue with ${plan.name} · ${displayPrice}${
               billingMode === 'auto' ? '/mo' : ' one-time'
             }`}
           </ShiningButton>
+          {checkoutError && (
+            <p className={styles.note} role="alert">
+              {checkoutError}
+            </p>
+          )}
           {showTrial && (
             <p className={styles.note}>
               New sellers can try Pro for 2 months. After the trial, choose

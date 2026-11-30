@@ -1,6 +1,6 @@
 /* Preserve the existing Shop CTA geometry while using StatefulButton layers. */
 .loadingAction.loadingAction {
-  --surface: #166534;
+  --surface: var(--color-shop-green, #008c19);
   display: inline-grid;
   height: 52px;
   padding: 0 16px;
@@ -10,7 +10,7 @@
   font-weight: 600;
 }
 .loadingAction.loadingAction:hover {
-  --surface: #14532d;
+  --surface: var(--color-shop-green-hover, #007817);
   background: transparent;
 }
 .label {

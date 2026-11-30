@@ -2,16 +2,13 @@
 // no app server, hosted data, session, or real API requests.
 /* global window, document, getComputedStyle */
 const fs = require('node:fs'),
+  os = require('node:os'),
   path = require('node:path'),
   assert = require('node:assert/strict')
-const { spawnSync } = require('node:child_process')
 const webpack = require('webpack')
-const root = path.resolve('tests/artifacts/message-payload-qualification')
-assert.equal(
-  spawnSync('git', ['check-ignore', path.join(root, 'probe')]).status,
-  0
-)
-fs.mkdirSync(root, { recursive: true })
+// Windows IDE/antivirus locks can hold repository artifacts. Browser fixtures
+// are disposable and must never be part of the application's source tree.
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'uu-v1-browser-fixture-'))
 fs.writeFileSync(
   path.join(root, 'ts-loader.cjs'),
   `module.exports=function(s){return require(${JSON.stringify(
@@ -54,7 +51,16 @@ const build = (aliases = {}) =>
         output: { path: root, filename: 'bundle.js', hashFunction: 'sha256' },
         resolve: {
           extensions: ['.tsx', '.ts', '.jsx', '.js'],
+          modules: [path.resolve('node_modules'), 'node_modules'],
           alias: {
+            // The app's legacy root tslib is v1, while the checked-in
+            // framer-motion v6 package compiles against tslib v2 helpers.
+            // Browser fixtures bundle all imports through this resolver, so
+            // pin only the fixture graph to Framer's already-installed v2
+            // helper instead of changing production dependencies.
+            tslib: path.resolve(
+              'node_modules/framer-motion/node_modules/tslib/tslib.es6.js'
+            ),
             '@/lib/messages-api': path.join(root, 'api.ts'),
             ...aliases,
             '@': path.resolve('.'),

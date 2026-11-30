@@ -1,4 +1,5 @@
 import { ArrowRight } from 'lucide-react'
+import ShiningButton from '@/components/animata/button/shining-button'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useId, useState } from 'react'
 
@@ -36,7 +37,9 @@ export function HandoffVerification({
   numericRetryAt,
   onOpenScanner,
   onVerify,
+  exchangeStyle = false,
 }: {
+  exchangeStyle?: boolean
   disabled: boolean
   numericRetryAt?: string
   onOpenScanner: () => void
@@ -46,7 +49,7 @@ export function HandoffVerification({
   const id = useId()
   const reduced = useReducedMotion()
   return (
-    <section className={styles.method} aria-label="Handoff verification method">
+    <section className={`${styles.method} ${exchangeStyle ? styles.exchangeMethod : ''}`} aria-label="Handoff verification method">
       <FluidTabs activeIndex={mode} onActiveIndexChange={setMode}>
         <FluidTabs.List aria-label="Verification method">
           {['Scan QR', 'Enter code'].map((label, index) => (
@@ -76,15 +79,26 @@ export function HandoffVerification({
                     inspection.
                   </p>
                   <span className={styles.forwardAction}>
-                    <StatefulButton
-                      className={success.createButton}
-                      disabled={disabled}
-                      onClick={() => Promise.resolve().then(onOpenScanner)}
-                    >
-                      <span className={styles.forwardLabel}>
-                        Open scanner <ArrowRight size={16} aria-hidden={true} />
-                      </span>
-                    </StatefulButton>
+                    {exchangeStyle ? (
+                      <ShiningButton
+                        variant="purple"
+                        showArrow={false}
+                        disabled={disabled}
+                        onClick={onOpenScanner}
+                      >
+                        Open scanner
+                      </ShiningButton>
+                    ) : (
+                      <StatefulButton
+                        className={success.createButton}
+                        disabled={disabled}
+                        onClick={() => Promise.resolve().then(onOpenScanner)}
+                      >
+                        <span className={styles.forwardLabel}>
+                          Open scanner <ArrowRight size={16} aria-hidden={true} />
+                        </span>
+                      </StatefulButton>
+                    )}
                   </span>
                 </div>
               </div>
@@ -98,7 +112,7 @@ export function HandoffVerification({
                     scan the QR.
                   </p>
                 )}
-                <SellerHandoffForm disabled={disabled} onVerify={onVerify} />
+                <SellerHandoffForm disabled={disabled} onVerify={onVerify} exchangeStyle={exchangeStyle} />
               </section>
             )}
           </motion.div>

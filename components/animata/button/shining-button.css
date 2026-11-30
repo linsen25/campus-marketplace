@@ -109,13 +109,24 @@
 }
 
 .shining-button--green {
-  --shine-color: #166534;
+  --shine-color: var(--color-shop-green, #008c19);
   padding: 0;
   border-width: 0;
 }
 
 .shining-button--green:active:not(:disabled) {
   transform: translateY(1px);
+}
+
+/* Shop actions retain the shared arrow, highlight and busy contract. */
+.shining-button--white {
+  --shine-color: #fff;
+}
+.shining-button--white .shining-button__body {
+  color: #18181b;
+}
+.shining-button--white .shining-button__highlight {
+  background: rgb(124 58 237 / 12%);
 }
 
 .shining-button--outline {
@@ -198,4 +209,49 @@
   .shining-button[aria-busy='true'] .shining-button__body::after {
     animation-duration: 2s;
   }
+}
+
+/* UU pill sizing: opt-in modes do not inherit legacy ActionCard dimensions. */
+.shining-button.shining-button--intrinsic,
+.shining-button.shining-button--full {
+  box-sizing: border-box;
+  min-height: 48px;
+  height: auto;
+  max-width: 100%;
+  align-items: stretch;
+}
+.shining-button.shining-button--intrinsic {
+  flex: 0 0 auto;
+  width: max-content;
+  min-width: max-content;
+}
+.shining-button.shining-button--full {
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
+}
+.shining-button.shining-button--intrinsic > .shining-button__body,
+.shining-button.shining-button--full > .shining-button__body {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  height: auto;
+  padding: 12px 18px;
+}
+.shining-button.shining-button--compact:is(.shining-button--intrinsic, .shining-button--full),
+.shining-button.shining-button--compact:is(.shining-button--intrinsic, .shining-button--full) > .shining-button__body {
+  min-height: 44px;
+  padding-block: 0;
+}
+@media (max-width: 767px) {
+  .shining-button.shining-button--intrinsic > .shining-button__body,
+  .shining-button.shining-button--full > .shining-button__body {
+    padding-inline: 12px;
+  }
+}
+
+/* A white Shop button needs a dark busy indicator, not a white-on-white one. */
+.shining-button--white[aria-busy='true'] .shining-button__body::after {
+  border-color: rgb(24 24 27 / 22%);
+  border-top-color: #18181b;
 }

@@ -5,7 +5,17 @@ const ts = require('typescript')
 function load(file) {
   const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText
   const module = { exports: {} }
-  new Function('require', 'module', 'exports', code)(name => name.startsWith('@/') ? load(path.resolve(name.slice(2) + '.ts')) : require(name), module, module.exports)
+  const localRequire = require('node:module').createRequire(path.resolve(file))
+  new Function('require', 'module', 'exports', code)(name => {
+    if (name.startsWith('@/') || name.startsWith('.')) {
+      const base = name.startsWith('@/') ? path.resolve(name.slice(2)) : path.resolve(path.dirname(file), name)
+      for (const candidate of [base + '.ts', base + '.tsx', path.join(base, 'index.ts')]) {
+        if (fs.existsSync(candidate)) return load(candidate)
+      }
+      return localRequire(base)
+    }
+    return localRequire(name)
+  }, module, module.exports)
   return module.exports
 }
 const { normalizeSearchQuery, searchListings, searchSuggestions } = load('lib/market-search.ts')
@@ -16,7 +26,7 @@ const samples = [make('desc', 'Desk', '', '', 'Works with a monitor'), make('cat
 assert.deepEqual(searchListings(samples, 'MONITOR').map(x => x.id), ['exact', 'phrase', 'prefix', 'sub', 'cat', 'desc'])
 assert.equal(searchListings(samples, 'onitor').length, 0, 'No buried substrings')
 assert.equal(searchListings(samples, 'gaming monitor')[0].id, 'phrase')
-for (const [query, title] of [['mon', '24-inch monitor'], ['calc', 'TI scientific calculator'], ['head', 'Wireless headphones']]) assert(searchListings(marketPreviewListings, query).some(x => x.title === title))
+for (const [query, title] of [['mon', '24-inch monitor'], ['calc', 'Scientific calculator'], ['head', 'Wireless headphones']]) assert(searchListings(marketPreviewListings, query).some(x => x.title === title))
 assert.deepEqual(searchSuggestions(marketPreviewListings, ''), [])
 assert.equal(searchSuggestions(marketPreviewListings, 'zzzz-no-match').length, 1)
 const suggestions = searchSuggestions(marketPreviewListings, 'mon')

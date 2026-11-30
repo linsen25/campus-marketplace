@@ -54,20 +54,28 @@ function TimelineTimestamp({
 export function MessageRow({
   senderId,
   currentUserId,
+  avatarUsername,
+  avatarImage,
   children,
   ...props
 }: React.HTMLAttributes<HTMLDivElement> & {
   senderId: string
   currentUserId: string
+  avatarUsername?: string
+  avatarImage?: string
   children: React.ReactNode
 }) {
+  const sent = senderId === currentUserId
+  const avatar = avatarUsername ? (
+    <div className={styles.messageAvatar}>
+      <UserAvatar username={avatarUsername} image={avatarImage} tone="purple" />
+    </div>
+  ) : null
   return (
-    <div
-      {...props}
-      className={styles.messageRow}
-      data-sent={senderId === currentUserId}
-    >
+    <div {...props} className={styles.messageRow} data-sent={sent}>
+      {!sent && avatar}
       {children}
+      {sent && avatar}
     </div>
   )
 }
@@ -90,6 +98,7 @@ export function MessageHistory({
   messages,
   currentUserId,
   perspectiveUserId = currentUserId,
+  currentUsername = 'You',
   name,
   image,
   active,
@@ -110,6 +119,7 @@ export function MessageHistory({
   messages: readonly Message[]
   currentUserId: string
   perspectiveUserId?: string
+  currentUsername?: string
   name: string
   image?: string
   active: boolean
@@ -324,6 +334,8 @@ export function MessageHistory({
               <MessageRow
                 senderId={item.offer.senderId}
                 currentUserId={currentUserId}
+                avatarUsername={item.offer.senderId === currentUserId ? currentUsername : name}
+                avatarImage={item.offer.senderId === currentUserId ? undefined : image}
                 data-timeline-id={item.id}
               >
                 {renderOffer?.(item.offer)}
@@ -444,19 +456,12 @@ export function MessageHistory({
                     key={message.id}
                     senderId={displayedSender}
                     currentUserId={perspectiveUserId}
+                    avatarUsername={sent ? currentUsername : automatic ? 'Usual & Unusual' : name}
+                    avatarImage={!sent && !automatic ? image : undefined}
                     data-timeline-id={`message:${message.id}`}
                     data-message-id={message.id}
                     data-message-sequence={message.sequence}
                   >
-                    {!sent && (
-                      <div className={styles.messageAvatar}>
-                        <UserAvatar
-                          username={automatic ? 'Usual & Unusual' : name}
-                          image={automatic ? undefined : image}
-                          tone="purple"
-                        />
-                      </div>
-                    )}
                     {message.withdrawnAt ? (
                       <small className={styles.withdrawn}>
                         {sent ? 'You' : name} withdrew a message.

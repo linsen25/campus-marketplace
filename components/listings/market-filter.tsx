@@ -21,17 +21,21 @@ export default function MarketFilter({
   onConfirm,
   includeCondition = false,
   overlaySelects = false,
+  marketControls = false,
+  lightPanel = false,
 }: {
   applied: MarketFilterValues
   onDismiss: () => void
   onConfirm: (values: MarketFilterValues) => void
   includeCondition?: boolean
   overlaySelects?: boolean
+  marketControls?: boolean
+  lightPanel?: boolean
 }) {
   const [draft, setDraft] = useState(applied)
   return (
     <form
-      className={styles.form}
+      className={`${styles.form}${marketControls ? ` ${styles.marketControls}` : ''}${lightPanel ? ` ${styles.lightForm}` : ''}`}
       onSubmit={(e) => {
         e.preventDefault()
         onConfirm(draft)
@@ -56,8 +60,11 @@ export default function MarketFilter({
             overlay={overlaySelects}
             ariaLabel="Category"
             size="lg"
-            surfaceColor="#2a2134"
-            highlightColor="#443451"
+            radius={marketControls ? 999 : undefined}
+            menuRadius={marketControls ? 20 : undefined}
+            className={lightPanel ? styles.lightSelect : undefined}
+            surfaceColor={lightPanel ? '#fff' : '#2a2134'}
+            highlightColor={lightPanel ? '#f0f0f2' : '#443451'}
             options={[
               { value: '', label: 'All categories' },
               ...marketCategories,
@@ -76,8 +83,11 @@ export default function MarketFilter({
               key={draft.category}
               ariaLabel="Subcategory"
               size="lg"
-              surfaceColor="#2a2134"
-              highlightColor="#443451"
+              radius={marketControls ? 999 : undefined}
+              menuRadius={marketControls ? 20 : undefined}
+              className={lightPanel ? styles.lightSelect : undefined}
+              surfaceColor={lightPanel ? '#fff' : '#2a2134'}
+              highlightColor={lightPanel ? '#f0f0f2' : '#443451'}
               options={[
                 { value: '', label: 'All subcategories' },
                 ...marketTaxonomy[draft.category as MarketCategory],
@@ -94,8 +104,11 @@ export default function MarketFilter({
               overlay={overlaySelects}
               ariaLabel="Condition"
               size="lg"
-              surfaceColor="#2a2134"
-              highlightColor="#443451"
+              radius={marketControls ? 999 : undefined}
+              menuRadius={marketControls ? 20 : undefined}
+              className={lightPanel ? styles.lightSelect : undefined}
+              surfaceColor={lightPanel ? '#fff' : '#2a2134'}
+              highlightColor={lightPanel ? '#f0f0f2' : '#443451'}
               options={[
                 { value: '', label: 'All conditions' },
                 ...listingConditions,
@@ -144,7 +157,7 @@ export default function MarketFilter({
           Reset
         </button>
         <ShiningButton
-          variant="purple"
+          variant={lightPanel ? 'green' : 'purple'}
           showArrow={false}
           desktopAppearance={true}
           onClick={() => onConfirm(draft)}

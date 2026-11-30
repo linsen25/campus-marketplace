@@ -203,7 +203,6 @@ function DemoShopDirectoryWorkspace({
 
   return (
     <m.section
-      layout={true}
       ref={root}
       className={styles.workspace}
       data-shop-workspace={view}
@@ -406,7 +405,7 @@ function PublicShopDirectoryWorkspace({
     page,
     pageSize: expanded ? 16 : 8,
     categories: query.categories,
-    sort: 'newest' as const,
+    sort: query.sort,
   }
   const result = usePublicShopRead(
     JSON.stringify(request),
@@ -420,7 +419,6 @@ function PublicShopDirectoryWorkspace({
   }, [page, result.data])
   return (
     <m.section
-      layout={true}
       className={styles.workspace}
       data-shop-workspace="list"
       transition={listingLayoutTransition(reduced)}

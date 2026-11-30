@@ -350,6 +350,30 @@
   }
 }
 
+/* Market-only mobile cards: keep two columns and compact product gaps. */
+@media (max-width: 767px) {
+  .page [data-all-shops-grid='true'] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 16px;
+  }
+  .page [data-directory-shop] {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .page [data-directory-shop] [data-shop-card='true'] {
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .page [data-shop-product-grid='true'],
+  .page .resaleGrid.resaleGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 30px 20px;
+  }
+}
+
 /* Market brand visibility and icon sizing fix */
 @media (max-width: 1023px) {
   .toolbar > .brandHeading {
@@ -393,4 +417,12 @@
   .toolbar {
     padding-top: 16px;
   }
+}
+
+/* UU Shop neutral loading palette; Resale defaults are unchanged. */
+.page[data-uu-shop-market='true'] {
+  --uu-skeleton-base: rgba(255,255,255,.10);
+  --uu-skeleton-shimmer: rgba(255,255,255,.18);
+  --uu-skeleton-card-border: rgba(255,255,255,.12);
+  --uu-skeleton-card-surface: rgba(255,255,255,.035);
 }

@@ -25,7 +25,7 @@
   background: #44354e;
 }
 .step[data-done]:not(:last-child)::after {
-  background: #7c3aed;
+  background: #8035ee;
 }
 .marker {
   display: grid;
@@ -40,19 +40,20 @@
   transition: background-color 180ms, border-color 180ms;
 }
 .step[data-done] .marker {
-  background: #7c3aed;
-  border-color: #7c3aed;
+  background: #8035ee;
+  border-color: #8035ee;
   color: white;
 }
 .step[data-done] .label {
   color: #e4daed;
 }
 .step[aria-current] .marker {
-  border: 2px solid #7c3aed;
-  color: #ead8ff;
+  background: #8035ee;
+  border: 1px solid #8035ee;
+  color: #ffffff;
 }
 .step[aria-current] .label {
-  color: #7c3aed;
+  color: #8035ee;
   font-weight: 600;
 }
 .label {
@@ -66,28 +67,23 @@
   color: #a99ab5;
 }
 @media (max-width: 767px) {
-  .steps {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .step {
-    grid-template-columns: 36px minmax(0, 1fr) auto;
-    align-items: center;
-    justify-items: start;
-    gap: 12px;
-    text-align: left;
-    padding-bottom: 16px;
+    gap: 6px;
   }
-  .step:last-child {
-    padding-bottom: 0;
+  .marker {
+    width: 32px;
+    height: 32px;
+    font-size: 12px;
   }
   .step:not(:last-child)::after {
-    top: 36px;
-    left: 17px;
-    width: 2px;
-    height: 16px;
+    top: 15px;
+    left: calc(50% + 16px);
+    width: calc(100% - 32px);
   }
   .label {
-    padding: 0;
+    font-size: 12px;
+    line-height: 16px;
+    padding-inline: 2px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -95,3 +91,36 @@
     transition: none;
   }
 }
+
+
+/* A flush white ring denotes the VIEWED page, independent of actual progress. */
+.step[data-viewed] .marker {
+  outline: 2px solid #ffffff;
+  outline-offset: 0;
+  box-shadow: none;
+}
+.step[data-viewed][data-done] .marker,
+.step[data-viewed][aria-current] .marker { background: #8035ee; }
+
+/* UU V2 channel accents; the viewed-page white ring stays unchanged. */
+:global([data-order-protocol='2']) .step:not(:last-child)::after {
+  background: var(--color-light-purple-border, #76509266);
+}
+:global([data-order-protocol='2']) .step:not([data-done]):not([aria-current]) .marker {
+  border-color: var(--color-light-purple-border, #76509266);
+}
+:global([data-order-channel='resale']) .step[data-done]:not(:last-child)::after {
+  background: var(--color-primary-purple, #7c3aed);
+}
+:global([data-order-channel='shop']) .step[data-done]:not(:last-child)::after {
+  background: var(--color-shop-green, #008c19);
+}
+:global([data-order-channel='shop']) .step[data-done] .marker,
+:global([data-order-channel='shop']) .step[aria-current] .marker,
+:global([data-order-channel='shop']) .step[data-viewed][data-done] .marker,
+:global([data-order-channel='shop']) .step[data-viewed][aria-current] .marker {
+  background: var(--color-shop-green, #008c19);
+  border-color: var(--color-shop-green, #008c19);
+}
+:global([data-order-channel='shop']) .step[aria-current] .label { color: #9bd6b1; }
+:global([data-order-channel='resale']) .step[aria-current] .label { color: #ddaeff; }

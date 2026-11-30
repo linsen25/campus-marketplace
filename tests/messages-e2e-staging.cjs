@@ -886,10 +886,9 @@ async function main() {
           : kind === 'history'
           ? `**${messagesBase}/${primary.id}/messages`
           : `**${messagesBase}/${primary.id}/read`
-      let failed = false
+      let failRequest = true
       await b.page.route(target, (route) => {
-        if (!failed) {
-          failed = true
+        if (failRequest) {
           return route.fulfill({
             status: 503,
             json: { error: `Test ${kind} failure; retry.` },
@@ -901,10 +900,16 @@ async function main() {
         `${base}/home?section=messages&destination=buying&conversation=${primary.id}`,
         { waitUntil: 'domcontentloaded' }
       )
-      await b.page
-        .getByRole('alert')
-        .filter({ hasText: `Test ${kind} failure` })
-        .waitFor()
+      const errorLabel =
+        kind === 'list'
+          ? 'Conversations could not be loaded'
+          : 'Messages could not be loaded'
+      await b.page.getByRole('alert', { name: errorLabel, exact: true }).waitFor()
+      assert.equal(
+        await b.page.getByRole('button', { name: 'Retry', exact: true }).count(),
+        0
+      )
+      failRequest = false
       const retryResponse = b.page.waitForResponse((response) => {
         const url = new URL(response.url())
         const wanted =
@@ -919,18 +924,18 @@ async function main() {
           response.request().method() === (kind === 'read' ? 'POST' : 'GET')
         )
       })
-      await b.page.getByRole('button', { name: 'Retry', exact: true }).click()
+      await b.page.reload({ waitUntil: 'domcontentloaded' })
       await retryResponse
       await history(b.page).getByText('Hi buyer', { exact: true }).waitFor()
       await waitUntil(
         async () =>
           (await b.page
-            .getByText(`Test ${kind} failure; retry.`, { exact: false })
+            .getByRole('alert', { name: errorLabel, exact: true })
             .count()) === 0,
         'error recovery ' + kind
       )
       await b.page.unroute(target)
-      passed(`${kind} failure feedback and recovery through Retry`)
+      passed(`${kind} failure feedback and recovery through page reload`)
     }
     // Switch away/reopen and leave the mounted Messages surface entirely.
     await openChat(b.page, conversations[1])

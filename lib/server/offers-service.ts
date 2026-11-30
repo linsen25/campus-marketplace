@@ -81,7 +81,7 @@ export function mapTerms(
   if (
     !v ||
     !Number.isSafeInteger(v.item_amount_cents) ||
-    Number(v.item_amount_cents) < 1 ||
+    Number(v.item_amount_cents) < 0 ||
     v.item_amount_cents !== Number(row.item_amount_cents) ||
     (v.note !== undefined && typeof v.note !== 'string')
   )
@@ -90,6 +90,16 @@ export function mapTerms(
   const common = {
     paymentMode: (v.payment_mode ?? 'uu_pay') as 'external' | 'uu_pay',
     paymentModeVersion: 1 as const,
+    ...(v.payment_method === 'in_person' ||
+    v.payment_method === 'interac_etransfer' ||
+    v.payment_method === 'uu_pay'
+      ? {
+          paymentMethod: v.payment_method as
+            | 'in_person'
+            | 'interac_etransfer'
+            | 'uu_pay',
+        }
+      : {}),
     itemAmountCents: Number(v.item_amount_cents),
     currency: 'CAD' as const,
     note: String(v.note || ''),
@@ -105,6 +115,11 @@ export function mapTerms(
       ...common,
       fulfillment: 'on_campus',
       meetupLocation: v.meetup_location,
+      ...(typeof v.meeting_location_detail === 'string' &&
+      v.meeting_location_detail.trim() &&
+      v.meeting_location_detail.length <= 100
+        ? { meetingLocationDetail: v.meeting_location_detail }
+        : {}),
       ...(v.meetup_location_provider === 'google'
         ? {
             meetupLocationProvider: 'google',
@@ -195,10 +210,20 @@ function acceptError(reason: string) {
 export function createOffersService(context: MarketplaceContext) {
   requireOrderRequestEnvironment()
   const client = createMarketplaceClient(context)
-  async function call(name: string, params: Record<string, unknown>) {
+  async function call(
+    name: string,
+    params: Record<string, unknown>,
+    operation = 'load Offers'
+  ) {
     const user = await requireMarketplaceUser(client)
     const { data, error } = await client.rpc(name, params)
     if (error) {
+      // Keep enough context to diagnose an RPC mismatch without logging an
+      // offer ID, session, payment data, or the database error detail.
+      console.error('marketplace_offer_rpc_failed', {
+        operation: name,
+        code: error.code || 'unknown',
+      })
       if (error.code === 'P0001' && error.message === sellerPayoutNotReady)
         throw new SellerPayoutNotReadyError('Offer')
       let status = 503
@@ -212,7 +237,7 @@ export function createOffersService(context: MarketplaceContext) {
         409: 'The proposal changed or the submission was already used. Refresh and review.',
         403: 'Offer not accessible for this account.',
         400: 'Check the Offer price and fulfillment terms.',
-        503: 'Unable to load Offers. Please retry.',
+        503: `Unable to ${operation}. Please retry.`,
       }
       throw new ListingApiError(
         ['listing_changed', 'asking_price_lower'].includes(error.message)
@@ -238,17 +263,23 @@ export function createOffersService(context: MarketplaceContext) {
     async accept(id: unknown, body: Record<string, unknown>) {
       const offerId = messageUuid(id)
       const commandId = messageUuid(body.clientActionId)
-      const preflight = await call('marketplace_offer_accept_preflight', {
-        p_offer_id: offerId,
-        p_client_action_id: commandId,
-      })
+      const preflight = await call(
+        'marketplace_offer_accept_preflight',
+        {
+          p_offer_id: offerId,
+          p_client_action_id: commandId,
+        },
+        'confirm this Offer acceptance'
+      )
       if (preflight.data.errorCode)
         throw new ListingApiError(acceptError(preflight.data.errorCode), 409)
       // Replay returns the original result before payout recheck/media work.
       if (preflight.data.orderId) {
-        const { data } = await call('marketplace_order_detail', {
-          p_order_id: preflight.data.orderId,
-        })
+        const { data } = await call(
+          'marketplace_order_detail',
+          { p_order_id: preflight.data.orderId },
+          'recover the accepted Order'
+        )
         return {
           orderId: data.order.id,
           buyerId: data.order.buyer_id,
@@ -256,11 +287,15 @@ export function createOffersService(context: MarketplaceContext) {
         }
       }
       const batch = await prepareOrderSnapshotMedia(client, offerId, commandId)
-      const { data } = await call('marketplace_accept_offer', {
-        p_offer_id: offerId,
-        p_client_action_id: commandId,
-        p_media_batch: batch.id,
-      })
+      const { data } = await call(
+        'marketplace_accept_offer',
+        {
+          p_offer_id: offerId,
+          p_client_action_id: commandId,
+          p_media_batch: batch.id,
+        },
+        'accept this Offer'
+      )
       return {
         orderId: data.id,
         buyerId: data.buyer_id,

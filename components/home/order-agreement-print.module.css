@@ -1,0 +1,29 @@
+.summaryHeading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin:0 0 4px; }
+.summaryHeading h4 { margin:0; }
+.pdfAction { flex:0 0 auto; min-width:0; max-width:100%; white-space:nowrap; }
+@media(max-width:767px) { .summaryHeading { align-items:stretch; } .pdfAction { width:auto; min-width:136px; } }
+
+/* agreement-pdf-compact-v1: Order Summary toolbar stays compact on desktop. */
+.pdfAction :global(.shining-button) {
+  width: auto;
+  min-width: 0;
+  height: 36px;
+  min-height: 36px;
+  padding: 2px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.pdfAction :global(.shining-button__body) {
+  width: auto;
+  height: 100%;
+  padding: 0 14px;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+@media (max-width: 767px) {
+  .summaryHeading { align-items: center; }
+  .pdfAction { width: auto; min-width: 0; }
+  .pdfAction :global(.shining-button) { width: auto; min-width: 0; height: 36px; }
+  .pdfAction :global(.shining-button__body) { padding: 0 10px; font-size: 12px; }
+}

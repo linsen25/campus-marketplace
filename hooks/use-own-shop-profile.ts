@@ -99,6 +99,7 @@ export function useOwnShopProfile(enabled: boolean) {
       setState({ ...empty, ownerId, status: 'anonymous' })
     }
     window.addEventListener('focus', focus)
+    window.addEventListener('uu-shop-profile-created', focus)
     window.addEventListener('marketplace-session-ended', clear)
     const invalidate = () => {
       generation.current++
@@ -107,13 +108,17 @@ export function useOwnShopProfile(enabled: boolean) {
     return () => {
       invalidate()
       window.removeEventListener('focus', focus)
+      window.removeEventListener('uu-shop-profile-created', focus)
       window.removeEventListener('marketplace-session-ended', clear)
     }
   }, [refresh, ownerId])
 
   const save = useCallback(
     // eslint-disable-next-line complexity -- One owner-scoped write includes conflict, uncertain-response and expired-session recovery, without automatic replay.
-    async (identity: Partial<ShopIdentity>, base?: string) => {
+    async (
+      identity: Partial<ShopIdentity> & { about?: string | null; tags?: string[] },
+      base?: string
+    ) => {
       const epoch = generation.current
       const current = () =>
         epoch === generation.current && scopeRef.current === scope
@@ -169,7 +174,8 @@ export function useOwnShopProfile(enabled: boolean) {
           result.shop &&
             Object.entries(patch).every(
               ([key, value]) =>
-                result.shop?.[key as keyof typeof patch] === value?.trim()
+                JSON.stringify(result.shop?.[key as keyof typeof patch]) ===
+                JSON.stringify(typeof value === 'string' ? value.trim() : value)
             )
         )
       try {
@@ -221,12 +227,16 @@ export function useOwnShopProfile(enabled: boolean) {
   if (!enabled || loading) status = 'loading'
   else if (sessionError) status = 'error'
   else if (!ownerId) status = 'anonymous'
-  const result: Omit<State, 'status'> & { status: Status; save: typeof save } =
-    {
-      ...visible,
-      status,
-      save,
-    }
+  const result: Omit<State, 'status'> & {
+    status: Status
+    save: typeof save
+    refresh: typeof refresh
+  } = {
+    ...visible,
+    status,
+    save,
+    refresh,
+  }
   return result
 }
 

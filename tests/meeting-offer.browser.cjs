@@ -30,6 +30,10 @@ entry = entry.replace(
   "if(v.delivery)Object.assign(terms,{fulfillment:'delivery',deliveryFeeCents:800,deliveryMethod:'seller_delivery',deliveryArea:{countryCode:'CA',provinceCode:'ON',cityLabel:'London',postalPrefix:'N6A'}});const offer={"
 )
 fs.writeFileSync(path.join(root, 'entry.tsx'), entry)
+async function continueOffer(page, count) {
+  for (let step = 0; step < count; step += 1)
+    await page.getByRole('button', { name: 'Continue', exact: true }).click()
+}
 async function run() {
   await build(require('./browser-fixture-mocks.cjs')(root))
   for (const n of ['entry.tsx', 'api.ts']) fs.unlinkSync(path.join(root, n))
@@ -55,6 +59,7 @@ async function run() {
           viewer: 'buyer',
           defaultLocation,
         })
+        await continueOffer(p, 2)
         assert.equal(
           await p.getByLabel('Meetup location', { exact: true }).inputValue(),
           defaultLocation ? 'Listing front door' : ''
@@ -68,6 +73,7 @@ async function run() {
           reference: true,
           defaultLocation: true,
         })
+        await continueOffer(p, 1)
         await p
           .getByRole('combobox', { name: 'Payment method', exact: true })
           .click()
@@ -76,10 +82,8 @@ async function run() {
           .click()
         const input = p.getByLabel('Meetup location', { exact: true })
         assert.equal(await input.inputValue(), 'Historical entrance')
-        await p
-          .getByRole('button', { name: 'Review Offer', exact: true })
-          .click()
-        await p.getByRole('dialog', { name: 'Review your Offer' }).waitFor()
+        await continueOffer(p, 1)
+        await p.getByRole('heading', { name: 'Review Offer' }).waitFor()
         assert.equal(
           (await p.getByText('Meeting', { exact: true }).count()) > 0,
           true
@@ -118,13 +122,12 @@ async function run() {
           defaultLocation: true,
           edited: true,
         })
+        await continueOffer(p, 2)
         await p
           .getByLabel('Meetup location', { exact: true })
           .fill('New user wording')
-        await p
-          .getByRole('button', { name: 'Review Offer', exact: true })
-          .click()
-        await p.getByRole('dialog', { name: 'Review your Offer' }).waitFor()
+        await continueOffer(p, 1)
+        await p.getByRole('heading', { name: 'Review Offer' }).waitFor()
         await p.getByRole('button', { name: send, exact: true }).click()
         await p.waitForFunction(() => window.sends === 1)
         assert.equal(
@@ -151,6 +154,7 @@ async function run() {
           delivery: true,
           estimate,
         })
+        await continueOffer(p, 2)
         const fee = p.getByLabel('Delivery fee (CA$)', { exact: true })
         assert.equal(await fee.inputValue(), expected)
         await fee.fill('5.00')

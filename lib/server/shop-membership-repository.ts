@@ -36,7 +36,12 @@ export function projectShopMembership(input: unknown): ShopMembership {
     evaluatedAt: text('evaluatedAt', false)!,
     revision: v.revision as number,
     status: choice('status', ['trial', 'active', 'grace', 'suspended', null]),
-    reason: choice('reason', ['no_shop', 'not_started', null]),
+    reason: choice('reason', [
+      'no_shop',
+      'not_started',
+      'provider_coverage_ended',
+      null,
+    ]),
     effectiveTier: choice('effectiveTier', ['plus', 'pro', null]),
     currentTermStart: text('currentTermStart'),
     currentTermEnd: text('currentTermEnd'),
@@ -46,6 +51,13 @@ export function projectShopMembership(input: unknown): ShopMembership {
     trialEligible: flag('trialEligible'),
     maxActiveProducts: choice('maxActiveProducts', [0, 40, 100]),
     canOperateShop: flag('canOperateShop'),
+    // Older deployed projections predate this safe, additive field.  Its
+    // absence is never treated as permission; it remains false until the
+    // Provisioning migration is applied.
+    canProvisionInitialShop:
+      v.canProvisionInitialShop === undefined
+        ? false
+        : flag('canProvisionInitialShop'),
     canUseShopAnalytics: flag('canUseShopAnalytics'),
     proPromotionEligible: flag('proPromotionEligible'),
     accessCycleId: text('accessCycleId'),
@@ -55,8 +67,10 @@ export function projectShopMembership(input: unknown): ShopMembership {
   }
 }
 
-function checkError(error: { code?: string } | null) {
+function checkError(error: { code?: string } | null, operation = 'mutation') {
   if (!error) return
+  if (error.code === '42501' && operation === 'read')
+    throw new ListingApiError('A verified account is required.', 403)
   if (error.code === '42501')
     throw new ListingApiError('An eligible owned Shop is required.', 403)
   if (['23505', '40001'].includes(error.code || ''))
@@ -75,7 +89,7 @@ export function createShopMembershipRepository(context: MarketplaceContext) {
     async getOwnMembership(): Promise<ShopMembership> {
       await requireMarketplaceUser(client)
       const { data, error } = await client.rpc('marketplace_shop_membership')
-      checkError(error)
+      checkError(error, 'read')
       return projectShopMembership(data)
     },
     async claimOwnTrial(input: unknown): Promise<ShopMembership> {

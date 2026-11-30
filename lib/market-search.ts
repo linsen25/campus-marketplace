@@ -12,7 +12,11 @@ export type SearchSuggestion =
   | { kind: 'search'; label: string; query: string }
 
 export function normalizeSearchQuery(value: string) {
-  return value.trim().replace(/\s+/g, ' ').toLowerCase()
+  // Search is a comparison surface, so accept width-compatible punctuation
+  // (for example ! and its full-width equivalent) without changing the
+  // listing or query text that is
+  // rendered elsewhere.
+  return value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase()
 }
 
 // Match at word boundaries, including prefixes; never inside unrelated words.
@@ -74,7 +78,8 @@ export function searchSuggestions(
   const categories = new Set<string>()
   listings.forEach((listing, index) => {
     const rank = listingSearchRank(listing, query)
-    if (rank !== null)
+    // Description-only matches belong in submitted results, not autocomplete.
+    if (rank !== null && rank < 5)
       pool.push({
         suggestion: { kind: 'listing', label: listing.title, id: listing.id },
         rank,

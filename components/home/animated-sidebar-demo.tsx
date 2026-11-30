@@ -11,8 +11,9 @@ import {
 } from 'lucide-react'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/router'
+import { AnimatePresence, useReducedMotion } from 'framer-motion'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { AnimationEvent, ReactNode, TransitionEvent } from 'react'
 
 import { HomeListings } from '@/components/listings/home-listings'
 import type { ListingLeaveGuard } from '@/components/listings/listing-form'
@@ -23,17 +24,19 @@ import {
   usePendingDestination,
 } from '@/components/navigation/desktop-route-transition'
 import { NotificationBell } from '@/components/notifications/notification-bell'
+import { useNotifications } from '@/components/notifications/notification-state'
 import { NotificationsView } from '@/components/notifications/notifications-view'
+import ShiningButton from '@/components/animata/button/shining-button'
 import shopAnalysisStyles from '@/components/shops/shop-analysis.module.css'
 import { ShopAnalysis } from '@/components/shops/shop-analytics'
+import { ShopAnalysisUnlockHero } from '@/components/shops/shop-analysis-unlock-hero'
 import { ShopMembershipAccess } from '@/components/shops/shop-membership-access'
+import { ShopInitialSetupModal } from '@/components/shops/shop-initial-setup-modal'
 import { ShopMembershipSettings } from '@/components/shops/shop-membership-settings'
-import {
-  demoShopProducts,
-  shopDemoEnabledFor,
-} from '@/components/shops/shop-demo-data'
 import { ShopProBadge } from '@/components/shops/shop-pro-badge'
+import { ShopReviewsWorkspace } from '@/components/shops/shop-reviews-workspace'
 import MenuInteraction from '@/components/smooth-dropdown'
+import contentRevealStyles from '@/components/ui/content-reveal.module.css'
 import { LocalTabContent } from '@/components/ui/local-tab-content'
 import {
   Sidebar,
@@ -41,12 +44,14 @@ import {
   SidebarLink,
 } from '@/components/velora/animated-sidebar'
 import { useProfileAvatar } from '@/hooks/use-profile-avatar'
+import { useOrderWorkspaceUnread } from '@/hooks/use-order-workspace-unread'
 import { useShopMembershipAccess } from '@/hooks/use-shop-membership-access'
 import { Link } from '@ui/link/link'
 
 import { AccountAnalysis } from './account-analysis'
 import styles from './animated-sidebar-demo.module.css'
 import { Messages } from './messages'
+import type { MessageUnreadCounts } from './messages'
 import { useOrderVisual } from './order-visual-context'
 import { Orders } from './orders'
 import type { ChartReplayHistory } from './profile-chart-animation'
@@ -71,6 +76,12 @@ const creationHeadings = new Map([
 ])
 
 type Group = 'messages' | 'orders' | 'profile' | 'resale' | 'shop'
+type ShopSetupEntryAction = 'auto'
+type ShopSetupTransition = {
+  action: ShopSetupEntryAction
+  stage: 'sidebar' | 'content'
+  waitForSidebar: boolean
+}
 
 const groups: Array<{
   id: Group
@@ -115,6 +126,7 @@ const groups: Array<{
         label: 'Shop Analysis',
         heading: 'Shop Analysis',
       },
+      { id: 'shop-reviews', label: 'Shop Reviews', heading: 'Shop Reviews' },
       {
         id: 'shop-settings',
         label: 'Shop Settings',
@@ -136,11 +148,38 @@ const groups: Array<{
     label: 'Orders',
     icon: <ClipboardList />,
     children: [
-      { id: 'purchases', label: 'Purchases', heading: 'Purchases' },
-      { id: 'sales', label: 'Sales', heading: 'Sales' },
+      { id: 'purchases', label: 'Buying', heading: 'Buying' },
+      { id: 'sales', label: 'Selling', heading: 'Selling' },
     ],
   },
 ]
+
+function ShopAnalysisSetupNotice({
+  isTrial,
+  onSetup,
+}: {
+  isTrial: boolean
+  onSetup: () => void
+}) {
+  return (
+    <section className={shopAnalysisStyles.page} aria-label="Shop Analysis">
+      <div className={shopAnalysisStyles.empty} role="status">
+        <h2>{isTrial ? 'Pro Trial active' : 'Shop plan active'}</h2>
+        <p>
+          Your plan includes Shop Analytics. Set up your Shop first to start
+          managing products and viewing real analytics.
+        </p>
+        <ShiningButton
+          variant="purple"
+          arrowDirection="right"
+          onClick={onSetup}
+        >
+          Set up your shop
+        </ShiningButton>
+      </div>
+    </section>
+  )
+}
 
 // eslint-disable-next-line complexity -- Existing responsive Home destinations keep separate mobile and desktop rendering branches.
 export function AnimatedSidebarDemo() {
@@ -154,8 +193,14 @@ export function AnimatedSidebarDemo() {
     useState<HTMLDivElement | null>(null)
   const [username, setUsername] = useState<string | null>(null)
   const { seller } = useMarketplaceSession()
+  const notifications = useNotifications()
+  const orderUnread = useOrderWorkspaceUnread(
+    seller?.id,
+    notifications?.feed.unreadCount || 0,
+    Boolean(seller && !notifications?.isDemo)
+  )
   const shopAccess = useShopMembershipAccess()
-  const shopDemoEnabled = shopDemoEnabledFor(seller?.id)
+  const reducedMotion = useReducedMotion()
   const { avatarImage, saveAvatar } = useProfileAvatar(seller?.id)
   const [chartReplayToken, setChartReplayToken] = useState(0)
   const [financialFocusToken, setFinancialFocusToken] = useState(0)
@@ -220,25 +265,189 @@ export function AnimatedSidebarDemo() {
     messages: 'buying',
     orders: 'purchases',
   })
+  const [messageUnread, setMessageUnread] = useState<MessageUnreadCounts>({
+    buying: 0,
+    selling: 0,
+  })
   const [expanded, setExpanded] = useState<Group | null>(null)
-  // Do not reject a deep-linked Shop destination until the server's read-only
-  // membership projection has resolved. Once it resolves without access, every
-  // Shop entry converges on the local plans surface.
-  const shopLocked =
-    shopAccess.status !== 'loading' &&
-    !shopAccess.canAccessShopUi &&
-    !shopDemoEnabled
-  const navigationGroups = groups.map((item) =>
-    item.id !== 'shop'
-      ? item
-      : {
-          ...item,
-          icon: shopLocked ? <LockKeyhole /> : <Store />,
-          badge: item.badge,
-          children: shopLocked ? [] : item.children,
-        }
+  const [shopSetupTransition, setShopSetupTransition] =
+    useState<ShopSetupTransition | null>(null)
+  const [setupAction, setSetupAction] = useState<
+    'auto' | 'create-shop-listing' | 'shop-analysis' | 'shop-settings' | null
+  >(null)
+  const shopNeedsSetup = Boolean(
+    shopAccess.membership?.canProvisionInitialShop && !shopAccess.realAccess
   )
-  // Preview navigation follows Home's existing local destination pattern. No route/API request.
+  const shopTrialNeedsSetup = Boolean(
+    shopNeedsSetup && shopAccess.membership?.status === 'trial'
+  )
+  const setupMembershipTier = (() => {
+    const membership = shopAccess.realMembership
+    if (membership?.status === 'trial') return 'pro'
+    if (membership?.status === 'active' || membership?.status === 'grace')
+      return membership.effectiveTier
+    return null
+  })()
+  // Membership projections are only returned after the server's verified-user
+  // check; UWO verification remains a separate Session projection.
+  const setupEmailVerified =
+    shopAccess.status === 'ready' && Boolean(shopAccess.realMembership)
+  const setupUwoVerified = seller?.uwoEmailVerified === true
+  // Do not reject a deep-linked Shop destination until the server's read-only
+  // membership projection has resolved.  Paid owners without a Shop may enter
+  // the navigation surface only to complete the shared setup flow.
+  const shopLocked =
+    shopAccess.status !== 'loading' && !shopAccess.realAccess && !shopNeedsSetup
+  const transitionAccount = useRef(seller?.id)
+  useEffect(() => {
+    if (transitionAccount.current === seller?.id) return
+    transitionAccount.current = seller?.id
+    setShopSetupTransition(null)
+    setSetupAction(null)
+  }, [seller?.id])
+  useEffect(() => {
+    setMessageUnread({ buying: 0, selling: 0 })
+  }, [seller?.id])
+
+  const completeShopContentEntry = useCallback(() => {
+    if (shopSetupTransition?.stage !== 'content') return
+    setSetupAction(shopSetupTransition.action)
+    setShopSetupTransition(null)
+  }, [shopSetupTransition])
+
+  const closeShopSetup = useCallback(() => {
+    setShopSetupTransition(null)
+    setSetupAction(null)
+  }, [])
+
+  const enterShopContent = useCallback(() => {
+    setSelected((current) => ({ ...current, shop: 'my-shop' }))
+    setShopSetupTransition((current) =>
+      current ? { ...current, stage: 'content' } : current
+    )
+    void router.replace('/home?section=shop', undefined, { shallow: true })
+  }, [router])
+
+  const startShopSetupTransition = useCallback(
+    (action: ShopSetupEntryAction) => {
+      if (
+        !shopNeedsSetup ||
+        shopAccess.shopProfileStatus !== 'absent' ||
+        shopSetupTransition
+      )
+        return false
+
+      setActive('shop')
+      setExpanded('shop')
+      setShopSetupTransition({
+        action,
+        stage: 'sidebar',
+        waitForSidebar: false,
+      })
+      return true
+    },
+    [shopAccess.shopProfileStatus, shopNeedsSetup, shopSetupTransition]
+  )
+
+  const handleShopSubmenuTransitionEnd = useCallback(
+    (event: TransitionEvent<HTMLDivElement>) => {
+      if (
+        event.target !== event.currentTarget ||
+        event.propertyName !== 'grid-template-rows' ||
+        shopSetupTransition?.stage !== 'sidebar' ||
+        !shopSetupTransition.waitForSidebar
+      )
+        return
+      enterShopContent()
+    },
+    [enterShopContent, shopSetupTransition]
+  )
+
+  const handleShopContentAnimationEnd = useCallback(
+    (event: AnimationEvent<HTMLElement>) => {
+      if (
+        !(event.target instanceof HTMLElement) ||
+        !event.target.classList.contains(contentRevealStyles.reveal)
+      )
+        return
+      completeShopContentEntry()
+    },
+    [completeShopContentEntry]
+  )
+
+  useEffect(() => {
+    if (shopSetupTransition?.stage !== 'sidebar') return
+    if (shopSetupTransition.waitForSidebar && desktop && !reducedMotion) return
+    enterShopContent()
+  }, [desktop, enterShopContent, reducedMotion, shopSetupTransition])
+
+  useEffect(() => {
+    if (shopSetupTransition?.stage !== 'content') return
+
+    // The content reveal animation completes in 160ms. Its animationend
+    // handler normally opens Setup; this fallback covers reduced motion and
+    // cases where the animation event does not fire.
+    const fallback = window.setTimeout(
+      () => {
+        completeShopContentEntry()
+      },
+      reducedMotion ? 0 : 220
+    )
+
+    return () => {
+      window.clearTimeout(fallback)
+    }
+  }, [completeShopContentEntry, reducedMotion, shopSetupTransition])
+
+  const navigationGroups = groups.map((item) => {
+    if (item.id === 'shop')
+      return {
+        ...item,
+        icon: shopLocked ? <LockKeyhole /> : <Store />,
+        badge: item.badge,
+        children: shopLocked
+          ? item.children.filter((child) => child.id === 'shop-favorites')
+          : item.children,
+      }
+    if (item.id === 'messages')
+      return {
+        ...item,
+        children: item.children.map((child) => {
+          const count = messageUnread[child.id as keyof MessageUnreadCounts]
+          return {
+            ...child,
+            badge: count ? (
+              <span
+                className={styles.messageUnreadBadge}
+                aria-label={`${count} unread messages`}
+              >
+                {count > 99 ? '99+' : count}
+              </span>
+            ) : undefined,
+          }
+        }),
+      }
+    if (item.id === 'orders')
+      return {
+        ...item,
+        children: item.children.map((child) => {
+          const workspace = child.id === 'sales' ? 'sales' : 'purchases'
+          const count = orderUnread.counts[workspace]
+          return {
+            ...child,
+            badge: count ? (
+              <span
+                className={styles.messageUnreadBadge}
+                aria-label={`${count} unread Order updates`}
+              >
+                {count > 99 ? '99+' : count}
+              </span>
+            ) : undefined,
+          }
+        }),
+      }
+    return item
+  })
   useEffect(() => {
     if (!orderVisuals.selection) return
     setActive('orders')
@@ -291,8 +500,10 @@ export function AnimatedSidebarDemo() {
         setExpanded(shopLocked ? null : 'shop')
         setSelected((current) => ({
           ...current,
-          shop: shopLocked ? 'shop-membership' : 'create-shop-listing',
+          shop:
+            shopLocked || shopNeedsSetup ? 'my-shop' : 'create-shop-listing',
         }))
+        if (shopNeedsSetup) setSetupAction('create-shop-listing')
       }
       if (section === 'shop') {
         setActive('shop')
@@ -307,7 +518,8 @@ export function AnimatedSidebarDemo() {
       )
       if (target) {
         setActive(target.id)
-        const lockedShopTarget = target.id === 'shop' && shopLocked
+        const lockedShopTarget =
+          target.id === 'shop' && shopLocked && section !== 'shop-favorites'
         setExpanded(lockedShopTarget ? null : target.id)
         setSelected((current) => ({
           ...current,
@@ -321,7 +533,13 @@ export function AnimatedSidebarDemo() {
     // when a Settings link navigates to the same query as a previous visit.
     router.events.on('routeChangeComplete', syncSection)
     return () => router.events.off('routeChangeComplete', syncSection)
-  }, [router, router.query.section, router.query.destination, shopLocked])
+  }, [
+    router,
+    router.query.section,
+    router.query.destination,
+    shopLocked,
+    shopNeedsSetup,
+  ])
   useEffect(() => {
     if (
       shopLocked &&
@@ -359,7 +577,11 @@ export function AnimatedSidebarDemo() {
       orderVisuals.showList()
       if (replayCharts) setChartReplayToken((token) => token + 1)
       if (alreadySelected) return
-      if (id === 'shop' && shopLocked) {
+      if (id === 'shop' && shopNeedsSetup && child === 'create-shop-listing') {
+        setSetupAction('create-shop-listing')
+        return
+      }
+      if (id === 'shop' && shopLocked && child !== 'shop-favorites') {
         setActive('shop')
         setExpanded(null)
         setSelected((current) => ({ ...current, shop: 'shop-membership' }))
@@ -392,6 +614,30 @@ export function AnimatedSidebarDemo() {
   const managementHeading =
     heading === 'Manage Products' ? <ShopManagementTitle /> : heading
 
+  const showContextualHeading =
+    active === 'resale' ||
+    active === 'shop' ||
+    active === 'messages' ||
+    active === 'orders'
+
+  const contextualHeading =
+    showContextualHeading && group ? (
+      <span className={styles.contextualTitle}>
+        <span className={styles.contextualTitleIcon} aria-hidden="true">
+          {group.icon}
+        </span>
+        <span className={styles.contextualTitleGroup}>{group.label}</span>
+        <span className={styles.contextualTitleSeparator} aria-hidden="true">
+          ›
+        </span>
+        <span className={styles.contextualTitleCurrent}>
+          {managementHeading}
+        </span>
+      </span>
+    ) : (
+      managementHeading
+    )
+
   const renderDesktopHeaderActions = () => {
     if (!desktop) return null
     if (active === 'shop' && selected.shop === 'shop-analysis')
@@ -407,8 +653,91 @@ export function AnimatedSidebarDemo() {
       )
     return <NotificationBell />
   }
+  const renderShopAnalysis = () => {
+    if (
+      shopAccess.status === 'loading' ||
+      shopAccess.shopProfileStatus === 'loading'
+    )
+      return <p role="status">Checking your Shop access...</p>
+
+    if (shopTrialNeedsSetup)
+      return (
+        <>
+          <ShopAnalysisUnlockHero
+            onSetup={() => setSetupAction('shop-analysis')}
+          />
+          <section
+            className={shopAnalysisStyles.demoSection}
+            aria-label="Demo Shop Analytics"
+          >
+            <div className={shopAnalysisStyles.demoHeading}>
+              <div>
+                <span className={shopAnalysisStyles.demoBadge}>Demo Data</span>
+                <p>
+                  Example analytics. Your real shop performance will appear
+                  after setup.
+                </p>
+              </div>
+            </div>
+            <ShopAnalysis
+              demoAccess="trial"
+              replayToken={chartReplayToken}
+              headerActionsTarget={analysisHeaderTarget}
+            />
+          </section>
+        </>
+      )
+
+    if (shopNeedsSetup)
+      return (
+        <ShopAnalysisSetupNotice
+          isTrial={shopAccess.membership?.status === 'trial'}
+          onSetup={() => setSetupAction('shop-analysis')}
+        />
+      )
+
+    return (
+      <ShopAnalysis
+        replayToken={chartReplayToken}
+        headerActionsTarget={analysisHeaderTarget}
+        analyticsEnabled={Boolean(
+          shopAccess.realAccess &&
+            shopAccess.membership?.canUseShopAnalytics &&
+            shopAccess.shopProfileStatus === 'ready'
+        )}
+      />
+    )
+  }
   return (
     <div className={styles.page} data-slot="home-sidebar-demo">
+      <AnimatePresence initial={false}>
+        {setupAction && (shopNeedsSetup || setupAction === 'auto') && (
+          <ShopInitialSetupModal
+            key="shop-initial-setup"
+            emailVerified={setupEmailVerified}
+            uwoVerified={setupUwoVerified}
+            membershipTier={setupMembershipTier}
+            onClose={closeShopSetup}
+            onCreated={() => {
+              const action = setupAction
+              setSetupAction(null)
+              window.dispatchEvent(new Event('uu-shop-profile-created'))
+              void shopAccess.refreshShopProfile().finally(() => {
+                shopAccess.refresh()
+                if (
+                  action === 'create-shop-listing' ||
+                  action === 'shop-analysis' ||
+                  action === 'shop-settings'
+                ) {
+                  setActive('shop')
+                  setExpanded('shop')
+                  setSelected((current) => ({ ...current, shop: action }))
+                }
+              })
+            }}
+          />
+        )}
+      </AnimatePresence>
       {desktop ? (
         <div
           className={styles.ambient}
@@ -458,7 +787,7 @@ export function AnimatedSidebarDemo() {
       )}
       <div className={styles.mobileShell}>
         <header className={styles.mobileHeader} data-home-mobile-header="true">
-          <h1 className={styles.mobileTitle}>{managementHeading}</h1>
+          <h1 className={styles.mobileTitle}>{contextualHeading}</h1>
           {!desktop &&
             (active === 'shop' && selected.shop === 'shop-analysis' ? (
               <div className={shopAnalysisStyles.workspaceActions}>
@@ -490,7 +819,10 @@ export function AnimatedSidebarDemo() {
             }
           />
         </header>
-        <main className={styles.mobileMain}>
+        <main
+          className={styles.mobileMain}
+          onAnimationEnd={handleShopContentAnimationEnd}
+        >
           {!desktop && active === 'notifications' && <NotificationsView />}
           {!desktop && active === 'profile' && (
             <LocalTabContent tab={selected.profile}>
@@ -509,7 +841,11 @@ export function AnimatedSidebarDemo() {
             </LocalTabContent>
           )}
           {!desktop && active === 'messages' && (
-            <Messages destination={selected.messages} mobile={true} />
+            <Messages
+              destination={selected.messages}
+              mobile={true}
+              onUnreadCounts={setMessageUnread}
+            />
           )}
           {!desktop && active === 'orders' && (
             <Orders
@@ -517,6 +853,7 @@ export function AnimatedSidebarDemo() {
               destination={selected.orders}
               desktop={desktop}
               onNavigate={(mode) => selectSection('orders', mode)}
+              onWorkspaceLoaded={orderUnread.markRead}
             />
           )}
           {!desktop && active === 'settings' && (
@@ -540,37 +877,36 @@ export function AnimatedSidebarDemo() {
                 status={shopAccess.status}
                 membership={shopAccess.membership}
                 error={shopAccess.error}
-                devSimulationEnabled={shopAccess.devSimulationEnabled}
+                shopProfileStatus={shopAccess.shopProfileStatus}
                 userId={shopAccess.userId}
                 onRetry={shopAccess.refresh}
-                onSimulate={shopAccess.simulate}
+                onSetupRequested={() => startShopSetupTransition('auto')}
+                onTrialClaimed={() => {
+                  shopAccess.refresh()
+                  setActive('shop')
+                  setExpanded('shop')
+                  setSelected((current) => ({ ...current, shop: 'my-shop' }))
+                  setSetupAction('auto')
+                }}
               />
             )}
+          {!desktop && active === 'shop' && selected.shop === 'shop-reviews' && <ShopReviewsWorkspace key={seller?.id} username={username} />}
           {!desktop &&
             active === 'shop' &&
             selected.shop === 'shop-settings' && (
               <ShopMembershipSettings
                 membership={shopAccess.membership}
-                simulation={shopAccess.simulation}
-                simulationStartedAt={shopAccess.simulationStartedAt}
-                onExitSimulation={shopAccess.clearSimulation}
-                demo={shopDemoEnabled}
+                membershipStatus={shopAccess.status}
+                onSetupRequested={() => setSetupAction('shop-settings')}
               />
             )}
           {!desktop &&
             active === 'shop' &&
-            selected.shop === 'shop-analysis' && (
-              <ShopAnalysis
-                replayToken={chartReplayToken}
-                headerActionsTarget={analysisHeaderTarget}
-                demoAccess={
-                  shopAccess.simulation ?? (shopDemoEnabled ? 'pro' : undefined)
-                }
-              />
-            )}
+            selected.shop === 'shop-analysis' &&
+            renderShopAnalysis()}
           {!desktop &&
             (active === 'resale' || active === 'shop') &&
-            !['shop-analysis', 'shop-membership', 'shop-settings'].includes(
+            !['shop-analysis', 'shop-membership', 'shop-settings', 'shop-reviews'].includes(
               selected[active]
             ) && (
               <HomeListings
@@ -581,9 +917,9 @@ export function AnimatedSidebarDemo() {
                   listingGuard.current = null
                   setSelected((current) => ({ ...current, [active]: page }))
                 }}
-                demoProducts={
-                  shopDemoEnabled
-                    ? demoShopProducts.map((product) => product.listing)
+                onShopSetupRequired={
+                  shopNeedsSetup
+                    ? () => setSetupAction('create-shop-listing')
                     : undefined
                 }
               />
@@ -659,6 +995,11 @@ export function AnimatedSidebarDemo() {
                 <div
                   className={styles.submenu}
                   data-open={expanded === item.id || undefined}
+                  onTransitionEnd={
+                    item.id === 'shop'
+                      ? handleShopSubmenuTransitionEnd
+                      : undefined
+                  }
                 >
                   <div className={styles.submenuInner}>
                     {item.children.map((child) => (
@@ -688,12 +1029,17 @@ export function AnimatedSidebarDemo() {
             </div>
           ))}
         </SidebarBody>
-        <main ref={main} className={styles.main} data-home-main="true">
+        <main
+          ref={main}
+          className={styles.main}
+          data-home-main="true"
+          onAnimationEnd={handleShopContentAnimationEnd}
+        >
           <SectionHeader
             title={
               active === 'profile' && selected.profile === 'overview'
                 ? 'Profile'
-                : managementHeading
+                : contextualHeading
             }
           >
             {renderDesktopHeaderActions()}
@@ -715,7 +1061,10 @@ export function AnimatedSidebarDemo() {
             </>
           )}
           {desktop && active === 'messages' && (
-            <Messages destination={selected.messages} />
+            <Messages
+              destination={selected.messages}
+              onUnreadCounts={setMessageUnread}
+            />
           )}
           {desktop && active === 'orders' && (
             <Orders
@@ -723,6 +1072,7 @@ export function AnimatedSidebarDemo() {
               destination={selected.orders}
               desktop={desktop}
               onNavigate={(mode) => selectSection('orders', mode)}
+              onWorkspaceLoaded={orderUnread.markRead}
             />
           )}
           {desktop && active === 'settings' && (
@@ -739,44 +1089,41 @@ export function AnimatedSidebarDemo() {
               onUsername={setUsername}
             />
           )}
-          {desktop &&
-            active === 'shop' &&
-            selected.shop === 'shop-membership' && (
-              <ShopMembershipAccess
-                status={shopAccess.status}
-                membership={shopAccess.membership}
-                error={shopAccess.error}
-                devSimulationEnabled={shopAccess.devSimulationEnabled}
-                userId={shopAccess.userId}
-                onRetry={shopAccess.refresh}
-                onSimulate={shopAccess.simulate}
-              />
-            )}
+          {desktop && active === 'shop' && selected.shop === 'shop-membership' && (
+            <ShopMembershipAccess
+              status={shopAccess.status}
+              membership={shopAccess.membership}
+              error={shopAccess.error}
+              shopProfileStatus={shopAccess.shopProfileStatus}
+              userId={shopAccess.userId}
+              onRetry={shopAccess.refresh}
+              onSetupRequested={() => startShopSetupTransition('auto')}
+              onTrialClaimed={() => {
+                shopAccess.refresh()
+                setActive('shop')
+                setExpanded('shop')
+                setSelected((current) => ({ ...current, shop: 'my-shop' }))
+                setSetupAction('auto')
+              }}
+            />
+          )}
+          {desktop && active === 'shop' && selected.shop === 'shop-reviews' && <ShopReviewsWorkspace key={seller?.id} username={username} />}
           {desktop &&
             active === 'shop' &&
             selected.shop === 'shop-settings' && (
               <ShopMembershipSettings
                 membership={shopAccess.membership}
-                simulation={shopAccess.simulation}
-                simulationStartedAt={shopAccess.simulationStartedAt}
-                onExitSimulation={shopAccess.clearSimulation}
-                demo={shopDemoEnabled}
+                membershipStatus={shopAccess.status}
+                onSetupRequested={() => setSetupAction('shop-settings')}
               />
             )}
           {desktop &&
             active === 'shop' &&
-            selected.shop === 'shop-analysis' && (
-              <ShopAnalysis
-                replayToken={chartReplayToken}
-                headerActionsTarget={analysisHeaderTarget}
-                demoAccess={
-                  shopAccess.simulation ?? (shopDemoEnabled ? 'pro' : undefined)
-                }
-              />
-            )}
+            selected.shop === 'shop-analysis' &&
+            renderShopAnalysis()}
           {desktop &&
             (active === 'resale' || active === 'shop') &&
-            !['shop-analysis', 'shop-membership', 'shop-settings'].includes(
+            !['shop-analysis', 'shop-membership', 'shop-settings', 'shop-reviews'].includes(
               selected[active]
             ) && (
               <HomeListings
@@ -787,9 +1134,9 @@ export function AnimatedSidebarDemo() {
                   listingGuard.current = null
                   setSelected((current) => ({ ...current, [active]: page }))
                 }}
-                demoProducts={
-                  shopDemoEnabled
-                    ? demoShopProducts.map((product) => product.listing)
+                onShopSetupRequired={
+                  shopNeedsSetup
+                    ? () => setSetupAction('create-shop-listing')
                     : undefined
                 }
               />

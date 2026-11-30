@@ -17,6 +17,35 @@ export type SmoothMenuItem = {
 }
 const easeOutQuint: [number, number, number, number] = [0.23, 1, 0.32, 1]
 
+export function SmoothDropdownAnimatedItem({
+  index,
+  open,
+  children,
+}: {
+  index: number
+  open: boolean
+  children: ReactNode
+}) {
+  const reduced = useReducedMotion()
+
+  return (
+    <motion.li
+      initial={false}
+      animate={{
+        opacity: open ? 1 : 0,
+        x: open || reduced ? 0 : 8,
+      }}
+      transition={{
+        delay: open && !reduced ? 0.06 + index * 0.02 : 0,
+        duration: reduced ? 0 : 0.15,
+        ease: easeOutQuint,
+      }}
+    >
+      {children}
+    </motion.li>
+  )
+}
+
 export default function MenuInteraction({
   items,
   activeItem,
@@ -197,18 +226,10 @@ export default function MenuInteraction({
                 const isExpanded = expandedParent === item.id
                 const showIndicator = isActive
                 return (
-                  <motion.li
+                  <SmoothDropdownAnimatedItem
                     key={item.id}
-                    initial={false}
-                    animate={{
-                      opacity: isOpen ? 1 : 0,
-                      x: isOpen || reduced ? 0 : 8,
-                    }}
-                    transition={{
-                      delay: isOpen && !reduced ? 0.06 + index * 0.02 : 0,
-                      duration: reduced ? 0 : 0.15,
-                      ease: easeOutQuint,
-                    }}
+                    index={index}
+                    open={isOpen}
                   >
                     <button
                       type="button"
@@ -303,7 +324,7 @@ export default function MenuInteraction({
                         ))}
                       </ul>
                     )}
-                  </motion.li>
+                  </SmoothDropdownAnimatedItem>
                 )
               })}
             </ul>

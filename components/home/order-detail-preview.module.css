@@ -153,7 +153,7 @@ section.compactSummary.compactSummary {
 }
 .placeholder {
   padding: 24px;
-  border: 1px dashed #766183;
+  border: 1px dashed var(--color-light-purple-border, #76509266);
   border-radius: 12px;
   color: #c1adcf;
   line-height: 1.6;
@@ -195,7 +195,7 @@ section.compactSummary.compactSummary {
   font-variant-numeric: tabular-nums;
 }
 .previewControls {
-  border: 1px dashed #766183;
+  border: 1px dashed var(--color-light-purple-border, #76509266);
   padding: 16px;
   border-radius: 12px;
   margin-top: 16px;
@@ -204,7 +204,7 @@ section.compactSummary.compactSummary {
   line-height: 1.6;
 }
 .previewControls button {
-  border: 1px solid #766183;
+  border: 1px solid var(--color-light-purple-border, #76509266);
   padding: 8px 12px;
   border-radius: 8px;
   margin: 8px 0;
@@ -246,7 +246,7 @@ section.compactSummary.compactSummary {
 .qrPlaceholder {
   color: #c1adcf;
   font-size: 12px;
-  border: 1px dashed #766183;
+  border: 1px dashed var(--color-light-purple-border, #76509266);
   padding: 16px;
   width: fit-content;
   border-radius: 8px;
@@ -402,7 +402,7 @@ section.compactSummary.compactSummary {
   width: 100%;
   min-width: 0;
   padding: 16px;
-  border: 1px dashed #766183;
+  border: 1px dashed var(--color-light-purple-border, #76509266);
   border-radius: 8px;
   color: #c1adcf;
   font-size: 12px;

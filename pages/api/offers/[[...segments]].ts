@@ -61,6 +61,16 @@ export default async function handler(
     }
     return res.status(200).json(result)
   } catch (error) {
+    // This is deliberately safe diagnostic context: no request body, IDs,
+    // session data, payment data, or database message is written to logs.
+    console.error('offers_api_request_failed', {
+      action: parts[1] || (req.method === 'GET' ? 'read' : 'create'),
+      status: error instanceof ListingApiError ? error.status : 500,
+      kind:
+        error instanceof ListingApiError
+          ? 'listing_api_error'
+          : 'unexpected_error',
+    })
     return res
       .status(error instanceof ListingApiError ? error.status : 500)
       .json({

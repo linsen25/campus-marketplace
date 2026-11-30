@@ -19,7 +19,7 @@
   align-items: center;
 }
 .header {
-  padding: 0 14px 10px;
+  padding: 14px 14px 12px;
   color: #b9adc7;
   font-size: 12px;
   font-weight: 700;
@@ -116,7 +116,7 @@
   height: 34px;
   place-items: center;
   padding: 0;
-  border: 1px solid #695477;
+  border: 1px solid var(--color-light-purple-border, #76509266);
   border-radius: 999px;
   background: transparent;
   color: #eee8f3;
@@ -127,7 +127,8 @@
   cursor: default;
 }
 .iconButton:hover:not(:disabled) {
-  background: #443451;
+  background: #fff;
+  color: #18181b;
 }
 .iconButton:focus-visible,
 .moreMenuItem:focus-visible {
@@ -245,13 +246,14 @@
   min-height: 34px;
   padding: 0;
   place-items: center;
-  border: 1px solid #695477;
+  border: 1px solid var(--color-light-purple-border, #76509266);
   border-radius: 999px;
   background: transparent;
   color: #eee8f3;
 }
 .moreTrigger.moreTrigger.moreTrigger:hover:not(:disabled) {
-  background: #443451;
+  background: #fff;
+  color: #18181b;
 }
 .morePanel.morePanel {
   max-width: calc(100vw - 32px);
@@ -311,4 +313,45 @@
   flex: 0 0 18px;
   margin: 0;
   padding: 0;
+}
+
+/* UU-RESALE-REUSES-SHOP-HORIZONTAL-TABLE-20261120 */
+/* Four columns for Resale: item, price, status, horizontal actions.
+   Shop keeps its existing five-column desktop table unchanged. */
+.wrap[data-management-channel='resale'] .header,
+.wrap[data-management-channel='resale'] .row {
+  grid-template-columns:
+    minmax(220px, 1.5fr) minmax(88px, 0.45fr)
+    minmax(80px, 0.35fr) minmax(116px, 0.48fr);
+}
+
+@media (max-width: 767px) {
+  .wrap[data-management-channel='resale'] .header {
+    display: none;
+  }
+  .wrap[data-management-channel='resale'] .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+  }
+  .wrap[data-management-channel='resale'] .product {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .wrap[data-management-channel='resale'] .status {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .wrap[data-management-channel='resale'] .price {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .wrap[data-management-channel='resale'] .actions {
+    grid-column: 2;
+    grid-row: 2;
+    display: flex;
+    flex-wrap: nowrap;
+    justify-self: end;
+    justify-content: flex-end;
+    white-space: nowrap;
+  }
 }

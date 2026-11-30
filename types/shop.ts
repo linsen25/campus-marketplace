@@ -7,17 +7,21 @@ export type OwnerShop = {
   name: string
   category: string
   description: string
+  about: string | null
+  tags: string[]
+  /** Private owner-only Shop Logo reference; never a Profile Avatar. */
+  logoPath: string | null
   createdAt: string
   updatedAt: string
 }
 
 export type UpdateShopProfileInput = Partial<
-  Pick<OwnerShop, 'category' | 'description' | 'name'>
+  Pick<OwnerShop, 'about' | 'category' | 'description' | 'name' | 'tags'>
 >
 export type CreateShopProfileInput = Pick<
   OwnerShop,
   'category' | 'description' | 'name'
->
+> & { about?: string | null; tags?: string[] }
 
 /** Public presentation only. Not membership, billing, or activation authority. */
 export type ShopPreview = {
@@ -28,6 +32,10 @@ export type ShopPreview = {
   shopName: string
   category: string
   description: string
+  about?: string | null
+  tags?: string[]
+  memberSince?: string
+  emailVerified?: boolean
   imageUrl?: string
   avatarUrl?: string
 }
@@ -66,7 +74,12 @@ export type PublicShopQuery = {
   pageSize?: number
   search?: string
   categories?: string[]
-  sort?: 'newest' | 'price-high' | 'price-low'
+  sort?:
+    | 'newest'
+    | 'price-high'
+    | 'price-low'
+    | 'highest-rated'
+    | 'best-selling'
 }
 export type PublicShopDirectory = {
   shops: ShopPreview[]

@@ -157,7 +157,7 @@ async function run() {
           assert(
             input.x + input.width <= send.x && send.x + send.width <= add.x
           )
-          assert(input.width > send.width && add.width === 40)
+          assert(input.width > send.width && add.width === 48)
           assert.equal(input.x, geometry.timelineLeft + 4)
           const original = await chat.evaluate((e) => {
             const input = e.querySelector('textarea')
@@ -208,7 +208,7 @@ async function run() {
           await page.keyboard.press('Escape')
           const inputControl = chat.getByPlaceholder('Message...')
           const sendControl = chat.locator('[data-chat-send]')
-          assert(await sendControl.isDisabled())
+          assert(await sendControl.isEnabled())
           await inputControl.fill('Offline composer test')
           await inputControl.press('Enter')
           await sendControl.evaluate((e) => e.click())

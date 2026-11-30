@@ -2,6 +2,7 @@ import { ListingApiError } from '@/lib/listing-validation'
 import { stripeConfiguration } from '@/lib/server/stripe-environment'
 
 export type ShopBillingPlan = 'plus' | 'pro'
+export type ShopBillingTerm = 'one_month' | 'auto_renew'
 
 function shopBillingBaseConfiguration() {
   if (typeof window !== 'undefined')
@@ -28,7 +29,24 @@ function shopBillingBaseConfiguration() {
 export function shopBillingCheckoutConfiguration() {
   if (process.env.SHOP_BILLING_CHECKOUT_ENABLED !== 'true')
     throw new ListingApiError('Shop Billing checkout is unavailable.', 503)
-  return shopBillingBaseConfiguration()
+  const base = shopBillingBaseConfiguration()
+  const oneMonthPlus = process.env.STRIPE_SHOP_ONE_MONTH_PLUS_PRICE_ID || ''
+  const oneMonthPro = process.env.STRIPE_SHOP_ONE_MONTH_PRO_PRICE_ID || ''
+  const autoRenewPlus = process.env.STRIPE_SHOP_AUTO_RENEW_PLUS_PRICE_ID || ''
+  const autoRenewPro = process.env.STRIPE_SHOP_AUTO_RENEW_PRO_PRICE_ID || ''
+  const values = [oneMonthPlus, oneMonthPro, autoRenewPlus, autoRenewPro]
+  if (
+    values.some((value) => !/^price_[A-Za-z0-9]+$/.test(value)) ||
+    new Set(values).size !== values.length
+  )
+    throw new ListingApiError('Shop Billing checkout is unavailable.', 503)
+  return {
+    ...base,
+    checkoutPrices: {
+      one_month: { plus: oneMonthPlus, pro: oneMonthPro },
+      auto_renew: { plus: autoRenewPlus, pro: autoRenewPro },
+    } as Record<ShopBillingTerm, Record<ShopBillingPlan, string>>,
+  }
 }
 
 export function shopBillingWebhookConfiguration() {
@@ -39,6 +57,15 @@ export function shopBillingWebhookConfiguration() {
   if (!/^whsec_[A-Za-z0-9]+$/.test(webhookSecret))
     throw new ListingApiError('Shop Billing webhook is unavailable.', 503)
   return { ...base, webhookSecret }
+}
+
+/** Worker and cancellation are independently staged from webhook ingestion. */
+export function shopBillingRetryWorkerEnabled() {
+  return process.env.SHOP_BILLING_RETRY_WORKER_ENABLED === 'true'
+}
+
+export function shopBillingCancellationEnabled() {
+  return process.env.SHOP_BILLING_CANCELLATION_ENABLED === 'true'
 }
 
 /**

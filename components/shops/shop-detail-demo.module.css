@@ -56,7 +56,7 @@
   margin: 0 0 12px;
 }
 .forward.forward {
-  --surface: #166534;
+  --surface: var(--color-shop-green, #008c19);
   display: inline-grid;
   width: 100%;
   min-width: 0;

@@ -45,7 +45,7 @@
   justify-self: end;
 }
 .action:not([data-state='error']) {
-  --surface: #166534;
+  --surface: var(--color-shop-green, #008c19);
 }
 .area[data-shop-surface='settings']
   .action:not(:disabled):not([data-state='error']) {
@@ -85,7 +85,7 @@
   max-height: 240px;
   resize: vertical;
   padding: 10px 12px;
-  border: 1px solid #766183;
+  border: 1px solid var(--color-light-purple-border, #76509266);
   border-radius: 8px;
   background: #160f1d;
   color: #fff;

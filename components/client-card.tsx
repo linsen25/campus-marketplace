@@ -6,6 +6,8 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 
+import { Input } from '@/components/@ui/input/input'
+import { ConversationChannelBadge } from '@/components/shops/shop-pro-badge'
 import { ListingMedia } from '@/components/listings/listing-media'
 import { UserAvatar } from '@/components/ui/user-avatar'
 import type { Conversation } from '@/types/conversation'
@@ -67,6 +69,7 @@ export function ConversationList({
             expandedRows && styles.productRow,
             dynamicArrow && 'dynamic-arrow-row'
           )}
+          data-conversation-channel={conversation.subject.kind === 'shop' ? 'shop' : conversation.subject.listing.provenance?.channel}
           data-conversation-id={conversation.id}
           aria-pressed={conversation.id === selectedId}
           onClick={() => onSelect(conversation)}
@@ -76,10 +79,12 @@ export function ConversationList({
               expandedRows ? styles.productThumbnail : styles.avatarSlot
             }
           >
-            {expandedRows && conversation.listing.photoUrls.length ? (
+            {expandedRows &&
+            conversation.subject.kind === 'listing' &&
+            conversation.subject.listing.photoUrls.length ? (
               <ListingMedia
-                images={conversation.listing.photoUrls.slice(0, 1)}
-                alt={conversation.listing.title}
+                images={conversation.subject.listing.photoUrls.slice(0, 1)}
+                alt={conversation.subject.listing.title}
               />
             ) : (
               <ConversationAvatar conversation={conversation} />
@@ -87,10 +92,18 @@ export function ConversationList({
           </span>
           <span className={styles.rowText}>
             <strong>{conversation.person.name}</strong>
-            <span>{conversation.listing.title}</span>
-            <ConversationListingProvenance
-              provenance={conversation.listing.provenance}
-            />
+            <span>
+              {conversation.subject.kind === 'listing'
+                ? conversation.subject.listing.title
+                : conversation.subject.shop.name}
+            </span>
+            {conversation.subject.kind === 'listing' ? (
+              <ConversationListingProvenance
+                provenance={conversation.subject.listing.provenance}
+              />
+            ) : (
+              <small><ConversationChannelBadge channel="shop" /></small>
+            )}
             <small>{conversation.lastMessage}</small>
           </span>
           {expandedRows && (
@@ -144,7 +157,9 @@ export function ClientCard({
   const results = conversations.filter((conversation) =>
     [
       conversation.person.name,
-      conversation.listing.title,
+      conversation.subject.kind === 'listing'
+        ? conversation.subject.listing.title
+        : conversation.subject.shop.name,
       conversation.lastMessage,
     ].some((text) => text.toLocaleLowerCase().includes(query))
   )
@@ -181,9 +196,12 @@ export function ClientCard({
                 type="button"
                 key={conversation.id}
                 className={styles.avatarSlot}
-                data-conversation-id={conversation.id}
+                data-conversation-channel={conversation.subject.kind === 'shop' ? 'shop' : conversation.subject.listing.provenance?.channel}
+          data-conversation-id={conversation.id}
                 aria-label={`${conversation.person.name}: ${
-                  conversation.listing.title
+                  conversation.subject.kind === 'listing'
+                    ? conversation.subject.listing.title
+                    : conversation.subject.shop.name
                 }${conversation.unreadCount > 0 ? ', unread messages' : ''}`}
                 aria-pressed={conversation.id === selectedId}
                 onClick={() => onSelect(conversation)}
@@ -216,7 +234,8 @@ export function ClientCard({
                     <ArrowLeft size={18} aria-hidden="true" />
                   </button>
                 </div>
-                <input
+                <Input
+                  appearance="dark"
                   className={styles.search}
                   type="search"
                   aria-label="Search conversations"

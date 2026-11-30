@@ -5,7 +5,8 @@ import { createPortal } from 'react-dom'
 import { ActionRow } from '@/components/ui/action-row'
 import { Confetti } from '@/components/ui/confetti'
 import type { ConfettiRef } from '@/components/ui/confetti'
-import { DynamicAction } from '@/components/ui/dynamic-action'
+import ShiningButton from '@/components/animata/button/shining-button'
+import dynamicActionStyles from '@/components/ui/dynamic-action.module.css'
 import { FadingDialog } from '@/components/ui/fading-dialog'
 
 import styles from './create-success.module.css'
@@ -25,6 +26,7 @@ export function CreateSuccess({
   const reduced = useReducedMotion()
   const [phase, setPhase] = useState<Phase>('checkmark')
   const [dialog, setDialog] = useState(false)
+  const [choosing, setChoosing] = useState(false)
   const [particles, setParticles] = useState(false)
   const [area, setArea] = useState<{
     left: number
@@ -34,6 +36,7 @@ export function CreateSuccess({
   } | null>(null)
   const confetti = useRef<ConfettiRef>(null)
   const choice = useRef<Choice | null>(null)
+  const choiceTimer = useRef<ReturnType<typeof setTimeout>>()
   const finished = useRef(false)
   useLayoutEffect(() => {
     const app = document.getElementById('__next')
@@ -110,11 +113,24 @@ export function CreateSuccess({
     const end = setTimeout(() => setParticles(false), 800)
     return () => clearTimeout(end)
   }, [particles])
+  useEffect(
+    () => () => {
+      clearTimeout(choiceTimer.current)
+    },
+    []
+  )
   const choose = (next: Choice) => {
     if (choice.current) return
     choice.current = next
-    setDialog(false)
+    setChoosing(true)
+    choiceTimer.current = setTimeout(() => {
+      setChoosing(false)
+      setDialog(false)
+    }, 200)
   }
+  const footerActionClass = `${dynamicActionStyles.action} ${
+    dynamicActionStyles.footer
+  } ${choosing ? dynamicActionStyles.pending : ''}`
   return createPortal(
     <div className={styles.layer} data-create-success-phase={phase}>
       <m.div
@@ -157,20 +173,26 @@ export function CreateSuccess({
             <h3 id="listing-created-title">Listing created</h3>
             <p>Your listing is now live in Marketplace.</p>
             <ActionRow>
-              <DynamicAction
-                variant="blue"
-                footer={true}
-                onClick={() => choose('back')}
-              >
-                Back to My Resale
-              </DynamicAction>
-              <DynamicAction
-                variant="green"
-                footer={true}
-                onClick={() => choose('another')}
-              >
-                Create another
-              </DynamicAction>
+              <span className={footerActionClass}>
+                <ShiningButton
+                  variant="blue"
+                  desktopAppearance={true}
+                  loading={choosing}
+                  onClick={() => choose('back')}
+                >
+                  Back to My Resale
+                </ShiningButton>
+              </span>
+              <span className={footerActionClass}>
+                <ShiningButton
+                  variant="green"
+                  desktopAppearance={true}
+                  loading={choosing}
+                  onClick={() => choose('another')}
+                >
+                  Create another
+                </ShiningButton>
+              </span>
             </ActionRow>
           </FadingDialog>
         )}

@@ -33,13 +33,11 @@ export function UserAvatar({
       style={{ backgroundColor: color }}
       data-avatar-color={color}
     >
-      {image && !failed ? (
-        <img src={image} alt={username} onError={() => setFailed(true)} />
-      ) : (
-        <span role="img" aria-label={username}>
-          {Array.from(username.trim())[0]?.toUpperCase() ?? '?'}
-        </span>
-      )}
+      <img
+        src={image && !failed ? image : '/static/images/default-avatar.png'}
+        alt={username}
+        onError={() => setFailed(true)}
+      />
     </div>
   )
 }

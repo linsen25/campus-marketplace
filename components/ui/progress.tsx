@@ -1,7 +1,7 @@
 'use client'
 // Supplied shadcn/Radix Progress structure, adapted to CSS Modules.
 import cn from 'classnames'
-import { Progress as ProgressPrimitive } from 'radix-ui'
+import * as ProgressPrimitive from '@radix-ui/react-progress'
 import type { ComponentProps } from 'react'
 
 import styles from './analytics-primitives.module.css'

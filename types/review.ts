@@ -1,4 +1,7 @@
-export type ReviewSubjectType = 'resale_seller' | 'shop' | 'shop_product'
+export type ReviewSubjectType = 'resale_seller' | 'shop' | 'shop_product' | 'resale_product'
+
+/** Buyer reviews are intentionally brief; seller replies retain their own limit. */
+export const REVIEW_COMMENT_MAX_LENGTH = 200
 
 export type ReviewEligibility = {
   eligible: boolean
@@ -33,6 +36,10 @@ export type SavedReview = {
   reviewedAt: string
   completedAt?: string
   reviewerName?: string
+  reviewerAvatarUrl?: string
+  productTitle?: string
+  productImageUrl?: string
+  photoUrls?: string[]
   reply: ReviewReply | null
   canReply?: boolean
 }

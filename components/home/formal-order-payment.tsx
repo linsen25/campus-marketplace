@@ -1,6 +1,8 @@
 import { useRouter } from 'next/router'
 import { useRef, useState } from 'react'
 
+import ShiningButton from '@/components/animata/button/shining-button'
+import actionStyles from '@/components/listings/card-actions.module.css'
 import { CardAction } from '@/components/listings/card-actions'
 import { Skeleton } from '@/components/ui/skeleton'
 import { StatefulButton } from '@/components/velora/stateful-button'
@@ -260,9 +262,15 @@ export function FormalOrderPayment({
               !expired &&
               !shippingPending &&
               method.status !== 'set' && (
-                <CardAction variant="blue" onClick={manage}>
-                  Manage payment method
-                </CardAction>
+                <span className={actionStyles.single}>
+                  <ShiningButton
+                    variant="blue"
+                    desktopAppearance={true}
+                    onClick={manage}
+                  >
+                    Manage payment method
+                  </ShiningButton>
+                </span>
               )}
           </>
         )}
@@ -277,16 +285,28 @@ export function FormalOrderPayment({
                 </p>
               )}
             {account.status !== 'ready' && (
-              <CardAction variant="blue" onClick={manage}>
-                Review Payout Settings
-              </CardAction>
+              <span className={actionStyles.single}>
+                <ShiningButton
+                  variant="blue"
+                  desktopAppearance={true}
+                  onClick={manage}
+                >
+                  Review Payout Settings
+                </ShiningButton>
+              </span>
             )}
           </>
         )}
         {capabilities.error && (
-          <CardAction variant="blue" onClick={() => capabilities.refresh()}>
-            Retry account status
-          </CardAction>
+          <span className={actionStyles.single}>
+            <ShiningButton
+              variant="blue"
+              desktopAppearance={true}
+              onClick={() => capabilities.refresh()}
+            >
+              Retry account status
+            </ShiningButton>
+          </span>
         )}
         {paymentPending && !expired && !shippingPending && (
           <p className={profile.caption}>

@@ -274,3 +274,8 @@ button.avatarSlot {
   color: #fff;
   font-size: 11px;
 }
+
+.conversation[aria-pressed='true'][data-conversation-channel='shop'] { background: color-mix(in srgb, var(--color-shop-green, #008c19) 20%, transparent); border-color: var(--color-shop-green, #008c19); }
+.conversation[aria-pressed='true'][data-conversation-channel='resale'] { background: #7c3aed33; border-color: var(--color-primary-purple, #7c3aed); }
+.stack .avatarSlot[aria-pressed='true'][data-conversation-channel='shop'] { outline-color: var(--color-shop-green, #008c19); }
+.stack .avatarSlot[aria-pressed='true'][data-conversation-channel='resale'] { outline-color: var(--color-primary-purple, #7c3aed); }

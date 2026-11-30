@@ -190,7 +190,7 @@ export const CardStack = React.forwardRef<HTMLDivElement, CardStackProps>(
 
           return (
             <DraggableCardWrapper
-              key={item.id || index}
+              key={item.id == null ? `index:${index}` : `id:${item.id}`}
               sensitivity={sensitivity}
               position={presentation ? index : undefined}
               interactive={!presentation || index === visibleDeck.length - 1}

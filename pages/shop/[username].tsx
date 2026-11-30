@@ -41,19 +41,18 @@ export const getServerSideProps: GetServerSideProps<ShopPageProps> = async ({
     if (username !== result.shop.username)
       return {
         redirect: {
-          destination: `/shop/${encodeURIComponent(result.shop.username)}`,
+          destination: `/listings?shop=${encodeURIComponent(
+            result.shop.username
+          )}`,
           permanent: false,
         },
       }
     return {
-      props: {
-        result: {
-          shop: result.shop,
-          listings: result.listings,
-          page: result.page,
-          hasNextPage: result.hasNextPage,
-          refreshAfterMs: result.refreshAfterMs,
-        },
+      redirect: {
+        destination: `/listings?shop=${encodeURIComponent(
+          result.shop.username
+        )}`,
+        permanent: false,
       },
     }
   } catch {

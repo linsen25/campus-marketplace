@@ -39,3 +39,32 @@
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
+
+/* UU Shop Market only: same density for live and loading grids. */
+:global([data-uu-shop-market='true']) .grid.grid.grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 36px 24px;
+}
+@media (min-width: 640px) {
+  :global([data-uu-shop-market='true']) .grid.grid.grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 40px 28px;
+  }
+}
+@media (min-width: 1024px) {
+  :global([data-uu-shop-market='true']) .grid.grid.grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 44px 32px;
+  }
+}
+@media (min-width: 1280px) {
+  :global([data-uu-shop-market='true']) .grid.grid.grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1440px) {
+  :global([data-uu-shop-market='true']) .grid.grid.grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 48px 36px;
+  }
+}

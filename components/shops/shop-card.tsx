@@ -1,15 +1,15 @@
 import { ArrowRight } from 'lucide-react'
 import { useRouter } from 'next/router'
+import { useState } from 'react'
 
 import { useMarketplaceSession } from '@/components/listings/marketplace-session'
 import card from '@/components/listings/welcome-demo-cards.module.css'
-import { StatefulButton } from '@/components/velora/stateful-button'
+import ShiningButton from '@/components/animata/button/shining-button'
 import { useShopFavorite } from '@/hooks/use-shop-favorites'
 import { recordShopView } from '@/lib/record-marketplace-view'
 import type { ShopPreview } from '@/types/shop'
 
 import { ShopCardPresentation } from './shop-card-presentation'
-import styles from './shop-card.module.css'
 
 export function ShopCard({
   shop,
@@ -19,6 +19,7 @@ export function ShopCard({
   preview?: boolean
 }) {
   const router = useRouter()
+  const [navigating, setNavigating] = useState(false)
   const { seller } = useMarketplaceSession()
   const favorite = useShopFavorite(preview ? undefined : shop.id)
   return (
@@ -39,7 +40,11 @@ export function ShopCard({
       shop={{
         name: shop.shopName,
         tagline: shop.category,
-        image: shop.imageUrl || shop.avatarUrl,
+        image: `/api/shop/logo-image/${encodeURIComponent(shop.username)}`,
+        fallbackImage: shop.imageUrl || shop.avatarUrl,
+        emailVerified: Boolean(shop.emailVerified),
+        membershipTier: shop.badgeTier ?? null,
+        ratingDisplay: 'new',
       }}
       action={
         preview ? (
@@ -51,29 +56,45 @@ export function ShopCard({
             Go to shop <ArrowRight size={18} aria-hidden="true" />
           </button>
         ) : (
-          <StatefulButton
-            className={`${card.shopAction} ${styles.loadingAction}`}
-            minLoadingMs={300}
-            resetAfter={800}
-            successText="Go to shop"
-            errorText="Try again"
-            onClick={() =>
-              router
-                .push(`/shop/${encodeURIComponent(shop.username)}`, undefined, {
-                  scroll: false,
-                })
-                .then((navigated) => {
-                  if (navigated === false)
-                    throw new Error('Shop navigation cancelled')
-                  if (seller && seller.id !== shop.sellerProfileId && shop.id)
-                    recordShopView(shop.id)
-                })
-            }
-          >
-            <span className={styles.label}>
-              Go to shop <ArrowRight size={18} aria-hidden="true" />
-            </span>
-          </StatefulButton>
+          <div className={card.shopActionWrapper}>
+            <ShiningButton
+              variant="green"
+              loading={navigating}
+              disabled={navigating}
+              onClick={() => {
+                if (navigating) return
+                setNavigating(true)
+                // Store list position before the route replaces the directory.
+                window.sessionStorage.setItem(
+                  'uu-market-shop-return-scroll',
+                  String(window.scrollY)
+                )
+                void router
+                  .push(
+                    `/listings?shop=${encodeURIComponent(shop.username)}`,
+                    undefined,
+                    { scroll: false }
+                  )
+                  .then((navigated) => {
+                    if (!navigated)
+                      window.sessionStorage.removeItem('uu-market-shop-return-scroll')
+                    if (
+                      navigated &&
+                      seller &&
+                      seller.id !== shop.sellerProfileId &&
+                      shop.id
+                    )
+                      recordShopView(shop.id)
+                  })
+                  .catch(() => {
+                    window.sessionStorage.removeItem('uu-market-shop-return-scroll')
+                  })
+                  .finally(() => setNavigating(false))
+              }}
+            >
+              {navigating ? 'Opening shop...' : 'Go to shop'}
+            </ShiningButton>
+          </div>
         )
       }
       onFavorite={preview ? undefined : favorite.change}

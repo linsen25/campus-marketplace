@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 
+import ShiningButton from '@/components/animata/button/shining-button'
 import grid from '@/components/infinite-grid.module.css'
 import { DemoListingCard } from '@/components/listings/demo-listing-card'
 import { MarketPagination } from '@/components/listings/market-pagination'
@@ -135,12 +136,25 @@ export function ShopProducts({
         />
       )}
       {result.status === 'error' && (
-        <p role="alert">
-          Unable to load Shop products.{' '}
-          <button type="button" onClick={() => setRetry((value) => value + 1)}>
+        <div
+          role="status"
+          aria-label="Shop products could not be loaded"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            minHeight: 160,
+          }}
+        >
+          <ShiningButton
+            size="compact"
+            variant="purple"
+            showArrow={false}
+            onClick={() => setRetry((value) => value + 1)}
+          >
             Retry
-          </button>
-        </p>
+          </ShiningButton>
+        </div>
       )}
       {result.status === 'ready' && (
         <>
@@ -149,7 +163,18 @@ export function ShopProducts({
               Local Shop preview &middot; Demo products, not a sales ranking
             </p>
           )}
-          {empty && <p role="status">No Shop products available.</p>}
+          {empty && (
+            <p
+              role="status"
+              style={{
+                textAlign: 'center',
+                color: '#f8f2fc',
+                padding: '64px 0',
+              }}
+            >
+              No products yet
+            </p>
+          )}
           <div
             className={`${grid.grid} ${styles.productGrid}`}
             data-shop-product-grid={true}

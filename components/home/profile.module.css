@@ -98,6 +98,47 @@
   font-weight: 600;
 }
 
+.overviewSettingsLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 5px 0 5px 8px;
+  border: 0;
+  background: transparent;
+  color: #c7a5ff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.overviewSettingsLink > span {
+  font-size: 17px;
+  line-height: 1;
+  transition: transform 160ms ease;
+}
+
+.overviewSettingsLink:hover:not(:disabled) {
+  color: #e0cbff;
+}
+
+.overviewSettingsLink:hover:not(:disabled) > span {
+  transform: translate(2px, -2px);
+}
+
+.overviewSettingsLink:focus-visible {
+  outline: 2px solid #b88cfa;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.overviewSettingsLink:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .demo,
 .readOnly {
   color: #c1adcf;
@@ -196,6 +237,10 @@
   min-height: 76px;
 }
 
+.overview:not(.settings) [data-profile-avatar-row='true'] {
+  padding-block: 28px;
+}
+
 .accountRow + .accountRow {
   border-top: 1px solid #ffffff0d;
 }
@@ -247,7 +292,7 @@
   min-width: 0;
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid #766183;
+  border: 1px solid var(--color-light-purple-border, #76509266);
   border-radius: 8px;
   background: #160f1d;
   color: #fff;
@@ -443,15 +488,23 @@
 .profileAvatar,
 .avatarPreview {
   flex-shrink: 0;
-  width: 40px;
-  height: 40px;
+  width: 100px;
+  height: 100px;
   overflow: hidden;
   border-radius: 50%;
 }
 
 .profileAvatar > div,
 .avatarPreview > div {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
   color: #fff;
+}
+
+.settings .profileAvatar {
+  width: 40px;
+  height: 40px;
 }
 
 .avatarPreview {

@@ -154,7 +154,7 @@
   min-width: 0;
   height: 40px;
   padding: 9px 12px;
-  border: 1px solid #766183;
+  border: 1px solid var(--color-light-purple-border, #76509266);
   border-radius: 8px;
   background: #160f1d;
   color: #fff;
@@ -173,7 +173,7 @@
 }
 
 .send.send {
-  --surface: var(--chat-send-purple);
+  --surface: #a855f7;
 
   flex-shrink: 0;
   min-width: 0;
@@ -233,9 +233,9 @@
 }
 
 .messageAvatar {
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
   border-radius: 50%;
 }
 
@@ -244,7 +244,7 @@
   margin: 0;
   padding: 10px 14px;
   border-radius: 20px;
-  background: var(--chat-send-purple);
+  background: #a855f7;
   color: #fff;
   font-size: 14px;
   line-height: 1.45;
@@ -301,25 +301,62 @@
   z-index: 2;
   width: 208px;
   padding: 6px;
-  border: 1px solid #766183;
+  border: 1px solid var(--color-light-purple-border, #76509266);
   border-radius: 12px;
   background: #221a2c;
   box-shadow: 0 12px 32px #08050d66;
 }
 
 .addOptions button {
+  display: flex;
+  align-items: center;
   width: 100%;
   padding: 12px;
+  border: 0;
   border-radius: 8px;
+  background: transparent;
   color: #f5f3f7;
+  font: inherit;
   font-size: 13px;
   text-align: left;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
 }
 
-.addOptions button:hover,
+.addOptions ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.addOptions button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.addOptions button svg {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+}
+
+.addOptions button:hover {
+  background: #775497;
+  color: #fff;
+}
+
 .addOptions button:focus-visible {
   background: #775497;
   outline: 2px solid #b88cfa;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .addOptions button {
+    transition: none;
+  }
 }
 
 @media (max-width: 1023px) {
@@ -443,4 +480,63 @@
   color: #c1adcf;
   font-size: 10px;
   text-align: center;
+}
+
+/* UU_MESSAGE_OFFER_ALIGNMENT_20261121 */
+/* Flexible width: right-hand Offer cards all end at the same right edge,
+   immediately before the 32px avatar; a short Offer may shrink. */
+.messageRow:has([data-offer-id]) > div:has([data-offer-id]) {
+  flex: 0 1 auto;
+  width: fit-content;
+  min-width: 0;
+  max-width: min(400px, calc(100% - 40px));
+}
+.messageRow:has([data-offer-id]) [data-offer-id] {
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+}
+.messageRow:has([data-offer-id]) [data-offer-id] > div:first-child {
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 100%;
+}
+
+/* UU_CHAT_SCROLLBAR_20261121 */
+/* Keep scrollability but never reserve or show scrollbar width, including hover. */
+.body,
+.body:hover,
+.body:focus-within {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.body::-webkit-scrollbar,
+.body:hover::-webkit-scrollbar,
+.body:focus-within::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Channel accents are local to the chat, not the navigation or unread state. */
+.panel { --message-accent: var(--color-primary-purple, #7c3aed); --message-tint: #f0e5fc; container-type: inline-size; }
+.panel[data-chat-channel='shop'] { --message-accent: var(--color-shop-green, #008c19); --message-tint: var(--color-shop-green-tint, #d1f2d5); }
+.composer { --composer-action-size: 48px; }
+.composer .send.send, .composer .attachment.attachment { --surface: var(--message-accent); color: #fff; }
+.composer .send.send { flex: 0 0 96px; width: 96px; font-size: 14px; }
+.sendArrow { display: none; }
+.composer textarea { flex: 1; resize: none; }
+.addOptions { background: #fff; border-color: #d4d4d8; }
+.addOptions button { color: #111; }
+.addOptions button:hover, .addOptions button:focus-visible { background: var(--message-tint); color: #111; }
+.addOptions button:focus-visible { outline: 2px solid #111; }
+@container (max-width: 520px) {
+  .composer .send.send { flex: 0 0 var(--composer-action-size); width: var(--composer-action-size); font-size: 0; }
+  .sendLabel { display: none; }
+  .sendArrow { display: block; }
+}
+@media (max-width: 1023px) {
+  .composer .send.send { flex: 0 0 var(--composer-action-size); width: var(--composer-action-size); font-size: 0; }
+  .sendLabel { display: none; }
+  .sendArrow { display: block; }
 }

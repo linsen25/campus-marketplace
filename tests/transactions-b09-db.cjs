@@ -25,6 +25,7 @@ function run(name, args, input) {
   return r.stdout
 }
 async function main() {
+  const historyOnly = process.env.ORDER_HISTORY_ONLY === '1'
   const port = await new Promise((resolve) => {
     const s = net.createServer()
     s.listen(0, '127.0.0.1', () => {
@@ -95,6 +96,28 @@ async function main() {
     create function realtime.topic() returns text language sql stable as $$select current_setting('realtime.topic',true)$$;
     create function realtime.send(jsonb,text,text,boolean) returns void language sql security definer as $$insert into realtime.messages(payload,event,topic,private) values($1,$2,$3,$4)$$;`)
 
+    // The current migration chain verifies this worker signature. This native
+    // transaction harness intentionally has no notification transport, so keep
+    // the same fail-closed local stub used by other isolated DB harnesses.
+    sql(`
+      create schema if not exists marketplace_private;
+      create function marketplace_private.call_email_worker(
+        p_body jsonb default '{}'::jsonb
+      )
+      returns jsonb
+      language plpgsql
+      security definer
+      set search_path=''
+      as $$
+      begin
+        raise exception 'Notification worker is not configured for this environment.'
+          using errcode='42501';
+      end;
+      $$;
+      revoke all on function marketplace_private.call_email_worker(jsonb)
+        from public, anon, authenticated, service_role;
+    `)
+
     for (const file of fs
       .readdirSync('supabase/migrations')
       .filter((f) => f.endsWith('.sql'))
@@ -103,7 +126,10 @@ async function main() {
         [
           '202610130007_staging_due_work_schedule.sql',
           '202610150006_notification_scheduler_transport_privacy.sql',
-        ].includes(file)
+        ].includes(file) ||
+        (historyOnly &&
+          file > '202611070008_interac_payment_confirmation.sql' &&
+          file !== '20261123100000_order_history_trusted_events.sql')
       )
         continue
       let body = fs.readFileSync('supabase/migrations/' + file, 'utf8')
@@ -128,7 +154,43 @@ async function main() {
     sql(
       `create function auth.jwt() returns jsonb language sql stable as $$select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb$$;`
     )
-    sql(fs.readFileSync('tests/transactions-b09-db.sql', 'utf8'))
+    const b09Source = fs.readFileSync('tests/transactions-b09-db.sql', 'utf8')
+    if (historyOnly) {
+      const b09Cases = b09Source.indexOf('do $$declare oid uuid;')
+      assert.notEqual(
+        b09Cases,
+        -1,
+        'B09 fixture definitions must precede cases'
+      )
+      sql(b09Source.slice(0, b09Cases))
+      console.log(
+        'PASS B09 fixture definitions for native Order transaction contracts'
+      )
+      const paidFixtureStart = b09Source.indexOf(
+        "select set_config('request.jwt.claim.role','service_role',false);"
+      )
+      const paidFixtureEnd = b09Source.indexOf(
+        'do $$declare oid uuid;cred jsonb;qr jsonb;r jsonb;cmd uuid;wrong text;i integer;begin',
+        paidFixtureStart
+      )
+      assert.notEqual(
+        paidFixtureStart,
+        -1,
+        'B09 paid-order fixture must be available for trusted History events'
+      )
+      assert.notEqual(
+        paidFixtureEnd,
+        -1,
+        'B09 paid-order fixture boundary must precede its mutation cases'
+      )
+      sql(b09Source.slice(paidFixtureStart, paidFixtureEnd))
+      sql(fs.readFileSync('tests/order-history-trusted-events-db.sql', 'utf8'))
+      console.log(
+        'PASS Order History trusted events: participant-only external and Interac facts with private-field denial'
+      )
+      return
+    }
+    sql(b09Source)
     console.log(
       'PASS B09 native external completion/dispute/cancel, private authority, local-only UU simulator, handoff lockouts and Buyer-only Protection'
     )

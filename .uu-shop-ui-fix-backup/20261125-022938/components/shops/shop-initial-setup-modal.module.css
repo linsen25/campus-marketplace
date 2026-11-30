@@ -1,0 +1,277 @@
+.dialog {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(920px, calc(100vw - 28px));
+  max-height: min(760px, calc(100dvh - 28px));
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #76569a;
+  border-radius: 22px;
+  background: #17101f;
+  color: #f8f5ff;
+}
+
+/* Shop Setup only: slide up on entry, slide down on exit. */
+.dialog.dialog[open] {
+  animation: shopSetupEnter 450ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.dialog.dialog[data-exiting] {
+  animation: shopSetupExit 180ms ease-in both;
+}
+
+@keyframes shopSetupEnter {
+  from {
+    opacity: 0;
+    transform: translateY(60px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes shopSetupExit {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(60px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog.dialog[open],
+  .dialog.dialog[data-exiting] {
+    animation: none;
+  }
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 22px 24px 14px;
+  border-bottom: 1px solid #ffffff14;
+}
+
+.header p {
+  margin: 0;
+  color: #9ee0b8;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.header h2 {
+  margin: 4px 0 0;
+}
+
+
+
+.body {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.8fr) minmax(0, 1fr);
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  transition: scrollbar-color 200ms ease-out;
+}
+
+.body::-webkit-scrollbar {
+  width: 8px;
+}
+
+.body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.body::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  background-clip: padding-box;
+  transition: background-color 200ms ease-out;
+}
+
+.body[data-scrolling] {
+  scrollbar-color: #695575 transparent;
+}
+
+.body[data-scrolling]::-webkit-scrollbar-thumb {
+  background-color: #695575;
+}
+
+.progress {
+  padding: 22px;
+  background: linear-gradient(160deg, #241434, #121019);
+}
+
+.progress img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.progress ol {
+  display: grid;
+  gap: 13px;
+  margin: 0;
+  padding: 8px 0 0;
+  list-style: none;
+}
+
+.progress li {
+  color: #b6adbf;
+  font-size: 14px;
+}
+
+.progress .done {
+  display: flex;
+  gap: 7px;
+  color: #8ee1ad;
+}
+
+.progress .current {
+  color: #cba6ff;
+  font-weight: 700;
+}
+
+.form {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+  padding: 24px;
+}
+
+.copy {
+  margin: 0;
+  color: #d5ccdf;
+}
+
+.field {
+  position: relative;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.field > .counter {
+  justify-self: end;
+  margin-top: -25px;
+  color: #aaa0b4;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.field input:disabled,
+.field textarea:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.logoField {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.logoLabel {
+  color: #ede6f3;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.logoDrop :global(label) {
+  min-height: 132px;
+  padding: 20px;
+  border-color: #766183;
+  border-radius: 16px;
+  background: #211b29;
+}
+
+.logoDrop :global(label:hover) {
+  border-color: #a698b5;
+  background: #2a2134;
+}
+
+.logoDrop :global(label[data-over='true']) {
+  border-color: #b88cfa;
+  background: #2a2134;
+}
+
+.logoSelection {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  color: #c1adcf;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.logoSelection > span {
+  min-width: 0;
+}
+
+.logoNote {
+  margin: 0;
+  color: #aca0b9;
+  font-size: 12px;
+}
+
+.logoPreview {
+  display: block;
+  width: 76px;
+  height: 76px;
+  flex: 0 0 auto;
+  border: 1px solid #8f66bb;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.error {
+  margin: 0;
+  color: #ffb2b2;
+}
+
+.dialog footer {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 24px;
+  border-top: 1px solid #ffffff14;
+  background: #130d19;
+}
+
+@media (max-width: 650px) {
+  .body {
+    grid-template-columns: 1fr;
+  }
+
+  .progress {
+    display: grid;
+    grid-template-columns: 120px 1fr;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .progress ol {
+    padding: 0;
+  }
+
+  .form {
+    padding: 20px;
+  }
+
+  .dialog footer {
+    padding: 14px 20px max(14px, env(safe-area-inset-bottom));
+  }
+}

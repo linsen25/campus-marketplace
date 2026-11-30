@@ -1,16 +1,12 @@
-import { CalendarDays, Check, Copy, MapPin, Tag } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { CalendarDays, MapPin, Tag } from 'lucide-react'
 
 import { ListingMedia } from '@/components/listings/listing-media'
-import { ExpandedCardPreview } from '@/components/velora/expandable-card'
 import type { useOrderFlow } from '@/hooks/use-order-flow'
 import { offerAmount } from '@/lib/offer-amount'
-import { orderNumber } from '@/lib/order-presentation'
+import { offerPaymentLabel } from '@/lib/offer-payment-method'
 import type { OrderPage } from '@/lib/order-presentation'
 import type { OfferTerms } from '@/types/offer'
 import type { FormalOrder } from '@/types/order'
-
-import listingWorkspace from '../listings/listing-workspace.module.css'
 
 import { OrderCountdown } from './order-countdown'
 import { PrivateAddress } from './order-current-step'
@@ -23,9 +19,7 @@ function ConfirmedFulfillment({ terms }: { terms: OfferTerms }) {
   return (
     <dl className={styles.amounts}>
       <dt>Payment method</dt>
-      <dd>
-        {terms.paymentMode === 'external' ? 'Pay independently' : 'Pay by UU'}
-      </dd>
+      <dd>{offerPaymentLabel(terms)}</dd>
       <dt>Fulfillment</dt>
       <dd>{mode}</dd>
       {terms.fulfillment === 'delivery' && (
@@ -40,6 +34,12 @@ function ConfirmedFulfillment({ terms }: { terms: OfferTerms }) {
         <>
           <dt>Meeting location</dt>
           <dd>{terms.meetupLocation}</dd>
+          {terms.meetingLocationDetail && (
+            <>
+              <dt>Location details</dt>
+              <dd>{terms.meetingLocationDetail}</dd>
+            </>
+          )}
           <dt>Date / time</dt>
           <dd>
             {new Date(terms.scheduledAt).toLocaleString('en-CA', {
@@ -116,56 +116,6 @@ function OrderEconomics({
   )
 }
 
-function OrderReference({ id }: { id: string }) {
-  const number = orderNumber(id)
-  const [copied, setCopied] = useState(false)
-  const [error, setError] = useState('')
-  const timer = useRef<ReturnType<typeof setTimeout>>()
-  useEffect(() => () => clearTimeout(timer.current), [])
-  return (
-    <div className={pageStyles.reference}>
-      <div>
-        <span className={styles.eyebrow}>Order No.</span>
-        <p>{number || 'Order number unavailable'}</p>
-      </div>
-      <button
-        type="button"
-        aria-label="Copy order number"
-        disabled={!number}
-        className={pageStyles.copy}
-        data-copy-state={copied ? 'check' : 'copy'}
-        onClick={async () => {
-          if (!number) return
-          try {
-            await navigator.clipboard.writeText(number)
-            setError('')
-            setCopied(true)
-            clearTimeout(timer.current)
-            // 100ms fade-in followed by a 1000ms fully visible Check.
-            timer.current = setTimeout(
-              () => setCopied(false),
-              copied ||
-                window.matchMedia('(prefers-reduced-motion: reduce)').matches
-                ? 1000
-                : 1100
-            )
-          } catch {
-            setError('Unable to copy. Select the order number to copy it.')
-          }
-        }}
-      >
-        <Copy className={pageStyles.copyIcon} size={16} aria-hidden={true} />
-        <Check className={pageStyles.checkIcon} size={16} aria-hidden={true} />
-      </button>
-      {error && (
-        <span role="status" className={pageStyles.copyFeedback}>
-          {error}
-        </span>
-      )}
-    </div>
-  )
-}
-
 type StageProps = {
   order: FormalOrder
   role: 'buyer' | 'seller'
@@ -175,79 +125,34 @@ type StageProps = {
   offset: number
   status: string
 }
-function AgreementDetails({ order, role, terms, status }: StageProps) {
-  const snapshot = order.v2!
+function AgreementDetails({ order, role, terms }: StageProps) {
   const listing = order.snapshot.listing
   return (
     <section
       className={`${profile.panel} ${pageStyles.details}`}
       aria-label="Agreement / Terms"
     >
-      <h4>Agreement / Terms</h4>
-      <OrderReference id={order.id} />
-      <section aria-label="Original Offer">
-        <h5>Original Offer</h5>
-        <dl className={styles.amounts}>
-          <dt>Original asking price</dt>
-          <dd>{offerAmount(snapshot.askingPriceCents)}</dd>
-        </dl>
-      </section>
-      <section aria-label="Confirmed Offer">
-        <h5>Confirmed Offer</h5>
-        <ExpandedCardPreview
-          title="Listing"
-          expandedTitle={listing.title}
-          className={`${listingWorkspace.inlinePreview} ${styles.compactSummary} ${pageStyles.agreementListing}`}
-          media={
-            listing.photoUrls.length ? (
-              <ListingMedia images={listing.photoUrls} alt={listing.title} />
-            ) : (
-              <span className={listingWorkspace.photoPlaceholder}>
-                No photo available
-              </span>
-            )
-          }
-        >
-          <dl className={styles.amounts}>
-            <dt>Condition</dt>
-            <dd>{snapshot.condition}</dd>
-            <dt>Category</dt>
-            <dd>{listing.category}</dd>
-            {snapshot.subcategory && (
-              <>
-                <dt>Subcategory</dt>
-                <dd>{snapshot.subcategory}</dd>
-              </>
-            )}
-          </dl>
-          <section aria-label="Listing description">
-            <h5>Description</h5>
-            <p>{snapshot.description}</p>
-          </section>
-        </ExpandedCardPreview>
-        <dl className={styles.amounts}>
-          <dt>Buyer</dt>
-          <dd>{order.snapshot.buyer}</dd>
-          <dt>Seller</dt>
-          <dd>{order.snapshot.seller}</dd>
-          <dt>Agreement status</dt>
-          <dd>Confirmed</dd>
-          <dt>Order status</dt>
-          <dd>{status}</dd>
-        </dl>
-        <OrderEconomics order={order} role={role} />
-        {role === 'buyer' &&
-          order.economics &&
-          snapshot.askingPriceCents > order.economics.itemCents && (
-            <p>
-              You saved{' '}
-              {offerAmount(
-                snapshot.askingPriceCents - order.economics.itemCents
-              )}
-            </p>
+      <div className={pageStyles.productSummary}>
+        <div className={pageStyles.productMedia}>
+          {listing.photoUrls.length ? (
+            <ListingMedia
+              images={listing.photoUrls.slice(0, 1)}
+              alt={listing.title}
+            />
+          ) : (
+            <span>No photo available</span>
           )}
-        <ConfirmedFulfillment terms={terms} />
-      </section>
+        </div>
+        <div>
+          <h5>{listing.title}</h5>
+          <p>
+            {order.v2!.condition} · {listing.category}
+          </p>
+        </div>
+        <strong>{offerAmount(order.v2!.terms.itemAmountCents)}</strong>
+      </div>
+      <OrderEconomics order={order} role={role} />
+      <ConfirmedFulfillment terms={terms} />
     </section>
   )
 }

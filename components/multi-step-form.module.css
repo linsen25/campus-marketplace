@@ -243,7 +243,7 @@
   min-width: 0;
 }
 .publish.publish {
-  --surface: #15803d;
+  --surface: var(--color-shop-green, #008c19);
   border-radius: 8px;
   min-height: 40px;
   padding: 0 12px;
@@ -529,3 +529,32 @@
   :global(.shining-button__arrow) {
   color: #0b170a !important;
 }
+
+/* Light Offer only; Create Product retains its existing theme. */
+:global([data-offer-editor]) .host { color: #18181b; }
+:global([data-offer-editor]) .header p { color: #52525b; }
+:global([data-offer-editor]) .content { padding-top: 0; }
+:global([data-offer-editor]) .step { padding-top: 0; }
+:global([data-offer-editor]) .viewport { color-scheme: light; scrollbar-color: #d4d4d8 transparent; }
+:global([data-offer-editor]) .footer { background: #fafafa; border-color: #e4e4e7; }
+:global([data-offer-editor]) .step textarea { background: #fff; color: #111111; caret-color: #111111; border-color: #d4d4d8; }
+:global([data-offer-editor]) .step textarea:focus { border-color: #111111; outline: 1px solid #111111; outline-offset: 0; }
+:global([data-offer-editor]) .step [role='alert'] { color: #b91c1c; }
+:global([data-offer-editor]) .payment label { background: #fff; border-color: #d4d4d8; box-shadow: none; }
+:global([data-offer-editor]) .payment label:hover:not(:has(input:disabled)) { background: #fafafa; border-color: #a1a1aa; }
+:global([data-offer-editor]) .payment label:has(input:checked) { background: #fff; border-color: #18181b; box-shadow: inset 0 0 0 1px #18181b; }
+:global([data-offer-editor]) .payment input[type='radio'] { appearance: none; width: 19px; height: 19px; border: 1px solid #71717a; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
+:global([data-offer-editor]) .payment input[type='radio']:checked { background: #18181b; border-color: #18181b; }
+:global([data-offer-editor]) .payment input[type='radio']:checked::after { content: ''; width: 5px; height: 9px; border: solid white; border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
+:global([data-offer-editor]) .payment p { color: #52525b; }
+
+/* Offer-specific step strip; creation wizard is unchanged. */
+.offerStepStrip { display: flex; align-items: center; gap: 10px; margin: 0 24px 14px; padding: 9px 12px; border-radius: 999px; background: var(--offer-tint); color: #18181b; font-size: 13px; line-height: 20px; flex-shrink: 0; }
+.offerStepNumber { display: inline-grid; place-items: center; flex: 0 0 25px; height: 25px; border-radius: 50%; background: var(--offer-accent); color: white; font-weight: 700; }
+:global([data-offer-editor]) .progress span { background: var(--offer-tint); }
+:global([data-offer-editor]) .progress span[data-current] { background: var(--offer-accent); }
+:global([data-offer-editor]) .footer :global(.shining-button) { --surface: var(--offer-accent); --action-surface: var(--offer-accent); --action-color: #fff; color: #fff; }
+:global([data-offer-editor]) .footer :global(.shining-button__body) { background: var(--offer-accent); color: #fff; }
+:global([data-offer-editor]) .footer :global(.shining-button__label),
+:global([data-offer-editor]) .footer :global(.shining-button__arrow) { color: #fff; }
+@media (max-width: 639px) { .offerStepStrip { margin-inline: 16px; } }

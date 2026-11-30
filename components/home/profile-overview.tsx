@@ -6,11 +6,12 @@ import { useEffect, useRef, useState } from 'react'
 
 import actionStyles from '@/components/animata/button/action-button-sizing.module.css'
 import ShiningButton from '@/components/animata/button/shining-button'
-import { CardAction } from '@/components/listings/card-actions'
+import cardActionStyles from '@/components/listings/card-actions.module.css'
 import { NotificationSettings } from '@/components/notifications/notification-settings'
 import { DialogActions } from '@/components/ui/dialog-actions'
 import { useContentReveal } from '@/components/ui/content-reveal'
 import { FadingDialog } from '@/components/ui/fading-dialog'
+import cardStyles from '@/components/velora/expandable-card.module.css'
 import { Skeleton } from '@/components/ui/skeleton'
 import { requestPasswordChange } from '@/lib/auth-change-password'
 import { passwordRules, validSignupPassword } from '@/lib/auth-password'
@@ -27,6 +28,8 @@ import {
   UwoVerificationBadge,
 } from './uwo-email-verification'
 
+const noopProfileAction = () => {}
+
 export function ProfileAction({
   children,
   onClick,
@@ -37,9 +40,17 @@ export function ProfileAction({
   disabled?: boolean
 }) {
   return (
-    <CardAction disabled={disabled} onClick={onClick}>
-      {children}
-    </CardAction>
+    <span className={`${cardStyles.actions} ${cardActionStyles.single}`}>
+      <ShiningButton
+        variant="red"
+        desktopAppearance={true}
+        showArrow={false}
+        disabled={disabled}
+        onClick={onClick ?? noopProfileAction}
+      >
+        {children}
+      </ShiningButton>
+    </span>
   )
 }
 
@@ -388,6 +399,17 @@ export function ProfileOverview({
           {showHeading && (
             <header className={styles.panelHeader}>
               <h3>{settings ? 'Account & Security' : 'Overview'}</h3>
+              {!settings && (
+                <button
+                  type="button"
+                  className={styles.overviewSettingsLink}
+                  disabled={loading || !account || !onAccountSettings}
+                  onClick={() => onAccountSettings?.()}
+                >
+                  Go to Settings
+                  <span aria-hidden="true">↗</span>
+                </button>
+              )}
             </header>
           )}
           {error && (
@@ -399,7 +421,11 @@ export function ProfileOverview({
             <div className={styles.avatarIdentity}>
               {loading ? (
                 <Skeleton
-                  style={{ width: 72, height: 72, borderRadius: '50%' }}
+                  style={{
+                    width: settings ? 40 : 100,
+                    height: settings ? 40 : 100,
+                    borderRadius: '50%',
+                  }}
                   aria-label="Loading profile avatar"
                 />
               ) : (
@@ -417,20 +443,13 @@ export function ProfileOverview({
                 )}
               </div>
             </div>
-            {settings ? (
+            {settings && (
               <SettingsChange
                 disabled={loading || !account}
                 onClick={() => setDialog('avatar')}
                 variant={avatarImage ? 'outline' : 'purple'}
               >
                 {avatarImage ? 'Manage photo' : 'Add photo'}
-              </SettingsChange>
-            ) : (
-              <SettingsChange
-                disabled={loading || !account || !onAccountSettings}
-                onClick={() => onAccountSettings?.()}
-              >
-                Go to Settings
               </SettingsChange>
             )}
           </div>

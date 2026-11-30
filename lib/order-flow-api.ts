@@ -89,6 +89,73 @@ export type CourierState = {
   shippedAt: string | null
   deliveredAt: string | null
 }
+/** Participant-scoped Interac attestation. It never represents bank verification. */
+export type InteracPaymentState = {
+  orderId: string
+  mode: 'interac_etransfer'
+  buyerReportedAt: string | null
+  sellerReceivedAt: string | null
+  status: 'pending' | 'payment_reported' | 'receipt_confirmed'
+}
+export type OrderFlowAction =
+  | 'address'
+  | 'case'
+  | 'checkout'
+  | 'confirm-agreement'
+  | 'confirm-exchange'
+  | 'confirm-interac-receipt'
+  | 'dispute-exchange'
+  | 'handoff'
+  | 'payment'
+  | 'received'
+  | 'report-interac-payment'
+  | 'request-cancellation'
+  | 'respond-cancellation'
+  | 'shipment'
+  | 'start-delivery'
+
+type OrderFlowActionRole = 'buyer' | 'seller' | 'participant'
+
+/** UI-only fence. The RPC remains the authority for every write. */
+export const orderFlowActionRoles: Record<
+  OrderFlowAction,
+  OrderFlowActionRole
+> = {
+  address: 'buyer',
+  case: 'buyer',
+  checkout: 'buyer',
+  'confirm-agreement': 'participant',
+  'confirm-exchange': 'participant',
+  'confirm-interac-receipt': 'seller',
+  'dispute-exchange': 'participant',
+  handoff: 'seller',
+  payment: 'buyer',
+  received: 'buyer',
+  'report-interac-payment': 'buyer',
+  'request-cancellation': 'participant',
+  'respond-cancellation': 'seller',
+  shipment: 'seller',
+  'start-delivery': 'seller',
+}
+
+export function canActOnOrderFlow(
+  role: 'buyer' | 'seller',
+  action: OrderFlowAction
+) {
+  const required = orderFlowActionRoles[action]
+  return required === 'participant' || required === role
+}
+
+/** Only RPCs with a p_client_action_id receive the client command UUID. */
+export function orderFlowActionUsesClientActionId(action: OrderFlowAction) {
+  return ![
+    'address',
+    'checkout',
+    'confirm-agreement',
+    'confirm-interac-receipt',
+    'report-interac-payment',
+  ].includes(action)
+}
 export type HandoffCredential = {
   available: boolean
   qrToken?: string
@@ -114,6 +181,9 @@ export const readOrderFlow = <T>(
     | 'courier'
     | 'credential'
     | 'fulfillment'
+    | 'interac'
+    | 'interac-email'
+    | 'snapshot-media'
 ) =>
   marketplaceRequest<T>(
     `/api/order-domain/${encodeURIComponent(id)}/${resource}`,
@@ -122,20 +192,7 @@ export const readOrderFlow = <T>(
 
 export const actOnOrderFlow = (
   id: string,
-  action:
-    | 'address'
-    | 'case'
-    | 'checkout'
-    | 'confirm-agreement'
-    | 'confirm-exchange'
-    | 'dispute-exchange'
-    | 'handoff'
-    | 'payment'
-    | 'received'
-    | 'request-cancellation'
-    | 'respond-cancellation'
-    | 'shipment'
-    | 'start-delivery',
+  action: OrderFlowAction,
   body: Record<string, unknown>
 ) =>
   action === 'handoff'
@@ -173,6 +230,8 @@ async function verifyHandoff(id: string, body: Record<string, unknown>) {
           ? result.retryAt
           : undefined
       )
+    if (typeof result?.error === 'string' && result.error.length <= 240)
+      throw new Error(result.error)
     throw new Error(
       'Unable to verify handoff. Refresh the Order before retrying.'
     )

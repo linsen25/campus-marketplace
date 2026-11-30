@@ -98,16 +98,26 @@ async function main() {
         'utf8'
       )
     )
+    sql(
+      fs.readFileSync(
+        path.join(
+          root,
+          'supabase/migrations/20261119120000_shop_billing_checkout_terms.sql'
+        ),
+        'utf8'
+      )
+    )
     const output = sql(`
       create function public.p3_reject(statement text, code text) returns void language plpgsql as $$ begin begin execute statement; exception when others then if sqlstate=code then return; end if; raise; end; raise exception 'unexpected success'; end $$;
       set role service_role;
-      select public.marketplace_shop_billing_checkout_command('prepare','10000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000004','acct_test','{"tier":"plus","membershipRevision":4}');
-      select public.marketplace_shop_billing_checkout_command('prepare','10000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000004','acct_test','{"tier":"plus","membershipRevision":4}');
-      select public.p3_reject($q$select public.marketplace_shop_billing_checkout_command('prepare','10000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000005','acct_test','{"tier":"pro","membershipRevision":3}')$q$,'40001');
-      select public.p3_reject($q$select public.marketplace_shop_billing_checkout_command('prepare','20000000-0000-4000-8000-000000000002','60000000-0000-4000-8000-000000000006','acct_test','{"tier":"pro","membershipRevision":0}')$q$,'42501');
+      select public.marketplace_shop_billing_checkout_command('prepare','10000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000004','acct_test','{"tier":"plus","billingTerm":"auto_renew","checkoutMode":"subscription","priceId":"price_PlusMonthly","membershipRevision":4}');
+      select public.marketplace_shop_billing_checkout_command('prepare','10000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000004','acct_test','{"tier":"plus","billingTerm":"auto_renew","checkoutMode":"subscription","priceId":"price_PlusMonthly","membershipRevision":4}');
+      select public.p3_reject($q$select public.marketplace_shop_billing_checkout_command('prepare','10000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000005','acct_test','{"tier":"pro","billingTerm":"auto_renew","checkoutMode":"subscription","priceId":"price_ProMonthly","membershipRevision":3}')$q$,'40001');
+      select public.p3_reject($q$select public.marketplace_shop_billing_checkout_command('prepare','20000000-0000-4000-8000-000000000002','60000000-0000-4000-8000-000000000006','acct_test','{"tier":"pro","billingTerm":"auto_renew","checkoutMode":"subscription","priceId":"price_ProMonthly","membershipRevision":0}')$q$,'42501');
+      select public.p3_reject($q$select public.marketplace_shop_billing_checkout_command('prepare','10000000-0000-4000-8000-000000000001','80000000-0000-4000-8000-000000000008','acct_test','{"tier":"plus","billingTerm":"one_month","checkoutMode":"subscription","priceId":"price_PlusOnce","membershipRevision":4}')$q$,'23514');
       reset role;
       set role authenticated;
-      select public.p3_reject($q$select public.marketplace_shop_billing_checkout_command('prepare','10000000-0000-4000-8000-000000000001','70000000-0000-4000-8000-000000000007','acct_test','{"tier":"plus","membershipRevision":4}')$q$,'42501');
+      select public.p3_reject($q$select public.marketplace_shop_billing_checkout_command('prepare','10000000-0000-4000-8000-000000000001','70000000-0000-4000-8000-000000000007','acct_test','{"tier":"plus","billingTerm":"auto_renew","checkoutMode":"subscription","priceId":"price_PlusMonthly","membershipRevision":4}')$q$,'42501');
       reset role;
     `)
     assert.equal((output.match(/prepared/g) || []).length, 2)

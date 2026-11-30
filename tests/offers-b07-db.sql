@@ -34,9 +34,11 @@ declare lid uuid;cid uuid;begin
  insert into public.b07_scope(label,listing,conversation,actor) values(label,lid,cid,auth.uid());
  return cid;
 end;$$;
-create function public.b07_terms(amount integer default 8000,mode text default 'external') returns jsonb language sql as $$
+create function public.b07_terms(amount integer default 8000,mode text default 'external',method text default null,detail text default null) returns jsonb language sql as $$
  select jsonb_build_object('item_amount_cents',amount,'fulfillment','on_campus','meetup_location','B07 test location',
- 'scheduled_at',date_trunc('hour',clock_timestamp())+interval '3 hours','payment_mode',mode,'payment_mode_version',1);
+ 'scheduled_at',date_trunc('hour',clock_timestamp())+interval '3 hours','payment_mode',mode,'payment_mode_version',1)
+ || case when method is null then '{}'::jsonb else jsonb_build_object('payment_method',method) end
+ || case when detail is null then '{}'::jsonb else jsonb_build_object('meeting_location_detail',detail) end;
 $$;
 -- Only the local object-metadata stand-in is populated; byte SHA verification is
 -- independently exercised by the real application service tests.
@@ -104,6 +106,29 @@ do $$<<b07>> declare cid uuid;other_cid uuid;t jsonb;bad jsonb;a public.order_re
  'delivery_area',jsonb_build_object('country_code','CA','province_code','ON','city_label','London','postal_prefix','N6A'),
  'payment_mode','external','payment_mode_version',1);
  perform public.b07_reject(format('select public.marketplace_submit_offer(%L,%L::jsonb,%L)',other_cid,bad,gen_random_uuid()),'23514');
+ -- A free Listing can only negotiate a zero-cent offline Meeting Offer. The
+ -- same shared mutation covers New, Counter, and Revise submissions.
+ cid:=public.b07_fixture('zero-price');
+ perform public.b07_actor('11111111-1111-4111-8111-111111111111');
+ update public.listings set price_cents=0 where id=(select listing from public.b07_scope where label='zero-price');
+ perform public.b07_actor('22222222-2222-4222-8222-222222222222');
+ t:=public.b07_terms(0,'external');
+ select * into a from public.marketplace_submit_offer(cid,t,gen_random_uuid());
+ perform public.b07_assert(a.item_amount_cents=0 and a.offer_terms=t,'free Listing New Offer persisted at zero');
+ perform public.b07_assert((public.marketplace_offer_history(cid)->'offers'->0->>'item_amount_cents')::bigint=0,'free Offer appears in history');
+ perform public.b07_actor('11111111-1111-4111-8111-111111111111');
+ select * into b from public.marketplace_submit_offer(cid,t,gen_random_uuid(),a.id,'counter');
+ perform public.b07_assert(b.item_amount_cents=0 and b.status='active','free Listing Counter Offer persisted at zero');
+ perform public.b07_actor('22222222-2222-4222-8222-222222222222');
+ select * into r from public.marketplace_submit_offer(cid,t,gen_random_uuid(),a.id,'revise');
+ perform public.b07_assert(r.item_amount_cents=0 and (select status='superseded' from public.order_requests where id=a.id),'free Listing Revise Offer persisted at zero');
+ perform public.b07_reject(format('select public.marketplace_submit_offer(%L,%L::jsonb,%L)',cid,public.b07_terms(1,'external'),gen_random_uuid()),'23514');
+ perform public.b07_reject(format('select public.marketplace_submit_offer(%L,%L::jsonb,%L)',cid,public.b07_terms(0,'uu_pay'),gen_random_uuid()),'23514');
+ bad:=jsonb_build_object('item_amount_cents',0,'fulfillment','delivery','delivery_fee_cents',0,
+  'delivery_method','courier','delivery_area',jsonb_build_object('country_code','CA','province_code','ON','city_label','London','postal_prefix','N6A'),
+  'payment_mode','uu_pay','payment_mode_version',1);
+ perform public.b07_reject(format('select public.marketplace_submit_offer(%L,%L::jsonb,%L)',cid,bad,gen_random_uuid()),'23514');
+ t:=public.b07_terms();
  -- Seller readiness is required only for uu_pay. Buyer needs no payment method here.
  select * into a from public.marketplace_submit_offer(other_cid,public.b07_terms(8000,'uu_pay'),gen_random_uuid());
  perform public.b07_actor('11111111-1111-4111-8111-111111111111');
@@ -128,16 +153,35 @@ do $$<<b07>> declare cid uuid;other_cid uuid;t jsonb;bad jsonb;a public.order_re
  perform public.b07_assert((select listing_snapshot->>'listingChannel'='resale' and terms_snapshot->'terms'=t and payment_status<>'paid' from public.orders where id=oid),'frozen terms/channel and no payment');
  perform public.b07_assert(public.marketplace_claim_order_media_cleanup(batch) is null,'bound batch cannot be cleaned');
  update public.b07_scope set offer=a.id,batch=b07.batch,command=cmd where label='media-atomicity';
- -- Material changes and asking-price drops cannot be accepted; unrelated Listing untouched.
+ -- Payment method is retained without changing the external/UU provider boundary.
+ cid:=public.b07_fixture('cash-method');
+ select * into a from public.marketplace_submit_offer(cid,public.b07_terms(8000,'external','in_person','Main entrance'),gen_random_uuid());
+ perform public.b07_assert(a.offer_terms->>'payment_method'='in_person' and a.offer_terms->>'meeting_location_detail'='Main entrance','Cash method and location detail persisted');
+ perform public.b07_actor('11111111-1111-4111-8111-111111111111');
+ select * into b from public.marketplace_submit_offer(cid,public.b07_terms(8000,'external','interac_etransfer'),gen_random_uuid(),a.id,'counter');
+ perform public.b07_assert(b.offer_terms->>'payment_method'='interac_etransfer','Interac Counter persisted');
+ perform public.b07_actor('22222222-2222-4222-8222-222222222222');
+ perform public.b07_assert(not ((public.marketplace_submit_offer(cid,public.b07_terms(8000,'external'),gen_random_uuid(),a.id,'revise')).offer_terms ? 'payment_method'),'legacy external remains method-less');
+ perform public.b07_reject(format('select public.marketplace_submit_offer(%L,%L::jsonb,%L)',cid,public.b07_terms(8000,'external','uu_pay'),gen_random_uuid()),'23514');
+ perform public.b07_reject(format('select public.marketplace_submit_offer(%L,%L::jsonb,%L)',cid,public.b07_terms(8000,'external','in_person',repeat('x',101)),gen_random_uuid()),'23514');
+ -- Public asking price is not a ceiling for a private, accepted Offer.
+ cid:=public.b07_fixture('private-price');
+ perform public.b07_actor('11111111-1111-4111-8111-111111111111');
+ update public.listings set price_cents=0 where id=(select listing from public.b07_scope where label='private-price');
+ perform public.b07_actor('22222222-2222-4222-8222-222222222222');
+ select * into a from public.marketplace_submit_offer(cid,public.b07_terms(10000,'external','in_person'),gen_random_uuid());
+ perform public.b07_actor('11111111-1111-4111-8111-111111111111');cmd:=gen_random_uuid();batch:=public.b07_prepare(a.id,auth.uid(),cmd);
+ perform public.b07_assert(public.marketplace_offer_accept_preflight(a.id,cmd)->>'ready'='true','private price preflight passes');
+ select id into oid from public.marketplace_accept_offer(a.id,cmd,batch);
+ perform public.b07_assert((select item_amount_cents=10000 and terms_snapshot->'terms'->>'payment_method'='in_person' from public.orders where id=oid),'private Offer amount and method frozen into Order');
+ perform public.b07_assert((public.marketplace_accept_offer(a.id,cmd,batch)).id=oid,'private price Accept replay is idempotent');
+ -- Active offers lock Resale edits; the stronger integrity guard prevents stale terms
+ -- from ever reaching the Accept path.
  cid:=public.b07_fixture('stale-material');select * into a from public.marketplace_submit_offer(cid,t,gen_random_uuid());
- update public.listings set description='Changed material' where id=a.listing_id;
- perform public.b07_actor('11111111-1111-4111-8111-111111111111');
- perform public.b07_assert(public.marketplace_offer_accept_preflight(a.id,gen_random_uuid())->>'errorCode'='listing_changed','stale material blocked');
+ perform public.b07_reject(format('update public.listings set description=%L where id=%L','Changed material',a.listing_id),'23514');
  cid:=public.b07_fixture('price-drop');select * into a from public.marketplace_submit_offer(cid,t,gen_random_uuid());
- update public.listings set price_cents=7000 where id=a.listing_id;
- perform public.b07_actor('11111111-1111-4111-8111-111111111111');
- perform public.b07_assert(public.marketplace_offer_accept_preflight(a.id,gen_random_uuid())->>'errorCode'='asking_price_lower','asking price lower blocked');
- perform public.b07_assert((select count(*)=1 from public.orders),'no extra Order from stale offers');
+ perform public.b07_reject(format('update public.listings set price_cents=7000 where id=%L',a.listing_id),'23514');
+ perform public.b07_assert((select count(*)=2 from public.orders),'no extra Order from locked listings');
 end;$$;
 
 -- Use real SQL roles for table/function/row-level boundaries.

@@ -40,5 +40,5 @@ export function shopIdentityError(value: ShopIdentity): string {
 }
 
 export function shopPath(username: string) {
-  return `/shop/${encodeURIComponent(username)}`
+  return `/listings?shop=${encodeURIComponent(username)}`
 }

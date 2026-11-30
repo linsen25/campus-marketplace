@@ -602,6 +602,39 @@
   border-radius: 8px;
 }
 
+.demoSection {
+  margin-top: 32px;
+}
+
+.demoHeading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 4px;
+}
+
+.demoHeading p {
+  margin: 8px 0 0;
+  color: #b7aac5;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.demoBadge {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #b88cfa42;
+  border-radius: 999px;
+  padding: 5px 9px;
+  background: #9560f51c;
+  color: #d9c5ff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 @media (max-width: 1023px) {
   .businessRow {
     grid-template-columns: minmax(0, 1fr);

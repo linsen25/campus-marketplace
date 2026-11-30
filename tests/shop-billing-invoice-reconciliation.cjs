@@ -105,6 +105,7 @@ new Function('require', 'module', 'exports', compiled)(
         shopBillingEntitlementSyncEnabled: () => entitlementEnabled,
         shopBillingReversalReconciliationEnabled: () => false,
         shopBillingReversalEntitlementSyncEnabled: () => false,
+        shopBillingReversalReviewEnabled: () => false,
       }
     if (name === '@/lib/server/shop-billing-entitlements')
       return {
@@ -112,6 +113,10 @@ new Function('require', 'module', 'exports', compiled)(
           entitlementCalls.push(value)
         },
       }
+    // This invoice-only fixture does not exercise payment-mode Checkout, but
+    // the webhook module imports its isolated reconciler unconditionally.
+    if (name === '@/lib/server/shop-billing-one-month')
+      return { reconcileShopBillingOneMonthCheckout: async () => {} }
     if (name === '@/lib/server/shop-billing-reversals')
       return {
         shopBillingReversalEventTypes: [],
@@ -120,6 +125,8 @@ new Function('require', 'module', 'exports', compiled)(
       }
     if (name === '@/lib/server/shop-billing-reversal-entitlements')
       return { synchronizeShopBillingReversalEntitlement: async () => {} }
+    if (name === '@/lib/server/shop-billing-reversal-reviews')
+      return { registerShopBillingReversalReview: async () => {} }
     if (name === '@/lib/server/stripe-runtime')
       return {
         stripeRuntime: async () => ({

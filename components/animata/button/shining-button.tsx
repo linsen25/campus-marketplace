@@ -1,6 +1,6 @@
 import cn from 'classnames'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
-import type { MouseEventHandler, ReactNode } from 'react'
+import type { KeyboardEventHandler, MouseEventHandler, ReactNode } from 'react'
 
 import { useAuthModal } from '@/components/auth/auth-modal'
 import { Link } from '@ui/link/link'
@@ -16,17 +16,22 @@ export default function ShiningButton({
   size = 'default',
   disabled = false,
   desktopAppearance = false,
+  widthMode,
   loading = false,
   showArrow = true,
   arrowDirection = 'right',
   type = 'button',
   form,
+  onKeyDown,
+  ariaExpanded,
+  ariaControls,
+  ariaHasPopup,
 }: {
   children?: ReactNode
   href?: string
   onClick?: MouseEventHandler<HTMLButtonElement>
   onNavigate?: MouseEventHandler<HTMLAnchorElement>
-  variant?: 'blue' | 'dark-blue' | 'green' | 'purple' | 'red' | 'outline'
+  variant?: 'blue' | 'dark-blue' | 'green' | 'purple' | 'red' | 'outline' | 'white'
   size?: 'default' | 'compact'
   disabled?: boolean
   loading?: boolean
@@ -35,16 +40,24 @@ export default function ShiningButton({
   type?: 'button' | 'submit'
   form?: string
   desktopAppearance?: boolean
+  widthMode?: 'intrinsic' | 'full'
+  onKeyDown?: KeyboardEventHandler<HTMLButtonElement>
+  ariaExpanded?: boolean
+  ariaControls?: string
+  ariaHasPopup?: 'menu'
 }) {
   const { openAuth } = useAuthModal()
   const className = cn(
     'shining-button',
     size === 'compact' && 'shining-button--compact',
-    desktopAppearance && styles.desktopAppearance,
+    desktopAppearance && !widthMode && styles.desktopAppearance,
+    widthMode === 'intrinsic' && 'shining-button--intrinsic',
+    widthMode === 'full' && 'shining-button--full',
     variant === 'red' && styles.red,
     variant === 'blue' && styles.blue,
     variant === 'dark-blue' && styles.darkBlue,
     variant === 'outline' && 'shining-button--outline',
+    variant === 'white' && 'shining-button--white',
     {
       'shining-button--green': variant === 'green',
     }
@@ -78,6 +91,10 @@ export default function ShiningButton({
         disabled={disabled}
         aria-busy={loading || undefined}
         aria-disabled={disabled || loading || undefined}
+        aria-expanded={ariaExpanded}
+        aria-controls={ariaControls}
+        aria-haspopup={ariaHasPopup}
+        onKeyDown={onKeyDown}
         onClick={
           onClick || (() => openAuth({ mode: 'signin', intent: 'login' }))
         }

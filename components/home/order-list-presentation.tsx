@@ -1,6 +1,9 @@
+
 import { ChevronRight } from 'lucide-react'
+import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
+import ShiningButton from '@/components/animata/button/shining-button'
 import { ListingMedia } from '@/components/listings/listing-media'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import type { OrderListBucket } from '@/lib/order-list-presentation'
@@ -56,6 +59,7 @@ export function OrderListCard({
   outcome,
   provenance,
   state,
+  actionLabel,
   onOpen,
 }: {
   id: string
@@ -66,9 +70,27 @@ export function OrderListCard({
   outcome?: string | null
   provenance?: ReactNode
   state: ReactNode
-  onOpen: () => void
+  actionLabel?: string
+  onOpen: () => void | Promise<unknown>
 }) {
-  const action = outcome ? 'View details' : 'View Order'
+  const action = actionLabel ?? (outcome ? 'View History' : 'View Order')
+  const [opening, setOpening] = useState(false)
+  const openingLock = useRef(false)
+
+  const handleOpen = async () => {
+    if (openingLock.current) return
+
+    openingLock.current = true
+    setOpening(true)
+
+    try {
+      await onOpen()
+    } finally {
+      openingLock.current = false
+      setOpening(false)
+    }
+  }
+
   return (
     <article
       className={styles.card}
@@ -95,19 +117,24 @@ export function OrderListCard({
         className={styles.mobileOpen}
         type="button"
         aria-label={`${action}: ${title}`}
-        onClick={onOpen}
+        aria-busy={opening || undefined}
+        disabled={opening}
+        onClick={() => void handleOpen()}
       >
         <ChevronRight size={19} aria-hidden={true} />
       </button>
-      <button
-        className={styles.desktopOpen}
-        data-terminal={Boolean(outcome) || undefined}
-        type="button"
-        onClick={onOpen}
-      >
-        {action}
-        <ChevronRight size={16} aria-hidden={true} />
-      </button>
+      <span className={styles.desktopOpen}>
+        <ShiningButton
+          variant="purple"
+          size="compact"
+          loading={opening}
+          disabled={opening}
+          showArrow={!opening}
+          onClick={() => void handleOpen()}
+        >
+          {action}
+        </ShiningButton>
+      </span>
     </article>
   )
 }

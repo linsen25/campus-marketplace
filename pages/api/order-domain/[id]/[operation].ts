@@ -37,12 +37,6 @@ export default async function handler(
         errorCode: error.errorCode,
         ...(error.retryAt ? { retryAt: error.retryAt } : {}),
       }
-    else if (
-      req.query.operation === 'handoff' &&
-      error instanceof ListingApiError &&
-      [401, 403].includes(error.status)
-    )
-      handoffDetails = { errorCode: 'handoff_unauthorized' }
     return res
       .status(error instanceof ListingApiError ? error.status : 500)
       .json({

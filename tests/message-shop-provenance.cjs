@@ -101,6 +101,8 @@ new Function(
       ? { requireMarketplaceUser: async () => ({ id: 'buyer' }) }
       : name.endsWith('messages-environment')
       ? { requireMessagesEnvironment: () => {}, messageUuid: (v) => v }
+       : name.endsWith('public-shop')
+       ? { getPublicShopListing: async () => ({ state: 'hidden' }) }
       : name.endsWith('supabase/server')
       ? { createMarketplaceClient: () => client }
       : name.endsWith('chat-image-storage')
@@ -112,19 +114,21 @@ new Function(
 ;(async () => {
   const r = repo.exports.createSupabaseMessagesRepository({})
   let c = await r.detail('thread')
-  assert.deepEqual(c.listing.provenance, {
+  assert.equal(c.subject.kind, 'listing')
+  assert.deepEqual(c.subject.listing.provenance, {
     channel: 'shop',
     shopName: 'Vintage Loop',
   })
   assert.equal(c.person.name, 'Current person')
-  assert.equal(c.listing.title, 'Frozen title')
-  assert.equal(c.listing.availability, 'unavailable')
-  assert.equal(c.listing.live, undefined)
+  assert.equal(c.subject.listing.title, 'Frozen title')
+  assert.equal(c.subject.listing.availability, 'unavailable')
+  assert.equal(c.subject.listing.live, undefined)
   assert.equal((await r.findOrCreate('listing', true)).id, 'thread')
   row.listing_channel_snapshot = null
   row.shop_name_snapshot = null
   c = await r.detail('thread')
-  assert.deepEqual(c.listing.provenance, { channel: 'resale' })
+  assert.equal(c.subject.kind, 'listing')
+  assert.deepEqual(c.subject.listing.provenance, { channel: 'resale' })
   liveError = { code: 'XX000' }
   await assert.rejects(() => r.detail('thread'))
   console.log(

@@ -25,10 +25,10 @@
 .switcher {
   display: flex;
   width: 100%;
-  height: 48px;
+  height: 58px;
   padding: 4px;
   border: 1px solid #ffffff24;
-  border-radius: 14px;
+  border-radius: 999px;
   background: #001d1780;
 }
 .switcher button {
@@ -36,7 +36,7 @@
   flex: 1;
   height: 100%;
   border: 0;
-  border-radius: 10px;
+  border-radius: 999px;
   background: transparent;
   color: #c5cfca;
   font: inherit;
@@ -57,7 +57,7 @@
   position: absolute;
   inset: 0;
   background: #fff;
-  border-radius: 10px;
+  border-radius: 999px;
   box-shadow: 0 1px 3px #0002;
 }
 .tabText {
@@ -80,17 +80,23 @@
   justify-content: space-between;
   gap: 12px;
 }
+.planHeading > div:first-child {
+  padding-top: 8px;
+}
 .planHeading h3 {
   margin: 0;
-  font-size: 22px;
-  font-weight: 600;
-  line-height: 30px;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 32px;
+  letter-spacing: -0.025em;
 }
 .planHeading p {
-  margin: 4px 0 0;
+  margin: 2px 0 0;
   color: #69716b;
-  font-size: 14px;
+  font-size: 13px;
+  font-weight: 400;
   line-height: 20px;
+  letter-spacing: normal;
 }
 .price {
   font-size: 28px;
@@ -152,7 +158,7 @@
   line-height: 22px;
 }
 .actions :global(.shining-button--green) {
-  --shine-color: #15803d;
+  --shine-color: var(--color-shop-green, #008c19);
 }
 .disclaimer,
 .note {

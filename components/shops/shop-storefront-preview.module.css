@@ -1,0 +1,673 @@
+/* Shared read-only visual contract: can later be fed by the public Shop projection. */
+.preview {
+  overflow: hidden;
+  min-width: 0;
+  container-type: inline-size;
+  border: 0;
+  border-radius: 18px;
+  background: #1b1523;
+  color: #faf7fd;
+}
+
+.hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 170px;
+  padding: 20px 22px;
+  overflow: hidden;
+}
+
+.heroBackdrop {
+  position: absolute;
+  z-index: -2;
+  inset: -12px;
+  width: calc(100% + 24px);
+  height: calc(100% + 24px);
+  object-fit: cover;
+  filter: blur(9px) saturate(0.95);
+  transform: scale(1.02);
+}
+
+.heroShade {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    #1a1028c9 0%,
+    #21132ab3 55%,
+    #1b1124a6 100%
+  );
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  max-width: 100%;
+  padding-right: 36px;
+}
+
+.avatar {
+  width: clamp(86px, 8.3vw, 110px);
+  height: clamp(86px, 8.3vw, 110px);
+  flex: 0 0 auto;
+  border: 2px solid #ead5ff;
+  border-radius: 16px;
+  background: #251a30;
+  object-fit: cover;
+  box-shadow: 0 10px 28px #09050f54;
+}
+
+.identityCopy {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.nameLine {
+  display: flex;
+  align-items: center;
+  align-content: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.nameLine h1,
+.nameLine h4 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: clamp(19px, 2vw, 27px);
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.nameLine > span:not([data-shop-pro-badge]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 25px;
+  padding: 4px 8px;
+  border: 1px solid #866b9c;
+  border-radius: 999px;
+  color: #eee1fa;
+  background: #33213eb3;
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.nameLine .trustUwo {
+  color: #b0f2c9;
+  border-color: #4f9d70;
+  background: #204532b3;
+}
+
+.nameLine .trustEmail svg {
+  color: #d9b5ff;
+}
+
+.nameLine .trustUwo svg {
+  color: #8ce6ab;
+}
+
+.identityCopy > p {
+  margin: 0;
+  color: #e0d1ed;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.rating {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  color: #fff8e1;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.rating small {
+  color: #ddcee8;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.stars,
+.statStars {
+  display: inline-flex;
+  gap: 2px;
+  color: #ffc83d;
+}
+
+.favorite {
+  position: absolute;
+  z-index: 2;
+  top: 10px;
+  right: 10px;
+  transform: none;
+}
+
+.content {
+  display: grid;
+  min-width: 0;
+  gap: 15px;
+  padding: 18px 20px 20px;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.stats > div {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-width: 0;
+  min-height: 70px;
+  gap: 5px;
+  padding: 11px 8px;
+  border: 1px solid #584369;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #32233e, #241b30);
+  text-align: center;
+}
+
+.stats strong {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  color: #fff;
+  font-size: 18px;
+  line-height: 1.15;
+}
+
+.stats strong svg {
+  color: #ffc83d;
+}
+
+.stats > div > span {
+  color: #c8b6d5;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.about h5 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+
+.about p {
+  margin: 0;
+  color: #d7cce0;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  align-items: stretch;
+  gap: 12px;
+}
+
+.actions :global(.shining-button) {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  margin: 0;
+  padding: 0;
+}
+
+.actions :global(.shining-button__body) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  gap: 6px;
+  padding: 9px 12px;
+  font-size: 12px;
+}
+
+.tabs {
+  display: flex;
+  gap: 22px;
+  border-bottom: 1px solid #574466;
+  overflow-x: auto;
+}
+
+.tabs button {
+  position: relative;
+  flex: 0 0 auto;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 9px 1px 10px;
+  background: transparent;
+  color: #baacc5;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.tabs button[aria-selected='true'] {
+  color: #fbf8fd;
+}
+
+.tabIndicator {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  border-radius: 999px;
+  background: #bd91ee;
+}
+
+.tabViewport {
+  min-height: 122px;
+  overflow: hidden;
+}
+
+.tabs button:focus-visible {
+  outline: 2px solid #b88cfa;
+  outline-offset: 3px;
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 122px;
+  gap: 7px;
+  padding: 20px 12px;
+  border: 1px solid #4e3e5b;
+  border-radius: 13px;
+  background: linear-gradient(140deg, #2b2134, #21192b);
+  color: #c4b6d0;
+  text-align: center;
+}
+
+.empty svg {
+  color: #bd91ee;
+}
+
+.empty strong {
+  color: #ede5f3;
+  font-size: 14px;
+}
+
+.empty span {
+  max-width: 43ch;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+@container (max-width: 580px) {
+  .identity {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+    padding-right: 25px;
+  }
+
+  .avatar {
+    width: 78px;
+    height: 78px;
+  }
+}
+
+@media (max-width: 620px) {
+  .hero {
+    padding: 17px;
+  }
+
+  .identity {
+    align-items: flex-start;
+    gap: 11px;
+  }
+
+  .content {
+    padding: 16px;
+  }
+
+  .actions {
+    gap: 8px;
+  }
+}
+
+@container (max-width: 380px) {
+  .stats {
+    grid-template-columns: 1fr;
+  }
+
+  .actions {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* About tab shares the reviewed Shop information-card layout. */
+.aboutTabContent {
+  min-width: 0;
+  min-height: 122px;
+}
+.aboutPanel {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid #5a4466;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #261b31, #1c1626);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.aboutHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.aboutHeading h3 {
+  margin: 0;
+  color: #f8f3ff;
+  font-size: 18px;
+}
+.aboutUwoBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 99px;
+  background: #123a28;
+  color: #71eaa7;
+  font-size: 11px;
+}
+.aboutDescription,
+.aboutStory {
+  display: grid;
+  gap: 5px;
+}
+.aboutDescription > span,
+.aboutStory > span {
+  color: #bfa9d1;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+.aboutDescription p,
+.aboutStory p {
+  margin: 0;
+  color: #eee4f2;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+.aboutStory {
+  padding-top: 12px;
+  border-top: 1px solid #594568;
+}
+.aboutFacts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+  margin: 0;
+  padding-top: 16px;
+  border-top: 1px solid #594568;
+}
+.aboutFacts > div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.aboutFacts dt {
+  color: #c3b4ce;
+  font-size: 12px;
+}
+.aboutFacts dd {
+  margin: 0;
+  color: #f8f3ff;
+  font-size: 14px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+@container (max-width: 430px) {
+  .aboutFacts {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* V6: About information hierarchy — hero, facts, optional story. */
+.aboutPanel {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border-color: #51405b;
+}
+.aboutHero {
+  padding: 22px 24px 21px;
+  background: radial-gradient(
+      ellipse at 85% 0%,
+      rgba(144, 82, 202, 0.19),
+      transparent 58%
+    ),
+    linear-gradient(125deg, #2e2039, #231a2e);
+}
+.aboutHeading h3 {
+  font-size: 21px;
+  font-weight: 750;
+  letter-spacing: -0.015em;
+}
+.aboutHeroDescription {
+  margin: 12px 0 0;
+  color: #e7daec;
+  line-height: 1.55;
+  font-size: 14px;
+  white-space: pre-wrap;
+}
+.aboutFacts {
+  padding: 22px 24px;
+  border-top: 1px solid #56445e;
+  gap: 23px 34px;
+}
+.aboutFacts > div {
+  gap: 9px;
+}
+.aboutFacts dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #c4b1d0;
+  font-size: 13px;
+}
+.aboutFacts dt svg {
+  color: #af7beb;
+  flex: 0 0 auto;
+}
+.aboutFacts dd {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 16px;
+}
+.aboutFacts .aboutVerified {
+  color: #7beaac;
+}
+.aboutMembership {
+  display: inline-flex;
+  width: fit-content;
+  border-radius: 999px;
+  background: #37224e;
+  color: #d8a5ff;
+  padding: 5px 11px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.aboutStory {
+  margin: 0 24px;
+  padding: 20px 0 24px;
+  border-top: 1px solid #56445e;
+  gap: 9px;
+}
+.aboutStory > span {
+  font-size: 12px;
+  color: #c7afdb;
+  letter-spacing: 0.065em;
+}
+.aboutStory p {
+  font-size: 14px;
+  line-height: 1.7;
+}
+@container (max-width: 430px) {
+  .aboutHero,
+  .aboutFacts {
+    padding-inline: 18px;
+  }
+  .aboutStory {
+    margin-inline: 18px;
+  }
+}
+
+/* UU: keep wrapped identity badges in document flow, never on top of category. */
+.identityCopy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+}
+
+.nameLine {
+  width: 100%;
+  min-height: 0;
+  height: auto;
+  align-self: stretch;
+}
+
+/* shopV6Layout20261125: shared responsive arrangement, not a second Shop UI. */
+.preview {
+  position: relative;
+  isolation: isolate;
+}
+.surfaceBackdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  pointer-events: none;
+  background: #1b1523;
+}
+.surfaceBackdrop img {
+  position: absolute;
+  inset: -28px;
+  width: calc(100% + 56px);
+  height: calc(100% + 56px);
+  object-fit: cover;
+  filter: blur(22px) saturate(0.8);
+  opacity: 0.55;
+  transform: scale(1.04);
+}
+.preview::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(110deg, rgba(18,13,24,.68), rgba(26,17,35,.86));
+}
+.hero {
+  min-height: 150px;
+  overflow: visible;
+  padding-block: 22px 16px;
+}
+.dashboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(18px, 2.2vw, 34px);
+  padding: 0 20px 22px;
+  align-items: stretch;
+}
+/* On About, put the information and actions above a full-width details panel.
+   The Reviews tab retains the original side-by-side arrangement. */
+.dashboard[data-active-tab='about'] {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.dashboard[data-active-tab='about'] .dashboardInfo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: end;
+  gap: clamp(18px, 2.2vw, 34px);
+}
+.dashboard[data-active-tab='about'] .dashboardTabs {
+  width: 100%;
+}
+.dashboardInfo {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 16px;
+}
+.dashboardInfo > .content {
+  padding: 0;
+  gap: 14px;
+}
+.dashboardTabs {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 14px;
+  background: rgba(25,19,33,.43);
+  border: 1px solid rgba(215,187,238,.10);
+}
+.dashboardTabs > .tabViewport { flex: 1; }
+.dashboardTabs .empty { min-height: 170px; height: 100%; }
+.stats > div {
+  border: 1px solid rgba(230,210,244,.08);
+  background: rgba(242,216,255,.09);
+}
+.stats strong svg,
+.empty svg {
+  color: #ffc83d;
+}
+.actions :global(.shining-button) { min-height: 52px; }
+.actions :global(.shining-button__body) { font-size: 14px; }
+@container (max-width: 760px) {
+  .dashboard[data-active-tab='about'] .dashboardInfo {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+  .dashboard {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    padding: 0 16px 18px;
+  }
+  .dashboardTabs { padding: 0; background: transparent; border: 0; }
+  .dashboardTabs .empty { min-height: 122px; }
+  .hero { min-height: 140px; }
+}
+@container (max-width: 580px) {
+  .identity { flex-direction: row; align-items: center; }
+  .avatar { width: 76px; height: 76px; }
+}
+@container (max-width: 380px) {
+  .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .stats strong { font-size: 15px; }
+  .actions { grid-template-columns: minmax(0,2fr) minmax(0,1fr); }
+  .actions :global(.shining-button__body) { font-size: 11px; padding-inline: 6px; }
+}

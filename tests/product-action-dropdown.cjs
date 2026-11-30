@@ -1,0 +1,36 @@
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+
+const root = path.resolve(__dirname, '..')
+const read = (file) => fs.readFileSync(path.join(root, file), 'utf8')
+
+const dropdown = read('components/listings/product-action-dropdown.tsx')
+const styles = read('components/listings/product-action-dropdown.module.css')
+const listings = read('components/listings/home-listings.tsx')
+
+assert.match(dropdown, /title: 'Create Product'/)
+assert.match(dropdown, /description: 'Add a single product'/)
+assert.match(dropdown, /title: 'Import Data'/)
+assert.match(dropdown, /Bulk import products from CSV/)
+assert.doesNotMatch(dropdown, /title: 'Download Data Template'/)
+assert.match(dropdown, /onCreate\(\)/)
+assert.match(dropdown, /onImport\(\)/)
+assert.match(dropdown, /role="menu"/)
+assert.match(dropdown, /role="menuitem"/)
+assert.match(dropdown, /event\.key === 'Escape'/)
+assert.match(dropdown, /document\.addEventListener\('pointerdown', outside\)/)
+assert.match(dropdown, /dropdownMotionVars/)
+assert.match(dropdown, /ariaExpanded=\{open\}/)
+assert.match(dropdown, /channel === 'shop' \? 'green' : 'purple'/)
+assert.match(styles, /transform: rotate\(-90deg\)/)
+assert.match(styles, /\.chevron\[data-open\][\s\S]*transform: rotate\(0deg\)/)
+assert.match(styles, /width: min\(290px, calc\(100vw - 24px\)\)/)
+assert.match(styles, /@media \(max-width: 767px\)/)
+assert.match(listings, /<ProductActionDropdown/)
+assert.match(listings, /onImport=\{\(\) => setImportOpen\(true\)\}/)
+assert.match(listings, /downloadProductImportTemplate\(channel\)/)
+
+console.log(
+  'PASS product action dropdown static contract: shared Resale/Shop menu preserves creation, opens CSV validation, downloads templates, and rotates its chevron.'
+)

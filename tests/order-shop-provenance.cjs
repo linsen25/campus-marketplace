@@ -19,6 +19,8 @@ new Function(
       ? { ListingApiError: class extends Error {} }
       : name.endsWith('offers-service')
       ? { mapTerms: (v) => v }
+      : name.endsWith('order-history-receipt')
+      ? { withOrderHistoryAndReceipt: (order) => order }
       : name.endsWith('order-request-service')
       ? { mapRequest: () => ({ snapshot: {} }) }
       : {},

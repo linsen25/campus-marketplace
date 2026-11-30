@@ -14,6 +14,7 @@ import type { ScheduleDraft } from '@/lib/order-schedule-preview'
 import workspace from '../listings/listing-workspace.module.css'
 
 import styles from './order-schedule-field.module.css'
+import light from '@/components/@ui/input/light-input.module.css'
 import { OrderTimeWheelPicker } from './order-time-wheel-picker'
 
 type PopoverElement = HTMLDivElement & {
@@ -24,10 +25,14 @@ export function OrderScheduleField({
   value,
   onChange,
   now,
+  timePickerVariant,
+  offerTheme,
 }: {
   value: ScheduleDraft
   onChange: (value: ScheduleDraft) => void
   now: Date
+  timePickerVariant?: 'default' | 'offer'
+  offerTheme?: 'shop' | 'resale'
 }) {
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -93,13 +98,13 @@ export function OrderScheduleField({
   const latest = addLocalDays(today, ORDER_SCHEDULE_MAX_DAYS)
   const earliest = getEarliestOrderSchedule(now)
   return (
-    <div className={workspace.field}>
-      <div className={workspace.field}>
+    <div className={`${workspace.field}${timePickerVariant === 'offer' ? ` ${light.field}` : ''}`}>
+      <div className={`${workspace.field}${timePickerVariant === 'offer' ? ` ${light.field}` : ''}`}>
         <span id={`${id}-label`}>Date</span>
         <button
           ref={trigger}
           type="button"
-          className={styles.dateTrigger}
+          className={`${styles.dateTrigger}${timePickerVariant === 'offer' ? ` ${light.control}` : ''}`}
           aria-labelledby={`${id}-label ${id}-value`}
           aria-expanded={open}
           aria-controls={open ? id : undefined}
@@ -145,6 +150,8 @@ export function OrderScheduleField({
       <OrderTimeWheelPicker
         value={value.time}
         selectedDate={value.date}
+        variant={timePickerVariant}
+        offerTheme={offerTheme}
         onChange={(time) => onChange({ ...value, time })}
       />
     </div>

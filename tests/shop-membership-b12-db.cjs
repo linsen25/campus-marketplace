@@ -1,5 +1,6 @@
 // Isolated native PostgreSQL, loopback only, no env files/Supabase CLI.
 const fs = require('node:fs')
+const os = require('node:os')
 const path = require('node:path')
 const net = require('node:net')
 const assert = require('node:assert/strict')
@@ -24,6 +25,30 @@ function run(name, args, input) {
   assert.equal(r.status, 0, `${name}: ${r.stderr || r.error?.message}`)
   return r.stdout
 }
+function startNativePostgres(data, port) {
+  const child = spawn(
+    bin('postgres'),
+    ['-D', data, '-h', '127.0.0.1', '-p', String(port)],
+    { env, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] }
+  )
+  let stderr = ''
+  child.stderr.on('data', (chunk) => (stderr += chunk))
+  return new Promise((resolve, reject) => {
+    const deadline = Date.now() + 30000
+    const check = () => {
+      const probe = spawnSync(
+        bin('psql'),
+        ['-X', '-At', '-h', '127.0.0.1', '-p', String(port), '-U', 'offers_test', '-d', 'postgres', '-c', 'select 1'],
+        { env, windowsHide: true, encoding: 'utf8' }
+      )
+      if (probe.status === 0) return resolve(child)
+      if (child.exitCode !== null || Date.now() >= deadline)
+        return reject(Error(stderr || probe.stderr || 'postgres did not start'))
+      setTimeout(check, 50)
+    }
+    check()
+  })
+}
 async function main() {
   const port = await new Promise((resolve) => {
     const s = net.createServer()
@@ -32,11 +57,14 @@ async function main() {
       s.close(() => resolve(p))
     })
   })
+  // Workspace artifacts can be held by an IDE or antivirus process on Windows.
+  // Keep this native PostgreSQL cluster isolated from both the project and any
+  // existing test evidence; the harness does not need a repository-local path.
   const folder = fs.mkdtempSync(
-    path.resolve('tests/artifacts/shop-membership-b12-db-')
+    path.join(os.tmpdir(), 'uu-v1-shop-membership-b12-db-')
   )
   const data = path.join(folder, 'data')
-  let started = false
+  let postgres = null
   try {
     run('initdb', [
       '-D',
@@ -47,17 +75,7 @@ async function main() {
       '--no-locale',
       '--encoding=UTF8',
     ])
-    run('pg_ctl', [
-      '-D',
-      data,
-      '-l',
-      path.join(folder, 'postgres.log'),
-      '-o',
-      `-h 127.0.0.1 -p ${port}`,
-      '-w',
-      'start',
-    ])
-    started = true
+    postgres = await startNativePostgres(data, port)
     const sql = (text) =>
       run(
         'psql',
@@ -164,6 +182,149 @@ async function main() {
     sql(b12Assertions[1])
     console.log(
       'PASS B12 actual migration, deterministic lifecycle/calendar/permissions/ownership/idempotency and unchanged existing authorities'
+    )
+
+    // Phase 1 Trial-first layer: the membership foundation predates Billing,
+    // so the disposable database supplies only the otherwise-missing private
+    // provider projection. It is fail-closed and cannot create coverage.
+    sql(`create or replace function marketplace_private.is_verified_user()
+      returns boolean language sql stable security definer set search_path='' as $$
+        select auth.uid() is not null and exists(select 1 from auth.users u where u.id=auth.uid() and u.email_confirmed_at is not null)
+      $$;
+      revoke all on function marketplace_private.is_verified_user() from public,anon,authenticated,service_role;
+      create or replace function marketplace_private.shop_provider_entitlements(p_owner uuid,p_at timestamptz)
+      returns jsonb language sql stable security definer set search_path='' as $$select jsonb_build_object('status','none','effectiveTier',null)$$;
+      revoke all on function marketplace_private.shop_provider_entitlements(uuid,timestamptz) from public,anon,authenticated,service_role;`)
+    for (const file of [
+      '20261122013000_shop_initial_paid_provisioning.sql',
+      '20261122013200_shop_logo_storage.sql',
+      '20261123120000_shop_initial_trial_provisioning.sql',
+    ]) sql(fs.readFileSync('supabase/migrations/' + file, 'utf8'))
+    const prerequisites = sql(`select array_to_string(array[
+      coalesce(to_regprocedure('marketplace_private.is_verified_user()')::text,'<missing>'),
+      coalesce(to_regprocedure('marketplace_private.shop_entitlements(uuid,timestamptz)')::text,'<missing>'),
+      coalesce(to_regprocedure('marketplace_private.shop_provider_entitlements(uuid,timestamptz)')::text,'<missing>'),
+      coalesce(to_regprocedure('public.marketplace_shop_membership()')::text,'<missing>'),
+      coalesce(to_regprocedure('public.marketplace_claim_shop_trial(uuid)')::text,'<missing>'),
+      coalesce(to_regprocedure('public.marketplace_provision_initial_paid_shop(jsonb,uuid)')::text,'<missing>'),
+      coalesce(to_regprocedure('marketplace_private.can_provision_initial_shop(uuid,timestamptz)')::text,'<missing>'),
+      coalesce(to_regclass('marketplace_private.shop_memberships')::text,'<missing>'),
+      coalesce(to_regclass('marketplace_private.shop_membership_terms')::text,'<missing>'),
+      coalesce(to_regclass('marketplace_private.shop_membership_commands')::text,'<missing>')
+    ],'|')`).trim()
+    assert(
+      !prerequisites.includes('<missing>'),
+      `Phase 1 prerequisites: ${prerequisites}`
+    )
+    sql(fs.readFileSync('supabase/migrations/20261124100000_shop_membership_verified_trial_reconciliation.sql','utf8'))
+    // The deployed Shop Analysis body is intentionally much larger than this
+    // contract fixture.  Preserve each of the security and entitlement
+    // clauses the reconciliation bridge fingerprints, then prove it replaces
+    // only the obsolete Western-email predicate.
+    sql(`create function public.marketplace_shop_analysis(p_range text)
+      returns jsonb language plpgsql stable security definer set search_path='' as $$
+      declare actor uuid:=auth.uid(); shop uuid; membership jsonb; at_time timestamptz:=statement_timestamp();
+      begin
+        if actor is null or not coalesce(marketplace_private.is_western_user(),false) then
+          raise exception 'Verified owner required.' using errcode='42501';
+        end if;
+        if p_range not in('week','month','last-month','year') or p_range is null then
+          raise exception 'Invalid analysis range.' using errcode='23514';
+        end if;
+        select id into shop from public.shops where owner_id=actor;
+        if not found then raise exception 'Eligible owned Shop required.' using errcode='42501'; end if;
+        membership:=marketplace_private.shop_entitlements(actor,at_time);
+        if not coalesce((membership->>'canUseShopAnalytics')::boolean,false) then
+          raise exception 'Shop analytics entitlement required.' using errcode='42501';
+        end if;
+        return jsonb_build_object('source','real');
+      end; $$;
+      revoke all on function public.marketplace_shop_analysis(text) from public,anon,authenticated,service_role;
+      grant execute on function public.marketplace_shop_analysis(text) to authenticated;`)
+    sql(fs.readFileSync('supabase/migrations/20261124101000_shop_analysis_verified_access_reconciliation.sql','utf8'))
+    sql(`do $$declare p pg_proc; d text; begin
+      select * into p from pg_proc where oid='public.marketplace_shop_analysis(text)'::regprocedure;
+      d:=pg_get_functiondef(p.oid);
+      perform public.b12_assert(p.prosecdef,'Analysis reconciliation retains SECURITY DEFINER');
+      perform public.b12_assert(p.proconfig @> array['search_path=""'],'Analysis reconciliation retains fixed search path');
+      perform public.b12_assert(position('marketplace_private.is_western_user()' in d)=0,'Analysis reconciliation removes only the obsolete Western gate');
+      perform public.b12_assert(position('marketplace_private.is_verified_user()' in d)>0,'Analysis reconciliation requires verified accounts');
+      perform public.b12_assert(position('canUseShopAnalytics' in d)>0,'Analysis reconciliation preserves entitlement gate');
+      perform public.b12_assert(has_function_privilege('authenticated',p.oid,'EXECUTE'),'authenticated retains Analysis read access');
+      perform public.b12_assert(not has_function_privilege('anon',p.oid,'EXECUTE'),'anon remains unable to call Analysis');
+    end;$$;`)
+    console.log(
+      'PASS Shop Analysis reconciliation: verified-only gate, entitlement/owner checks, hardened definer, and function grants'
+    )
+    sql(`set role authenticated;
+      select set_config('request.jwt.claim.sub',public.b12_owner(23)::text,false);
+      select public.b12_assert((public.marketplace_shop_membership()->>'reason')='no_shop','verified no-Shop read stays normal');
+      select public.b12_assert((public.marketplace_shop_membership()->>'trialEligible')::boolean,'verified no-Shop owner is Trial eligible');
+      select public.marketplace_claim_shop_trial('60000000-0000-4000-8000-000000000023');
+      select public.b12_assert((public.marketplace_shop_membership()->>'canProvisionInitialShop')::boolean,'active Trial authorizes only initial Provision');
+      select * from public.marketplace_provision_initial_paid_shop('{"name":"Trial Shop","category":"Electronics","description":"Trial owner"}','70000000-0000-4000-8000-000000000023');
+      select public.b12_assert((public.marketplace_shop_membership()->>'canProvisionInitialShop')::boolean=false,'existing Shop cannot re-enter initial Provision');
+      select public.b12_assert((public.marketplace_shop_membership()->>'canOperateShop')::boolean,'Trial owner operates the created Shop');
+      select public.b12_reject('select public.marketplace_claim_shop_trial(''60000000-0000-4000-8000-000000000024'')','23505');
+      select * from public.marketplace_provision_initial_paid_shop('{"name":"Second","category":"Electronics","description":"No"}','70000000-0000-4000-8000-000000000024');
+      select public.b12_assert((select count(*)=1 from public.shops where owner_id=public.b12_owner(23)),'re-provision returns existing Shop without creating another');
+      select set_config('request.jwt.claim.sub',public.b12_owner(24)::text,false);
+      select public.b12_reject('select public.marketplace_shop_membership()','42501');
+      select public.b12_reject('select public.marketplace_claim_shop_trial(gen_random_uuid())','42501');
+      reset role;`)
+    console.log(
+      'PASS Phase 1 Trial-first migrations: verified no-Shop read, one Trial, Trial-to-Provision, no re-provision, and unverified denial'
+    )
+    // The Logo RPCs deliberately accept only the server's service role.  An
+    // authenticated browser can neither inspect the private command table nor
+    // invoke Prepare/Commit or read its own object from the private bucket.
+    sql(`set role authenticated;
+      select set_config('request.jwt.claim.sub',public.b12_owner(23)::text,false);
+      select public.b12_reject('select * from marketplace_private.shop_logo_uploads','42501');
+      select public.b12_reject(format('select public.marketplace_prepare_shop_logo(%L,gen_random_uuid(),null,repeat(''a'',64),repeat(''b'',64),16)',public.b12_owner(23)),'42501');
+      select set_config('request.jwt.claim.sub',public.b12_owner(24)::text,false);
+      select public.b12_reject(format('select public.marketplace_prepare_shop_logo(%L,gen_random_uuid(),null,repeat(''a'',64),repeat(''b'',64),16)',public.b12_owner(24)),'42501');
+      reset role;
+      select public.b12_assert((select public is false and file_size_limit=3145728 and allowed_mime_types=array['image/webp']::text[] from storage.buckets where id='shop-logos'),'private WebP-only Shop Logo bucket');
+      select public.b12_assert(not has_table_privilege('anon','marketplace_private.shop_logo_uploads','SELECT,INSERT,UPDATE,DELETE'),'anon has no private Logo access');
+      select public.b12_assert(not has_table_privilege('authenticated','marketplace_private.shop_logo_uploads','SELECT,INSERT,UPDATE,DELETE'),'authenticated has no private Logo access');
+      select public.b12_assert(not has_function_privilege('authenticated','public.marketplace_prepare_shop_logo(uuid,uuid,uuid,text,text,integer)','EXECUTE'),'browser cannot prepare Logo upload');
+      select public.b12_assert(not has_function_privilege('authenticated','public.marketplace_commit_shop_logo(uuid,uuid)','EXECUTE'),'browser cannot commit Logo upload');
+      select public.b12_assert(has_function_privilege('service_role','public.marketplace_prepare_shop_logo(uuid,uuid,uuid,text,text,integer)','EXECUTE'),'service role can prepare Logo upload');
+      select public.b12_assert(has_function_privilege('service_role','public.marketplace_commit_shop_logo(uuid,uuid)','EXECUTE'),'service role can commit Logo upload');
+      do $$declare f record;begin
+        for f in select p.* from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('marketplace_prepare_shop_logo','marketplace_commit_shop_logo') loop
+          perform public.b12_assert(f.prosecdef and f.proconfig @> array['search_path=""'],'Logo RPC is hardened definer');
+        end loop;
+      end;$$;
+      set role service_role;
+      select set_config('request.jwt.claim.role','service_role',false);
+      select public.b12_assert((public.marketplace_prepare_shop_logo(public.b12_owner(23),'80000000-0000-4000-8000-000000000023',null,repeat('a',64),repeat('b',64),16)->>'path')=public.b12_owner(23)::text||'/80000000-0000-4000-8000-000000000023.webp','prepared path binds owner and action');
+      reset role;
+      insert into storage.objects(bucket_id,name,metadata) values('shop-logos',public.b12_owner(23)::text||'/80000000-0000-4000-8000-000000000023.webp','{}'::jsonb);
+      set role service_role;
+      select set_config('request.jwt.claim.role','service_role',false);
+      select public.b12_assert(public.marketplace_commit_shop_logo(public.b12_owner(23),'80000000-0000-4000-8000-000000000023')=public.b12_owner(23)::text||'/80000000-0000-4000-8000-000000000023.webp','commit stores prepared Logo path');
+      reset role;
+      select public.b12_assert((select logo_path=public.b12_owner(23)::text||'/80000000-0000-4000-8000-000000000023.webp' from public.shops where owner_id=public.b12_owner(23)),'Shop stores only committed Logo path');
+      set role service_role;
+      select set_config('request.jwt.claim.role','service_role',false);
+      select public.b12_assert((public.marketplace_prepare_shop_logo(public.b12_owner(23),'80000000-0000-4000-8000-000000000023',null,repeat('a',64),repeat('b',64),16)->>'complete')::boolean,'duplicate Prepare is idempotent after commit');
+      select public.b12_assert(public.marketplace_commit_shop_logo(public.b12_owner(23),'80000000-0000-4000-8000-000000000023')=public.b12_owner(23)::text||'/80000000-0000-4000-8000-000000000023.webp','duplicate Commit is idempotent');
+      select public.b12_reject(format('select public.marketplace_prepare_shop_logo(%L,''80000000-0000-4000-8000-000000000023'',null,repeat(''a'',64),repeat(''b'',64),16)',public.b12_owner(22)),'23505');
+      select public.b12_reject(format('select public.marketplace_prepare_shop_logo(%L,''81000000-0000-4000-8000-000000000023'',null,repeat(''a'',64),repeat(''b'',64),16)',public.b12_owner(23)),'23505');
+      select public.marketplace_prepare_shop_logo(public.b12_owner(23),'82000000-0000-4000-8000-000000000023','80000000-0000-4000-8000-000000000023',repeat('c',64),repeat('d',64),16);
+      select public.b12_reject(format('select public.marketplace_commit_shop_logo(%L,''82000000-0000-4000-8000-000000000023'')',public.b12_owner(23)),'23514');
+      reset role;
+      select public.b12_assert((select logo_path=public.b12_owner(23)::text||'/80000000-0000-4000-8000-000000000023.webp' from public.shops where owner_id=public.b12_owner(23)),'failed replacement preserves committed Logo');
+      set role authenticated;
+      select set_config('request.jwt.claim.sub',public.b12_owner(23)::text,false);
+      select public.b12_assert((select count(*)=0 from storage.objects where bucket_id='shop-logos'),'owner cannot read private Logo object directly');
+      select set_config('request.jwt.claim.sub',public.b12_owner(22)::text,false);
+      select public.b12_assert((select count(*)=0 from storage.objects where bucket_id='shop-logos'),'other user cannot read private Logo object directly');
+      reset role;`)
+    console.log(
+      'PASS Phase 1 Logo migration: private bucket, service-only command binding, idempotency, stale replacement safety, direct-access denial, and committed Logo preservation'
     )
     const args = [
       '-X',
@@ -303,11 +464,34 @@ async function main() {
       trial(e, '50000000-0000-4000-8000-000000000018', '2027-02-06 17:00Z'),
       '23505'
     )
+    // Two server commands can be prepared against the same committed Logo,
+    // but the owner advisory lock lets only one commit.  The stale command
+    // fails closed instead of replacing the newer object.
+    const logoA = '83000000-0000-4000-8000-000000000023'
+    const logoB = '84000000-0000-4000-8000-000000000023'
+    const owner23 = '00000000-0000-4000-8000-000000000023'
+    const newLogoA = `${owner23}/${logoA}.webp`
+    const newLogoB = `${owner23}/${logoB}.webp`
+    sql(`set role service_role;
+      select set_config('request.jwt.claim.role','service_role',false);
+      select public.marketplace_prepare_shop_logo('${owner23}','${logoA}','80000000-0000-4000-8000-000000000023',repeat('e',64),repeat('f',64),16);
+      select public.marketplace_prepare_shop_logo('${owner23}','${logoB}','80000000-0000-4000-8000-000000000023',repeat('a',64),repeat('c',64),16);
+      reset role;
+      insert into storage.objects(bucket_id,name,metadata) values('shop-logos','${newLogoA}','{}'::jsonb),('shop-logos','${newLogoB}','{}'::jsonb);`)
+    const logoCommit = (action) =>
+      `set role service_role;select set_config('request.jwt.claim.role','service_role',false);select public.marketplace_commit_shop_logo('${owner23}','${action}');`
+    await race(logoCommit(logoA), logoCommit(logoB), '23514')
+    sql(`select public.b12_assert((select logo_path='${newLogoA}' from public.shops where owner_id='${owner23}'),'concurrent Logo commit keeps the first committed path');
+      select public.b12_assert((select state='committed' from marketplace_private.shop_logo_uploads where id='${logoA}'),'first concurrent Logo command commits');
+      select public.b12_assert((select state='pending' from marketplace_private.shop_logo_uploads where id='${logoB}'),'stale concurrent Logo command remains retry-safe but cannot overwrite');`)
     console.log(
       'PASS B12 observed native lock races: Trial, renewal/upgrade, unresolved renewal/Trial, duplicate upgrade, exact expiry renewal; concurrent reads remain atomic'
     )
+    console.log(
+      'PASS Phase 1 Logo concurrent commit: owner lock serializes competing uploads and stale path binding prevents overwrite'
+    )
   } finally {
-    if (started) run('pg_ctl', ['-D', data, '-m', 'fast', '-w', 'stop'])
+    if (postgres && postgres.exitCode === null) postgres.kill()
   }
 }
 main().catch((e) => {

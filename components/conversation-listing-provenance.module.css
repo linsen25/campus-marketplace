@@ -9,3 +9,6 @@
   line-height: 18px;
   color: #c1adcf;
 }
+
+.provenance { display: flex; align-items: center; gap: 4px; }
+.provenance > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

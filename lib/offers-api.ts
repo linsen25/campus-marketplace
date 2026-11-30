@@ -20,12 +20,16 @@ export function offerPayload(terms: OfferTerms) {
         ? 'uu_pay'
         : terms.paymentMode ?? 'uu_pay',
     payment_mode_version: 1,
+    ...(terms.paymentMethod ? { payment_method: terms.paymentMethod } : {}),
   }
   return terms.fulfillment === 'on_campus'
     ? {
         ...common,
         fulfillment: 'on_campus',
         meetup_location: terms.meetupLocation,
+        ...(terms.meetingLocationDetail && {
+          meeting_location_detail: terms.meetingLocationDetail,
+        }),
         ...(terms.meetupLocationProvider && terms.meetupPlaceId
           ? {
               meetup_location_provider: terms.meetupLocationProvider,

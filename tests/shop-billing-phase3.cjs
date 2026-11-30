@@ -12,18 +12,31 @@ const environment = fs.readFileSync(
   path.join(root, 'lib/server/shop-billing-environment.ts'),
   'utf8'
 )
-const migration = fs.readFileSync(
+const checkoutTermsMigration = fs.readFileSync(
   path.join(
     root,
-    'supabase/migrations/20261117161641_shop_billing_checkout_command.sql'
+    'supabase/migrations/20261119120000_shop_billing_checkout_terms.sql'
   ),
   'utf8'
 )
 
+assert.match(checkout, /billingTerm/)
+assert.match(checkout, /checkoutModeForBillingTerm/)
 assert.match(checkout, /mode: 'subscription'/)
+assert.match(checkout, /mode: 'payment'/)
 assert.match(
   checkout,
-  /line_items: \[\{ price: config\.prices\[input\.tier\], quantity: 1 \}\]/
+  /config\.checkoutPrices\[input\.billingTerm\]\[input\.tier\]/
+)
+assert.match(checkout, /runtime\.stripe\.prices\.retrieve\(expectedPrice\)/)
+assert.doesNotMatch(
+  checkout,
+  /if \(input\.billingTerm === 'one_month'\) throw unavailable\(\)/
+)
+assert.match(checkout, /mode: 'payment'/)
+assert.match(
+  checkout,
+  /assertTestPrice\(price, input\.billingTerm, expectedPrice\)/
 )
 assert.match(checkout, /idempotencyKey: `uu:test:shop-billing:checkout:/)
 assert.match(
@@ -38,17 +51,24 @@ assert.doesNotMatch(
 assert.match(environment, /SHOP_BILLING_CHECKOUT_ENABLED !== 'true'/)
 assert.match(environment, /stripeConfiguration\(\)/)
 assert.match(environment, /STRIPE_SHOP_PLUS_PRICE_ID/)
+assert.match(environment, /STRIPE_SHOP_ONE_MONTH_PLUS_PRICE_ID/)
+assert.match(environment, /STRIPE_SHOP_AUTO_RENEW_PLUS_PRICE_ID/)
 assert.match(
-  migration,
+  checkoutTermsMigration,
   /grant execute on function public\.marketplace_shop_billing_checkout_command[\s\S]*to service_role/
 )
 assert.match(
-  migration,
+  checkoutTermsMigration,
   /revoke all on function public\.marketplace_shop_billing_checkout_command[\s\S]*from public, anon, authenticated, service_role/
 )
-assert.match(migration, /Stale membership revision/)
-assert.match(migration, /Existing Billing subscription requires reconciliation/)
-assert.match(migration, /shop_billing_one_open_checkout_per_owner/)
+assert.match(checkoutTermsMigration, /billing_term/)
+assert.match(checkoutTermsMigration, /checkout_mode/)
+assert.match(checkoutTermsMigration, /provider_price_id/)
+assert.match(checkoutTermsMigration, /Stale membership revision/)
+assert.match(
+  checkoutTermsMigration,
+  /Existing Billing subscription requires reconciliation/
+)
 
 class ListingApiError extends Error {
   constructor(message, status = 400) {
@@ -84,11 +104,13 @@ const parse = moduleValue.exports.parseShopBillingCheckoutInput
 assert.deepEqual(
   parse({
     tier: 'plus',
+    billingTerm: 'auto_renew',
     membershipRevision: 0,
     actionId: '10000000-0000-4000-8000-000000000001',
   }),
   {
     tier: 'plus',
+    billingTerm: 'auto_renew',
     membershipRevision: 0,
     actionId: '10000000-0000-4000-8000-000000000001',
   }
@@ -97,12 +119,14 @@ for (const value of [
   null,
   {
     tier: 'pro',
+    billingTerm: 'auto_renew',
     membershipRevision: 0,
     actionId: '10000000-0000-4000-8000-000000000001',
     amount: 1,
   },
   {
     tier: 'pro',
+    billingTerm: 'auto_renew',
     membershipRevision: -1,
     actionId: '10000000-0000-4000-8000-000000000001',
   },
@@ -111,7 +135,12 @@ for (const value of [
     membershipRevision: 0,
     actionId: '10000000-0000-4000-8000-000000000001',
   },
-  { tier: 'plus', membershipRevision: 0, actionId: 'not-a-uuid' },
+  {
+    tier: 'plus',
+    billingTerm: 'one_month',
+    membershipRevision: 0,
+    actionId: 'not-a-uuid',
+  },
 ])
   assert.throws(() => parse(value), ListingApiError)
 console.log(

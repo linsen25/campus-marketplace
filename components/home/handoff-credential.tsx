@@ -1,4 +1,5 @@
 import { EyeIcon, EyeOffIcon } from 'lucide-react'
+import ShiningButton from '@/components/animata/button/shining-button'
 import { QRCodeSVG } from 'qrcode.react'
 import { useEffect, useRef, useState } from 'react'
 
@@ -16,9 +17,11 @@ import orderStyles from './order-detail-preview.module.css'
 export function BuyerHandoffCredential({
   credential,
   orderId,
+  exchangeStyle = false,
 }: {
   credential: HandoffCredential | null | undefined
   orderId: string
+  exchangeStyle?: boolean
 }) {
   const [visible, setVisible] = useState(false)
   const [qr, setQr] = useState<{
@@ -27,6 +30,7 @@ export function BuyerHandoffCredential({
   }>()
   const [remaining, setRemaining] = useState(0)
   const [error, setError] = useState('')
+  const [generating, setGenerating] = useState(false)
   const busy = useRef(false)
   const command = useRef<string>()
   const generation = useRef(0)
@@ -57,6 +61,7 @@ export function BuyerHandoffCredential({
   const generate = async () => {
     if (busy.current) return
     busy.current = true
+    setGenerating(true)
     const current = generation.current
     if (!command.current) command.current = crypto.randomUUID()
     setError('')
@@ -90,6 +95,7 @@ export function BuyerHandoffCredential({
       throw failure
     } finally {
       busy.current = false
+      if (generation.current === current) setGenerating(false)
     }
   }
   if (!credential?.available || !/^[0-9]{6}$/.test(credential.code || ''))
@@ -97,7 +103,7 @@ export function BuyerHandoffCredential({
   const code = credential.code!
   return (
     <section
-      className={styles.credential}
+      className={`${styles.credential} ${exchangeStyle ? styles.exchangeCredential : ''}`}
       aria-label="Buyer handoff credential"
     >
       <p className={styles.safety}>
@@ -128,13 +134,21 @@ export function BuyerHandoffCredential({
           </>
         ) : (
           <>
-            {qr && <p>QR expired</p>}
-            <StatefulButton
-              className={styles.generateAction}
-              onClick={generate}
-            >
-              {qr ? 'Generate new QR code' : 'Generate QR code'}
-            </StatefulButton>
+            {exchangeStyle ? (
+              <ShiningButton
+                variant="purple"
+                showArrow={false}
+                loading={generating}
+                disabled={generating}
+                onClick={() => { void generate().catch(() => {}) }}
+              >
+                {generating ? 'Generating…' : 'Generate QR code'}
+              </ShiningButton>
+            ) : (
+              <StatefulButton className={styles.generateAction} onClick={generate}>
+                {qr ? 'Generate new QR code' : 'Generate QR code'}
+              </StatefulButton>
+            )}
           </>
         )}
         {error && <p role="alert">{error}</p>}

@@ -1,14 +1,12 @@
 .offerAction {
-  width: var(--action-width);
+  display: flex;
   flex-shrink: 0;
   min-width: 0;
+  width: max-content;
 }
 .offerAction.offerAction > button {
-  width: 100%;
-  height: var(--action-height);
-  padding: var(--action-inset);
-  border-width: var(--action-inset);
-  border-radius: var(--action-radius);
+  width: auto;
+  flex-shrink: 0;
 }
 .reason {
   font-size: 12px;
@@ -22,6 +20,10 @@
     flex-wrap: wrap;
   }
   .offerAction {
+    width: 100%;
+  }
+
+  .offerAction.offerAction > button {
     width: 100%;
   }
 }

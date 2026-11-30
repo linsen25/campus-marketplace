@@ -68,7 +68,7 @@
   align-items: center;
   width: 100%;
   gap: 10px;
-  min-height: 77px;
+  min-height: 63px;
   padding: 12px 13px;
   border: 0;
   background: transparent;
@@ -134,7 +134,7 @@
 }
 
 .card[data-expanded='true'] .panelInner {
-  padding-bottom: 22px;
+  padding-bottom: 5px;
 }
 
 @media (max-width: 639px) {
@@ -147,5 +147,39 @@
   .chevron,
   .panel {
     transition: none;
+  }
+}
+
+/* Desktop: let the expanded preview fill the available column height. */
+@media (min-width: 1024px) {
+  .section {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .grid {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .card[data-expanded='true'] {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .card[data-expanded='true'] .panel {
+    flex: 1;
+  }
+
+  .card[data-expanded='true'] .panelInner {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .card[data-expanded='true'] .placeholder {
+    flex: 1;
+    aspect-ratio: auto;
   }
 }

@@ -41,6 +41,16 @@
   line-height: 22px;
   overflow-wrap: anywhere;
 }
+.embeddedSurface {
+  width: 100%;
+  min-width: 0;
+  color: #fafafa;
+}
+
+.embeddedPage {
+  padding: 0 0 64px;
+}
+
 .surface {
   min-height: 100dvh;
   background: #0d0c10;
@@ -82,4 +92,280 @@
   color: #f5f3f7;
   font-size: 16px;
   line-height: 24px;
+}
+
+.shopTabs {
+  display: flex;
+  gap: 24px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid #49364f;
+}
+.shopTabs button {
+  padding: 12px 4px;
+  color: #b8a4c2;
+  border-bottom: 2px solid transparent;
+}
+.shopTabs .activeShopTab {
+  color: #f5ebff;
+  border-bottom-color: #b269ff;
+}
+.shopAbout {
+  display: grid;
+  max-width: 840px;
+  gap: 20px;
+  padding: 24px;
+  border: 1px solid #49364f;
+  border-radius: 18px;
+  background: #21192a;
+  overflow-wrap: anywhere;
+}
+.shopAbout h2 {
+  font-size: 20px;
+  font-weight: 700;
+}
+.shopAbout h3 {
+  font-size: 16px;
+  font-weight: 700;
+}
+.shopAbout strong,
+.shopAbout dt {
+  color: #c4afcf;
+}
+.shopAbout dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.shopAbout dl div {
+  display: grid;
+  gap: 4px;
+}
+.shopAbout p {
+  white-space: pre-wrap;
+}
+@media (max-width: 600px) {
+  .shopAbout dl {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Shop About aligns with the reviewed two-column, left-aligned information card. */
+.shopAboutHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.shopAboutEyebrow {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.045em;
+}
+.shopAbout > div:nth-child(2) {
+  display: grid;
+  gap: 6px;
+}
+.shopAbout dl {
+  margin: 0;
+  padding-top: 20px;
+  border-top: 1px solid #49364f;
+}
+.shopAbout dt {
+  color: #bcaec9;
+  font-size: 13px;
+  font-weight: 400;
+}
+.shopAbout dd {
+  margin: 0;
+  color: #f3eff7;
+  font-size: 16px;
+  font-weight: 650;
+}
+.shopOurStory {
+  display: grid;
+  gap: 7px;
+  padding-top: 18px;
+  border-top: 1px solid #49364f;
+}
+.shopOurStory h3 {
+  color: #bcaec9;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.045em;
+}
+
+/* V6: shared About hierarchy for the public Shop Page. */
+.shopAbout {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  max-width: 100%;
+}
+.shopAboutHero {
+  padding: 26px 28px 24px;
+  background: radial-gradient(
+      ellipse at 85% 0%,
+      rgba(144, 82, 202, 0.18),
+      transparent 55%
+    ),
+    linear-gradient(125deg, #2e2039, #21192a);
+}
+.shopAboutHeading {
+  flex-wrap: wrap;
+}
+.shopAboutHero p {
+  margin: 12px 0 0;
+  color: #e7daec;
+  line-height: 1.6;
+  font-size: 15px;
+}
+.shopAboutVerifiedBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 999px;
+  padding: 6px 11px;
+  background: #123a28;
+  color: #71eaa7;
+  font-size: 12px;
+  font-weight: 650;
+}
+.shopAbout .shopAboutFacts {
+  padding: 25px 28px;
+  gap: 24px 38px;
+  border-top: 1px solid #56445e;
+}
+.shopAboutFacts dt {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.shopAboutFacts dt svg {
+  color: #af7beb;
+}
+.shopAboutFacts dd {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.shopAboutFacts .shopAboutVerified {
+  color: #7beaac;
+}
+.shopAboutMembership {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: #37224e;
+  color: #d8a5ff;
+  padding: 5px 11px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.shopOurStory {
+  margin: 0 28px;
+  padding: 22px 0 27px;
+}
+.shopOurStory h3 {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+}
+.shopOurStory p {
+  margin: 0;
+  line-height: 1.75;
+  font-size: 15px;
+  color: #f0e7f3;
+}
+@media (max-width: 600px) {
+  .shopAboutHero,
+  .shopAbout .shopAboutFacts {
+    padding-inline: 18px;
+  }
+  .shopOurStory {
+    margin-inline: 18px;
+  }
+}
+
+/* Real Shop Page reuses the approved Shop Preview surface. */
+.storefront {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 18px;
+  background: #1b1523;
+  position: relative;
+  isolation: isolate;
+}
+.storefront :global(.shop-pro-badge) {
+  flex-shrink: 0;
+}
+.shopInitial {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 42px;
+  font-weight: 700;
+}
+.storefront .shopTabs {
+  margin: 0 20px 18px;
+  padding-top: 4px;
+}
+.shopReviewEmpty {
+  display: grid;
+  place-items: center;
+  gap: 10px;
+  padding: 48px 22px 70px;
+  color: #c4b1d4;
+  text-align: center;
+}
+.shopReviewEmpty strong {
+  color: #f5ebff;
+  font-size: 15px;
+}
+.shopReviewEmpty p {
+  font-size: 13px;
+}
+.storefront .shopAbout {
+  margin: 0 20px 20px;
+  max-width: none;
+}
+.storefront .shopTabs button {
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+.storefront > div[hidden] {
+  display: none;
+}
+@media (max-width: 600px) {
+  .storefront .shopTabs {
+    margin-inline: 12px;
+  }
+  .storefront .shopAbout {
+    margin-inline: 12px;
+  }
+}
+
+/* Products follow the V6 Shop hero as a Market feed, never inside its card. */
+.productsArea {
+  min-width: 0;
+  padding-top: 22px;
+}
+
+/* The same full-area blurred surface is shared with the Setup Preview. */
+.storefront::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(110deg, rgba(18,13,24,.68), rgba(26,17,35,.86));
+}
+
+/* UU Shop neutral loading palette; Resale defaults are unchanged. */
+.surface[data-uu-shop-market='true'],
+.embeddedSurface[data-uu-shop-market='true'] {
+  --uu-skeleton-base: rgba(255,255,255,.10);
+  --uu-skeleton-shimmer: rgba(255,255,255,.18);
+  --uu-skeleton-card-border: rgba(255,255,255,.12);
+  --uu-skeleton-card-surface: rgba(255,255,255,.035);
 }

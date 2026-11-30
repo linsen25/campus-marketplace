@@ -119,7 +119,7 @@ export function ListingForm({
   )
   const wizardPresentation = !listing || presentation === 'sheet'
   const resaleUpload =
-    !listing && channel === 'resale' && presentation === 'sheet'
+    channel === 'resale' && presentation === 'sheet'
   const shopCreationIllustrations =
     !listing && channel === 'shop' && presentation === 'sheet'
   const context = {
@@ -227,10 +227,11 @@ export function ListingForm({
   }, [])
   const [previewOpen, setPreviewOpen] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const displayedPhotoUrls = listing ? listing.photoUrls : urls
   const photoCards = useMemo(
     () =>
-      urls.length
-        ? urls.map((image, index) => ({ id: `photo-${index}`, image }))
+      displayedPhotoUrls.length
+        ? displayedPhotoUrls.map((image, index) => ({ id: `photo-${index}`, image }))
         : [
             {
               id: 'empty',
@@ -242,7 +243,7 @@ export function ListingForm({
               ),
             },
           ],
-    [urls]
+    [displayedPhotoUrls]
   )
   const photosRef = useRef<HTMLDivElement>(null)
   const [previewRect, setPreviewRect] = useState({
@@ -738,7 +739,11 @@ export function ListingForm({
           <p>{listing.category}</p>
           <span>Subcategory</span>
           {listing.subcategory && <p>{listing.subcategory}</p>}
-          <p>Category cannot be changed after publishing.</p>
+          <p>
+            {channel === 'resale'
+              ? 'Published photos and category cannot change. Favorites lock item details and allow price reductions only; active offers lock all edits.'
+              : 'Category cannot be changed after publishing.'}
+          </p>
         </div>
       ) : (
         <>
@@ -1199,7 +1204,7 @@ export function ListingForm({
                 maxVisible={6}
               />
             </div>
-            {urls.length > 0 && (
+            {displayedPhotoUrls.length > 0 && (
               <>
                 <button
                   type="button"
@@ -1216,17 +1221,17 @@ export function ListingForm({
                   type="button"
                   className={`${styles.shopPhotoNav} ${styles.shopPhotoNavNext}`}
                   aria-label="Next review photo"
-                  disabled={photoIndex >= urls.length - 1}
+                  disabled={photoIndex >= displayedPhotoUrls.length - 1}
                   onClick={() =>
                     setPhotoIndex((current) =>
-                      Math.min(urls.length - 1, current + 1)
+                      Math.min(displayedPhotoUrls.length - 1, current + 1)
                     )
                   }
                 >
                   <ArrowRight size={18} aria-hidden={true} />
                 </button>
                 <span className={styles.shopPhotoCounter}>
-                  {photoIndex + 1} / {urls.length}
+                  {photoIndex + 1} / {displayedPhotoUrls.length}
                 </span>
               </>
             )}
@@ -1236,7 +1241,7 @@ export function ListingForm({
             aria-label="Product photo thumbnails"
           >
             {Array.from({ length: 6 }, (_, index) => {
-              const url = urls[index]
+              const url = displayedPhotoUrls[index]
               return (
                 <div
                   className={styles.shopPhotoThumb}
@@ -1487,9 +1492,7 @@ export function ListingForm({
   const creationWizard = (
     <MultiStepForm
       embedded={presentation === 'sheet'}
-      contentSizedDesktop={
-        presentation === 'sheet' && channel === 'resale' && Boolean(listing)
-      }
+      contentSizedDesktop={false}
       key={createGeneration}
       disabled={busy || Boolean(pending) || Boolean(created)}
       publishAction={publishAction}

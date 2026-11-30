@@ -1,4 +1,4 @@
-import { DynamicAction } from '@/components/ui/dynamic-action'
+import ShiningButton from '@/components/animata/button/shining-button'
 import { offerAmount } from '@/lib/offer-amount'
 import type { Agreement } from '@/types/offer'
 
@@ -63,13 +63,15 @@ export function AgreementCard({
             <p>Paid outside UU · No UU payment protection</p>
           )}
         </div>
-        <DynamicAction
-          variant="blue"
-          className={styles.agreementCta}
-          onClick={onView}
-        >
-          {active ? 'View Order' : 'View details'}
-        </DynamicAction>
+        <span className={styles.agreementCta}>
+          <ShiningButton
+            variant="blue"
+            desktopAppearance={true}
+            onClick={onView}
+          >
+            {active ? 'View Order' : 'View details'}
+          </ShiningButton>
+        </span>
       </div>
     </div>
   )

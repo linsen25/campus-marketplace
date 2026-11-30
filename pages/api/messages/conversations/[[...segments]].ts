@@ -41,13 +41,26 @@ export default async function handler(
       if (req.method === 'POST') {
         if (
           req.body.intent !== undefined &&
-          req.body.intent !== 'contact-seller'
+          req.body.intent !== 'contact-seller' &&
+          req.body.intent !== 'contact-shop'
         )
           throw new ListingApiError('Invalid conversation intent.')
-        result = await repository.findOrCreate(
-          req.body.listingId,
-          req.body.intent === 'contact-seller'
-        )
+        if (req.body.intent === 'contact-shop') {
+          if (req.body.listingId !== undefined)
+            throw new ListingApiError(
+              'Shop conversations cannot include a listing.'
+            )
+          result = await repository.findOrCreateShop(req.body.shopId)
+        } else {
+          if (req.body.shopId !== undefined)
+            throw new ListingApiError(
+              'Listing conversations cannot include a shop.'
+            )
+          result = await repository.findOrCreate(
+            req.body.listingId,
+            req.body.intent === 'contact-seller'
+          )
+        }
       } else {
         if (
           typeof req.query.role !== 'string' ||

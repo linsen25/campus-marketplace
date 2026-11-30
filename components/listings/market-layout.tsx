@@ -1,6 +1,6 @@
 import { UserRound } from 'lucide-react'
 import type { CSSProperties } from 'react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/router'
 import ShiningButton from '@/components/animata/button/shining-button'
 import { useAuthModal } from '@/components/auth/auth-modal'
@@ -10,6 +10,7 @@ import gridStyles from '@/components/infinite-grid.module.css'
 import { useDesktopRouteTransition } from '@/components/navigation/desktop-route-transition'
 import PulseHeart from '@/components/react-bits/pulse-heart'
 import { ShopDirectory } from '@/components/shops/shop-directory'
+import { MarketShopDetail } from '@/components/shops/market-shop-detail'
 import { ShopDirectoryControls } from '@/components/shops/shop-directory-controls'
 import { ListingSkeletonGrid } from '@/components/ui/workspace-skeletons'
 import { ExpandableCard } from '@/components/velora/expandable-card'
@@ -19,6 +20,7 @@ import type { MarketPreviewListing } from '@/lib/fixtures/market-layout'
 import { marketPreviewListings } from '@/lib/fixtures/market-layout'
 import type { ListingFilterValues } from '@/lib/listing-filters'
 import { getListings } from '@/lib/listings-api'
+import { readPublicShopProducts } from '@/lib/public-shop-api'
 import {
   normalizeSearchQuery,
   searchListings,
@@ -341,10 +343,6 @@ export function MarketLayout({
     [values.search]
   )
   const [searchDismissSignal, setSearchDismissSignal] = useState(0)
-  const suggestions = useMemo(
-    () => searchSuggestions(source, draftQuery),
-    [source, draftQuery]
-  )
   const cancelPageScroll = useCallback(() => {
     clearTimeout(pageScroll.current)
     cancelScroll()
@@ -401,13 +399,110 @@ export function MarketLayout({
   )
   // A deep link is an arrival instruction, not persistent tab state.
   const [dismissedDemoEntry, setDismissedDemoEntry] = useState(false)
+  const selectedShop =
+    router.isReady &&
+    typeof router.query.shop === 'string' &&
+    router.query.shop !== 'demo-luna'
+      ? router.query.shop
+      : null
   const openDemoShop =
     router.isReady && router.query.shop === 'demo-luna' && !dismissedDemoEntry
+  const previousShop = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    if (!router.isReady) return undefined
+    const wasInDetail = previousShop.current !== null
+    previousShop.current = selectedShop
+    if (!selectedShop && !wasInDetail) return undefined
+
+    const stored = !selectedShop
+      ? window.sessionStorage.getItem('uu-market-shop-return-scroll')
+      : null
+    if (!selectedShop)
+      window.sessionStorage.removeItem('uu-market-shop-return-scroll')
+    const parsed = stored === null ? NaN : Number(stored)
+    const target = selectedShop
+      ? 0
+      : Number.isFinite(parsed) && parsed >= 0
+      ? parsed
+      : Math.max(
+          0,
+          window.scrollY +
+            (browsingTop.current?.getBoundingClientRect().top ?? 0) -
+            (toolbar.current?.getBoundingClientRect().height ?? 0)
+        )
+    let frame = 0
+    let attempts = 0
+    const restore = () => {
+      // Shop directory may hydrate after the route changes; wait for enough
+      // document height instead of clamping the saved scroll too early.
+      const available = Math.max(
+        0,
+        document.documentElement.scrollHeight - window.innerHeight
+      )
+      if (!selectedShop && target > available && attempts++ < 90) {
+        frame = requestAnimationFrame(restore)
+        return
+      }
+      window.scrollTo({ top: target, behavior: 'instant' as ScrollBehavior })
+    }
+    frame = requestAnimationFrame(restore)
+    return () => cancelAnimationFrame(frame)
+  }, [router.isReady, selectedShop])
 
   useEffect(() => {
-    if (openDemoShop) setMarketMode('shop')
-  }, [openDemoShop])
+    if (openDemoShop || selectedShop) setMarketMode('shop')
+  }, [openDemoShop, selectedShop])
   const activeTab = marketMode === 'resale' ? 'popular' : 'favorites'
+  const [shopSearchRows, setShopSearchRows] = useState<Listing[]>([])
+  const [shopSearchStatus, setShopSearchStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [shopSearchRetry, setShopSearchRetry] = useState(0)
+  useEffect(() => {
+    if (marketMode !== 'shop') return undefined
+    let active = true
+    let version = 0
+    const controller = new AbortController()
+    const refresh = async () => {
+      const request = ++version
+      setShopSearchStatus('loading')
+      try {
+        const rows = new Map<string, Listing>()
+        let page = 1
+        let hasNext: boolean
+        do {
+          const response = await readPublicShopProducts({ sort: 'newest', page, pageSize: 25 }, controller.signal)
+          if (!active || request !== version) return
+          for (const item of response.listings) {
+            if (item.listingChannel === 'shop' && item.status === 'available') rows.set(item.id, item)
+          }
+          hasNext = response.hasNextPage
+          page += 1
+        } while (hasNext)
+        if (active && request === version) {
+          setShopSearchRows(Array.from(rows.values()))
+          setShopSearchStatus('ready')
+        }
+      } catch {
+        if (active && request === version) {
+          setShopSearchRows([])
+          setShopSearchStatus('error')
+        }
+      }
+    }
+    void refresh()
+    window.addEventListener('focus', refresh)
+    window.addEventListener('marketplace-listings-changed', refresh)
+    return () => {
+      active = false
+      controller.abort()
+      window.removeEventListener('focus', refresh)
+      window.removeEventListener('marketplace-listings-changed', refresh)
+    }
+  }, [marketMode, shopSearchRetry])
+  const suggestions = useMemo(() => {
+    if (marketMode === 'resale') return searchSuggestions(source, draftQuery)
+    const rows = shopSearchStatus === 'ready' ? shopSearchRows : []
+    return searchSuggestions(rows, draftQuery).filter((item) => item.kind !== 'category')
+  }, [marketMode, source, draftQuery, shopSearchRows, shopSearchStatus])
   const category = applied.category
   const location = applied.place
   const [activePanel, setActivePanel] = useState<
@@ -523,6 +618,19 @@ export function MarketLayout({
       realListings,
     ]
   )
+  const shopSearchItems = useMemo(
+    () => searchListings(shopSearchRows, appliedQuery).map((listing) => ({
+      id: listing.id,
+      title: listing.title,
+      customContent: <PublishedListingCard
+        listing={listing}
+        overlayClassName={styles.listingOverlay}
+        overlayStyle={{ '--market-header-height': `${headerHeight}px` } as CSSProperties}
+        onOverlayActiveChange={cardPresence}
+      />,
+    })),
+    [shopSearchRows, appliedQuery, headerHeight, cardPresence]
+  )
   const browsing = (
     <MarketListingFeed
       isApp={isApp}
@@ -540,6 +648,7 @@ export function MarketLayout({
   return (
     <main
       ref={marketRoot}
+      data-uu-shop-market={marketMode === 'shop' ? 'true' : undefined}
       className={`${styles.page} ${!items.length ? styles.emptyPage : ''}`}
     >
       <MarketBackground mode={marketMode} />
@@ -570,10 +679,24 @@ export function MarketLayout({
               focusClosing={closing}
               dismissSignal={searchDismissSignal}
               onTabChange={(tab) => {
+                // Only an explicit tab action resets the browsing position.
+                // Keep the horizontal MarketFeedViewport animation intact.
+                cancelPageScroll()
+                const target = browsingTop.current
+                if (target) {
+                  const offset = toolbar.current?.getBoundingClientRect().height ?? 0
+                  window.scrollTo({
+                    top: Math.max(0, window.scrollY + target.getBoundingClientRect().top - offset),
+                    behavior: 'instant' as ScrollBehavior,
+                  })
+                }
                 // An explicit Market tab switch discards the one-time arrival.
                 setDismissedDemoEntry(true)
                 setShopDetailActive(false)
                 setShopQuery(defaultShopDirectoryQuery)
+                setAppliedQuery('')
+                setDraftQuery('')
+                setPageNumber(1)
                 setMarketMode(tab === 'popular' ? 'resale' : 'shop')
                 if (
                   router.query.shop !== undefined ||
@@ -624,12 +747,14 @@ export function MarketLayout({
               }}
             />
           </div>
-          {marketMode === 'shop' ? (
+          {marketMode === 'shop' && !selectedShop ? (
             <ShopDirectoryControls query={shopQuery} onChange={setShopQuery} />
           ) : (
             <MarketControlGroup anchorSort>
               <FilterInteraction
                 label="Sort"
+                hasChevron
+                panelTheme={marketMode === 'shop' ? 'light' : 'dark'}
                 isOpen={activePanel === 'sort'}
                 isClosing={closing}
                 options={[...marketSorts]}
@@ -639,11 +764,15 @@ export function MarketLayout({
               />
               <FilterInteraction
                 label="Filter"
+                hasChevron
+                panelTheme={marketMode === 'shop' ? 'light' : 'dark'}
                 isOpen={activePanel === 'filter'}
                 isClosing={closing}
                 onOpenChange={openFilter}
               >
                 <MarketFilter
+                  marketControls
+                  lightPanel={marketMode === 'shop'}
                   applied={applied}
                   onDismiss={() => openFilter(false)}
                   onConfirm={(draft) => {
@@ -668,7 +797,7 @@ export function MarketLayout({
         </div>
       </header>
       <div ref={browsingTop} className={styles.content}>
-        {!shopDetailActive && (
+        {!shopDetailActive && !selectedShop && (
           <MarketBreadcrumb
             activeTab={activeTab}
             applied={applied}
@@ -678,27 +807,46 @@ export function MarketLayout({
         <MarketFeedViewport
           mode={marketMode}
           shop={
-            <ShopDirectory
-              shops={shops}
-              query={shopQuery}
-              demo={openDemoShop}
-              autoOpenDemo={openDemoShop}
-              targetDemoProductId={
-                openDemoShop &&
-                typeof router.query.product === 'string' &&
-                /^local-demo-luna-product-\d+$/.test(router.query.product)
-                  ? router.query.product
-                  : undefined
-              }
-              overlayClassName={styles.listingOverlay}
-              overlayStyle={
-                {
-                  '--market-header-height': `${headerHeight}px`,
-                } as CSSProperties
-              }
-              onDetailActiveChange={setShopDetailActive}
-              onOverlayActiveChange={cardPresence}
-            />
+            appliedQuery ? (
+              <section aria-label="Shop product search results">
+                <h2>Shop Products</h2>
+                {shopSearchStatus === 'loading' && <ListingSkeletonGrid className={`${gridStyles.grid} ${styles.resaleGrid}`} />}
+                {shopSearchStatus === 'error' && <p role="alert">Unable to load Shop products. <button type="button" onClick={() => setShopSearchRetry((value) => value + 1)}>Retry</button></p>}
+                {shopSearchStatus === 'ready' && (shopSearchItems.length ? <MarketListingFeed
+                  isApp={isApp}
+                  items={shopSearchItems}
+                  repeat={false}
+                  feedKey={`shop-search-${appliedQuery}`}
+                  pageNumber={pageNumber}
+                  onChangePage={changePage}
+                  onReturnToTop={scrollToBrowsingTop}
+                /> : <WorkspaceEmpty>{`No Shop products found for "${appliedQuery}"`}</WorkspaceEmpty>)}
+              </section>
+            ) : selectedShop ? (
+              <MarketShopDetail key={selectedShop} username={selectedShop} />
+            ) : (
+              <ShopDirectory
+                shops={shops}
+                query={shopQuery}
+                demo={openDemoShop}
+                autoOpenDemo={openDemoShop}
+                targetDemoProductId={
+                  openDemoShop &&
+                  typeof router.query.product === 'string' &&
+                  /^local-demo-luna-product-\d+$/.test(router.query.product)
+                    ? router.query.product
+                    : undefined
+                }
+                overlayClassName={styles.listingOverlay}
+                overlayStyle={
+                  {
+                    '--market-header-height': `${headerHeight}px`,
+                  } as CSSProperties
+                }
+                onDetailActiveChange={setShopDetailActive}
+                onOverlayActiveChange={cardPresence}
+              />
+            )
           }
           resale={
             <>

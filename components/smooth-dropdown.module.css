@@ -66,6 +66,21 @@
   font-size: 13px;
   font-weight: 400;
   cursor: pointer;
+  transition: transform 160ms ease-out;
+}
+
+.trigger:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trigger {
+    transition: none;
+  }
+
+  .trigger:not(:disabled):active {
+    transform: none;
+  }
 }
 
 .content {

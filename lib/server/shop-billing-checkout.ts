@@ -7,6 +7,7 @@ import { createTrustedFinancialClient } from '@/lib/server/financial-capabilitie
 import {
   shopBillingCheckoutConfiguration,
   type ShopBillingPlan,
+  type ShopBillingTerm,
 } from '@/lib/server/shop-billing-environment'
 import { createShopMembershipRepository } from '@/lib/server/shop-membership-repository'
 import { stripeRuntime } from '@/lib/server/stripe-runtime'
@@ -16,6 +17,7 @@ import type { MarketplaceContext } from '@/lib/supabase/server'
 
 type CheckoutInput = {
   tier: ShopBillingPlan
+  billingTerm: ShopBillingTerm
   membershipRevision: number
   actionId: string
 }
@@ -23,6 +25,9 @@ type CommandResult = {
   state: 'prepared' | 'checkout_created' | 'failed'
   providerCustomerId: string | null
   checkoutSessionId: string | null
+  billingTerm: ShopBillingTerm
+  checkoutMode: 'payment' | 'subscription'
+  providerPriceId: string | null
 }
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -36,9 +41,12 @@ export function parseShopBillingCheckoutInput(value: unknown): CheckoutInput {
     throw new ListingApiError('Provide a valid Shop Billing checkout request.')
   const body = value as Record<string, unknown>
   if (
-    Object.keys(body).length !== 3 ||
-    !['tier', 'membershipRevision', 'actionId'].every((key) => key in body) ||
+    Object.keys(body).length !== 4 ||
+    !['tier', 'billingTerm', 'membershipRevision', 'actionId'].every(
+      (key) => key in body
+    ) ||
     !['plus', 'pro'].includes(body.tier as string) ||
+    !['one_month', 'auto_renew'].includes(body.billingTerm as string) ||
     !Number.isSafeInteger(body.membershipRevision) ||
     (body.membershipRevision as number) < 0 ||
     typeof body.actionId !== 'string' ||
@@ -47,6 +55,7 @@ export function parseShopBillingCheckoutInput(value: unknown): CheckoutInput {
     throw new ListingApiError('Provide a valid Shop Billing checkout request.')
   return {
     tier: body.tier as ShopBillingPlan,
+    billingTerm: body.billingTerm as ShopBillingTerm,
     membershipRevision: body.membershipRevision as number,
     actionId: body.actionId,
   }
@@ -69,10 +78,76 @@ function validateCommand(value: unknown): CommandResult {
         !/^cus_[A-Za-z0-9]+$/.test(result.providerCustomerId))) ||
     (result.checkoutSessionId !== null &&
       (typeof result.checkoutSessionId !== 'string' ||
-        !/^cs_(test_)?[A-Za-z0-9]+$/.test(result.checkoutSessionId)))
+        !/^cs_(test_)?[A-Za-z0-9]+$/.test(result.checkoutSessionId))) ||
+    !['one_month', 'auto_renew'].includes(result.billingTerm as string) ||
+    !['payment', 'subscription'].includes(result.checkoutMode as string) ||
+    (result.providerPriceId !== null &&
+      (typeof result.providerPriceId !== 'string' ||
+        !/^price_[A-Za-z0-9]+$/.test(result.providerPriceId)))
   )
     throw unavailable()
   return result as CommandResult
+}
+
+export function checkoutModeForBillingTerm(
+  term: ShopBillingTerm
+): 'payment' | 'subscription' {
+  return term === 'one_month' ? 'payment' : 'subscription'
+}
+
+function assertTestPrice(
+  price: Stripe.Price,
+  term: ShopBillingTerm,
+  expectedId: string
+) {
+  if (
+    price.id !== expectedId ||
+    price.livemode ||
+    !price.active ||
+    price.currency.toLowerCase() !== 'cad'
+  )
+    throw unavailable()
+  if (term === 'auto_renew') {
+    if (
+      price.type !== 'recurring' ||
+      price.recurring?.interval !== 'month' ||
+      price.recurring.interval_count !== 1
+    )
+      throw unavailable()
+    return
+  }
+  if (price.type !== 'one_time' || price.recurring !== null) throw unavailable()
+}
+
+export function checkoutSessionPayload(
+  term: ShopBillingTerm,
+  customerId: string,
+  priceId: string,
+  ownerId: string,
+  origin: string
+): Stripe.Checkout.SessionCreateParams {
+  const metadata = {
+    uu_shop_billing_owner: ownerId,
+    uu_shop_billing_scope: 'membership',
+  }
+  const shared = {
+    customer: customerId,
+    line_items: [{ price: priceId, quantity: 1 }],
+    success_url: `${origin}/?shop_billing=checkout_complete`,
+    cancel_url: `${origin}/?shop_billing=checkout_cancelled`,
+    metadata,
+  }
+  if (term === 'auto_renew')
+    return {
+      ...shared,
+      mode: 'subscription',
+      subscription_data: { metadata },
+    }
+  return {
+    ...shared,
+    mode: 'payment',
+    payment_intent_data: { metadata },
+  }
 }
 
 async function command(
@@ -133,11 +208,19 @@ export async function startShopBillingCheckout(
   if (membership.revision !== input.membershipRevision)
     throw new ListingApiError('Shop membership changed. Please refresh.', 409)
 
+  const runtime = await stripeRuntime()
+  const expectedPrice = config.checkoutPrices[input.billingTerm][input.tier]
+  const price = await runtime.stripe.prices.retrieve(expectedPrice)
+  assertTestPrice(price, input.billingTerm, expectedPrice)
+  const checkoutMode = checkoutModeForBillingTerm(input.billingTerm)
+
   let state = await command('prepare', user.id, input, config.platform, {
     tier: input.tier,
+    billingTerm: input.billingTerm,
     membershipRevision: input.membershipRevision,
+    checkoutMode,
+    priceId: expectedPrice,
   })
-  const runtime = await stripeRuntime()
   let customerId = state.providerCustomerId
   if (!customerId) {
     const customer = await runtime.stripe.customers.create(
@@ -166,23 +249,13 @@ export async function startShopBillingCheckout(
     )
   } else {
     session = await runtime.stripe.checkout.sessions.create(
-      {
-        mode: 'subscription',
-        customer: customerId,
-        line_items: [{ price: config.prices[input.tier], quantity: 1 }],
-        success_url: `${config.origin}/?shop_billing=checkout_complete`,
-        cancel_url: `${config.origin}/?shop_billing=checkout_cancelled`,
-        metadata: {
-          uu_shop_billing_owner: user.id,
-          uu_shop_billing_scope: 'membership',
-        },
-        subscription_data: {
-          metadata: {
-            uu_shop_billing_owner: user.id,
-            uu_shop_billing_scope: 'membership',
-          },
-        },
-      },
+      checkoutSessionPayload(
+        input.billingTerm,
+        customerId,
+        expectedPrice,
+        user.id,
+        config.origin
+      ),
       {
         idempotencyKey: `uu:test:shop-billing:checkout:${config.platform}:${input.actionId}`,
       }

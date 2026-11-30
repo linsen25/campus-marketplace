@@ -2,6 +2,53 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.productSummary {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #4a3858;
+}
+.productMedia {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  overflow: hidden;
+  place-items: center;
+  border-radius: 10px;
+  background: #171120;
+  color: #cbbbd7;
+  font-size: 11px;
+  text-align: center;
+}
+.productMedia > div,
+.productMedia img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.productSummary h5 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: #f5f3f7;
+  font-size: 14px;
+  font-weight: 600;
+}
+.productSummary p,
+.orderState {
+  margin: 4px 0 0;
+  color: #cbbbd7;
+  font-size: 12px;
+}
+.productSummary strong {
+  color: #f5f3f7;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.orderState {
+  margin-top: 12px;
+}
 .details > h4 {
   font-size: 16px;
   font-weight: 600;
@@ -79,11 +126,119 @@
   gap: 16px;
   padding-bottom: env(safe-area-inset-bottom);
 }
+.navigationExplanation {
+  margin: -8px 0 0;
+  color: #b5a7c0;
+  font-size: 12px;
+  line-height: 1.5;
+}
 .stageContent {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
   min-width: 0;
+}
+.exchangeInformation {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  min-width: 0;
+}
+.statusPanel {
+  min-width: 0;
+  border: 1px solid #b995dc29;
+  border-radius: 16px;
+  background: #1c1524;
+  padding: 20px;
+}
+.statusPanel > h4 {
+  margin: 4px 0 8px;
+  font-size: 21px;
+  line-height: 1.3;
+}
+.statusPanel > p:not(:first-child) {
+  margin: 0;
+  color: #c1adcf;
+  line-height: 1.55;
+}
+.participantStatus {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.participantStatus > section {
+  min-width: 0;
+  border: 1px solid #b995dc29;
+  border-radius: 12px;
+  background: #251d30;
+  padding: 12px;
+}
+.participantStatus h5,
+.participantStatus p,
+.participantStatus time {
+  display: block;
+  margin: 0;
+}
+.participantStatus h5 {
+  font-size: 13px;
+}
+.participantStatus p,
+.participantStatus time {
+  margin-top: 4px;
+  color: #c1adcf;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.workspaceFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 0 calc(20px + env(safe-area-inset-bottom));
+}
+.workspaceFooter > :nth-child(2) {
+  margin-left: auto;
+}
+.cancellationDialog {
+  width: min(480px, calc(100vw - 32px));
+  max-height: min(640px, calc(100dvh - 32px));
+  overflow: hidden;
+  border: 1px solid #b995dc29;
+  border-radius: 16px;
+  background: #1c1524;
+  color: #f5f3f7;
+  padding: 0;
+}
+.cancellationDialogHeader,
+.cancellationDialogActions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+}
+.cancellationDialogHeader {
+  justify-content: space-between;
+  border-bottom: 1px solid #463b50;
+}
+.cancellationDialogHeader h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.cancellationDialogHeader p,
+.cancellationDialogBody p {
+  margin: 6px 0 0;
+  color: #c1adcf;
+  line-height: 1.55;
+}
+.cancellationDialogBody {
+  max-height: min(360px, calc(100dvh - 240px));
+  overflow: auto;
+  padding: 20px;
+}
+.cancellationDialogActions {
+  justify-content: space-between;
+  border-top: 1px solid #463b50;
 }
 .navigation button:disabled {
   --shine-color: #514b57;
@@ -215,6 +370,25 @@
   line-height: 1.6;
   color: #c1adcf;
 }
+.whatsNext {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px solid #b995dc29;
+  border-radius: 12px;
+  background: #251d30;
+}
+.whatsNext h5 {
+  margin: 0 0 4px;
+  color: #f5f3f7;
+  font-size: 13px;
+  font-weight: 600;
+}
+.whatsNext p {
+  margin: 0;
+  color: #c1adcf;
+  font-size: 13px;
+  line-height: 1.5;
+}
 .currentStep > section[aria-label='Current-stage actions'] {
   background: transparent;
   border: 0;
@@ -274,6 +448,15 @@
   background: #775497;
 }
 @media (max-width: 767px) {
+  .exchangeInformation {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .statusPanel {
+    padding: 16px;
+  }
+  .participantStatus {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .summary {
     grid-template-columns: 64px minmax(0, 1fr);
     gap: 12px;
@@ -293,6 +476,18 @@
   .detail .currentStep,
   .detail > section[aria-label='Order Progress'] {
     padding: 16px;
+  }
+  .workspaceFooter,
+  .cancellationDialogActions {
+    align-items: stretch;
+    flex-direction: column-reverse;
+  }
+  .workspaceFooter > :nth-child(2) {
+    margin-left: auto;
+  }
+  .workspaceFooter :global(.shining-button),
+  .cancellationDialogActions :global(.shining-button) {
+    width: 100%;
   }
 }
 
@@ -348,3 +543,1424 @@
 .protectionIssue {
   margin-bottom: 16px;
 }
+
+/* Order V2 is a single compact transaction flow: header, timeline, status,
+   participants, information, action, cancellation, footer. */
+.detail {
+  gap: 12px;
+  color: #f5f3f7;
+  font-size: 13px;
+}
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 2px 0;
+}
+.headerCopy {
+  min-width: 0;
+}
+.headerCopy h3 {
+  margin: 2px 0 4px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.headerMeta {
+  margin: 0;
+  color: #c1adcf;
+  font-size: 12px;
+}
+.statusBadge {
+  flex: none;
+  max-width: min(42%, 190px);
+  border: 1px solid #8754b4;
+  border-radius: 999px;
+  padding: 7px 10px;
+  overflow-wrap: anywhere;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+}
+.statusOpen {
+  background: #392345;
+  color: #f5f3f7;
+}
+.statusTerminal {
+  background: #30263a;
+  color: #d9c9e6;
+}
+.stageContent {
+  gap: 12px;
+}
+.statusPanel {
+  border-color: #8754b4;
+  border-radius: 10px;
+  background: #392345;
+  padding: 14px 16px;
+}
+.statusPanel > h4 {
+  margin: 2px 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.statusPanel > p:not(:first-child) {
+  color: #d2c4dd;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.participantStatus {
+  margin-top: 0;
+  gap: 8px;
+}
+.participantStatus > section {
+  border-color: #4a3858;
+  border-radius: 12px;
+  background: #30263a;
+  padding: 12px;
+}
+.participantStatus h5 {
+  color: #f5f3f7;
+  font-size: 13px;
+  font-weight: 600;
+}
+.participantStatus p,
+.participantStatus time {
+  color: #cbbbd7;
+  font-size: 12px;
+}
+.orderInformation {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.orderInformation > h4,
+.currentAction > h4 {
+  margin: 0;
+  color: #f5f3f7;
+  font-size: 15px;
+  font-weight: 600;
+}
+.details {
+  border-color: #4a3858;
+  border-radius: 12px;
+  background: #292031;
+  padding: 12px 16px;
+}
+.details > h4 {
+  display: none;
+}
+.exchangeInformation {
+  gap: 8px;
+}
+.currentAction {
+  border-color: #4a3858;
+  border-radius: 12px;
+  background: #292031;
+  padding: 12px 16px;
+}
+.currentAction > h4 {
+  margin-bottom: 10px;
+}
+.currentAction > p {
+  color: #cbbbd7;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.currentAction > section[aria-label='Current-stage actions'] {
+  padding-top: 0;
+}
+.workspaceFooter {
+  min-height: 48px;
+  padding: 4px 0 calc(12px + env(safe-area-inset-bottom));
+}
+.detail section[aria-label='Cancel Order'] {
+  border-top-color: #9f4a64;
+  background: transparent;
+  color: #f0b9c6;
+}
+.detail section[aria-label='Cancel Order'] > h4 {
+  color: #ff9bad;
+}
+.cancelDisclosure button,
+.cancelAction > span {
+  max-width: max-content;
+}
+@media (max-width: 767px) {
+  .header {
+    gap: 10px;
+  }
+  .statusBadge {
+    max-width: 46%;
+  }
+  .participantStatus {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workspaceFooter {
+    flex-direction: row;
+    align-items: center;
+  }
+  .workspaceFooter :global(.shining-button) {
+    width: auto;
+  }
+  .productSummary {
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+  .productMedia {
+    width: 48px;
+    height: 48px;
+  }
+  .productSummary strong {
+    grid-column: 2;
+  }
+}
+
+
+/* Agreement P1: explicit roles/statuses, responsive footer and desktop composition. */
+.stageIndicator {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  gap: 8px;
+  margin: 0;
+  color: #ddc8f5;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.stageIndicatorDot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: #8035ee;
+}
+.statusPanel > h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.statusPanel > h4 svg { flex: none; color: #ddaeff; }
+.participantStatus .participantTone {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.participantTone[data-tone='confirmed'] { color: #35d395; }
+.participantTone[data-tone='pending'] { color: #ffbc65; }
+.participantTone[data-tone='danger'] { color: #ff8094; }
+.workspaceFooter { display: flex; flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: nowrap; gap: 12px; }
+.workspaceFooter > :last-child { margin-left: 0; }
+.workspaceFooter > :nth-child(2) { margin-left: 0; }
+.footerLeft, .footerRight { display: flex; align-items: center; min-width: 0; }
+.footerLeft { justify-content: flex-start; flex: 0 1 auto; }
+.footerRight { justify-content: flex-end; flex: 1 1 auto; text-align: right; }
+.footerWaiting { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; color: #ffbc65; font-size: 12px; line-height: 1.35; }
+.footerWaiting svg { flex: none; }
+.workspaceFooter .footerLeft :global(.shining-button),
+.workspaceFooter .footerRight :global(.shining-button) {
+  width: auto;
+  min-width: max-content;
+  flex-shrink: 0;
+}
+@media (min-width: 1100px) {
+  /* Agreement only: compact desktop 2-column instead of long full-width stack. */
+  .detail[data-order-page='agreement'] .stageContent {
+    display: grid;
+    grid-template-columns: minmax(260px, 0.85fr) minmax(0, 1.35fr);
+    align-items: start;
+    gap: 12px;
+  }
+  .detail[data-order-page='agreement'] .statusPanel { grid-column: 1 / -1; }
+  .detail[data-order-page='agreement'] .participantStatus {
+    grid-column: 1;
+    display: grid;
+    grid-template-columns: minmax(0,1fr);
+    align-content: start;
+    gap: 8px;
+  }
+  .detail[data-order-page='agreement'] .orderInformation { grid-column: 2; grid-row: 2 / span 2; }
+  .detail[data-order-page='agreement'] .currentStep { grid-column: 1; }
+  .detail[data-order-page='agreement'] section[aria-label='Cancel Order'] { grid-column: 1 / -1; }
+  .detail[data-order-page='agreement'] .details { padding: 12px 16px; }
+}
+@media (max-width: 767px) {
+  .workspaceFooter { flex-direction: row; align-items: center; gap: 8px; }
+  .footerLeft, .footerRight { min-width: 0; }
+  .workspaceFooter .footerLeft :global(.shining-button),
+  .workspaceFooter .footerRight :global(.shining-button) { width: auto; max-width: 100%; }
+  .footerWaiting { font-size: 11px; }
+  .stageIndicator { font-size: 11px; }
+}
+
+
+/* Agreement P2: larger, useful participant status without adding dead space. */
+.detail[data-order-page='agreement'] .participantStatus > section {
+  min-height: 110px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.detail[data-order-page='agreement'] .participantStatus h5 {
+  font-size: 15px;
+  line-height: 1.25;
+}
+.detail[data-order-page='agreement'] .participantStatus .participantTone {
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.25;
+  margin-top: 7px;
+  gap: 10px;
+}
+.detail[data-order-page='agreement'] .participantStatus .participantTone svg {
+  width: 20px;
+  height: 20px;
+}
+.detail[data-order-page='agreement'] .participantStatus time,
+.detail[data-order-page='agreement'] .participantStatus .participantTime {
+  display: block;
+  margin-top: 5px;
+  color: #cbbbd7;
+  font-size: 12px;
+  line-height: 1.4;
+}
+@media (max-width: 767px) {
+  .detail[data-order-page='agreement'] .participantStatus > section {
+    min-height: 102px;
+    padding: 14px 15px;
+  }
+}
+
+
+/* UU Cancellation two-column layout v1 */
+.cancelLayout {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 0;
+  min-width: 0;
+  padding: 12px 0 8px;
+  color: #f5f3f7;
+}
+.cancelLayoutHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-width: 0;
+}
+.cancelLayoutTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  margin: 0;
+  color: #ff9aaa;
+  font-size: 15px;
+  font-weight: 650;
+}
+.cancelLayoutTitle svg { flex: none; }
+.cancelLayoutToggle { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.cancelLayoutToggle svg { flex: none; }
+.cancelLayoutNotice { margin: 12px 0 0; color: #c5b2cd; font-size: 12px; line-height: 1.5; }
+.cancelLayoutColumns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 12px;
+  min-width: 0;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #634353;
+}
+.cancelLayoutCard {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid #574260;
+  border-radius: 12px;
+  background: #302539;
+}
+.cancelLayoutCardTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 !important;
+  color: #f5eaf8;
+  font-size: 15px !important;
+  font-weight: 650;
+}
+.cancelLayoutCardTitle svg, .cancelLayoutFact svg { color: #ffa0af; flex: none; }
+.cancelLayoutDescription { margin: 0; color: #cab8d0; font-size: 13px; line-height: 1.6; }
+.cancelLayoutRule { height: 1px; background: #594359; }
+.cancelLayoutFact { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.cancelLayoutFact strong { font-size: 13px; font-weight: 600; }
+.cancelLayoutFact p { margin: 5px 0 0; font-size: 12px; line-height: 1.55; color: #c9b8ce; }
+.cancelLayoutForm { display: grid; gap: 15px; min-width: 0; margin: 0; border: 0; padding: 0; }
+.cancelLayoutField { display: grid; gap: 7px; min-width: 0; font-size: 13px; color: #ede6f3; }
+.cancelLayoutSelectWrap { position: relative; display: block; min-width: 0; }
+.cancelLayoutSelectWrap select, .cancelLayoutField textarea {
+  display: block; width: 100%; min-width: 0;
+  border: 1px solid #745885; border-radius: 11px;
+  padding: 12px 15px; background: #211a2a;
+  color: #f7f1fb; font: inherit; font-size: 13px;
+}
+.cancelLayoutSelectWrap select { appearance: none; padding-right: 42px; cursor: pointer; }
+.cancelLayoutSelectWrap select option { color: #f7f1fb; background: #211a2a; }
+.cancelLayoutSelectWrap svg {
+  position: absolute; pointer-events: none; right: 14px; top: 50%;
+  transform: translateY(-50%); color: #d4b6e4;
+}
+.cancelLayoutField textarea { resize: vertical; min-height: 100px; }
+.cancelLayoutSelectWrap select:focus-visible, .cancelLayoutField textarea:focus-visible {
+  outline: 2px solid #9f64f5; outline-offset: 2px;
+}
+.cancelLayoutActions {
+  display: flex; justify-content: space-between; align-items: center;
+  gap: 12px; margin-top: auto; padding-top: 6px; min-width: 0;
+}
+.cancelLayoutActions :global(.shining-button) { flex-shrink: 0; max-width: 100%; }
+@media (max-width: 760px) {
+  .cancelLayoutColumns { grid-template-columns: minmax(0, 1fr); }
+  .cancelLayoutCard { padding: 13px; }
+  .cancelLayoutHeader { flex-wrap: wrap; }
+  .cancelLayoutHeader > :last-child { margin-left: auto; }
+  .cancelLayoutActions { flex-wrap: wrap; }
+}
+
+
+/* UU Cancellation dropdown v3 */
+.cancelReasonTrigger {
+  width: 100%; min-width: 0; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 14px; padding: 12px 15px; text-align: left;
+  font: inherit; font-size: 13px; color: #f7f1fb;
+  background: #211a2a; border: 1px solid #745885; border-radius: 11px;
+  cursor: pointer;
+}
+.cancelReasonTrigger > span { min-width: 0; overflow-wrap: anywhere; }
+.cancelReasonTrigger svg { position: static; transform: none; pointer-events: none; flex-shrink: 0; color: #d4b6e4; }
+.cancelReasonTrigger:focus-visible, .cancelReasonOption:focus-visible {
+  outline: 2px solid #9f64f5; outline-offset: 2px;
+}
+.cancelReasonMenu {
+  position: absolute; top: calc(100% + 6px); left: 0; right: 0;
+  z-index: 30; min-width: 0; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 3px;
+  padding: 6px; background: #211a2a; border: 1px solid #745885;
+  border-radius: 11px; box-shadow: 0 12px 30px rgba(0,0,0,.38);
+  max-height: 280px; overflow-y: auto;
+}
+.cancelReasonOption {
+  width: 100%; display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; padding: 11px 12px; border: 0; border-radius: 8px;
+  background: transparent; color: #f4eafa; font: inherit;
+  font-size: 13px; text-align: left; cursor: pointer;
+}
+.cancelReasonOption:hover, .cancelReasonOption[aria-pressed="true"] {
+  background: #473253;
+}
+.cancelReasonOption svg { position: static; transform: none; pointer-events: none; color: #d3a9ff; flex-shrink: 0; }
+.cancelReasonHelp { margin: -5px 0 0; color: #e8bf8b; font-size: 12px; }
+
+
+/* 2026-11-28 — consolidated Order visual finish. Avoid static desktop heights. */
+@media (min-width: 1100px) {
+  .detail[data-order-page='agreement'] .stageContent {
+    grid-template-rows: auto minmax(0, auto) minmax(0, 1fr) auto;
+    align-items: stretch;
+  }
+  .detail[data-order-page='agreement'] .participantStatus {
+    grid-row: 2;
+    grid-column: 1;
+    align-content: stretch;
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+  .detail[data-order-page='agreement'] .participantStatus > section {
+    min-height: 0;
+    justify-content: center;
+  }
+  .detail[data-order-page='agreement'] .orderInformation {
+    grid-column: 2;
+    grid-row: 2 / span 2;
+    grid-template-rows: auto minmax(0, 1fr);
+    min-height: 0;
+  }
+  .detail[data-order-page='agreement'] .orderInformation .details { height: 100%; }
+  .detail[data-order-page='agreement'] .currentAction {
+    grid-row: 3;
+    grid-column: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 0;
+  }
+  /* Apply the same compact 2-column structure in Exchange; keep authoritative actions. */
+  .detail[data-order-page='exchange'] .stageContent {
+    display: grid;
+    grid-template-columns: minmax(260px, .85fr) minmax(0, 1.35fr);
+    align-items: start;
+    gap: 12px;
+  }
+  .detail[data-order-page='exchange'] .statusPanel { grid-column: 1 / -1; }
+  .detail[data-order-page='exchange'] .participantStatus {
+    grid-column: 1;
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .detail[data-order-page='exchange'] .orderInformation {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .detail[data-order-page='exchange'] .currentAction {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+  .detail[data-order-page='exchange'] section[aria-label='Cancel Order'] { grid-column: 1 / -1; }
+}
+/* Same participant typography across Agreement and Exchange. */
+.detail[data-order-page='exchange'] .participantStatus > section {
+  padding: 16px 18px;
+  min-height: 105px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.detail[data-order-page='exchange'] .participantStatus .participantTone {
+  margin-top: 8px;
+  font-size: 17px;
+  line-height: 1.3;
+  gap: 9px;
+}
+.detail[data-order-page='exchange'] .participantStatus .participantTone svg { width: 19px; height: 19px; }
+/* Compact cancellation review: dropdown matches its trigger, no white native popup. */
+.cancelReasonMenu { width: 100%; max-width: 100%; }
+.cancelReasonOption { min-height: 42px; }
+.cancelLayoutActions { justify-content: space-between; }
+@media (max-width: 767px) {
+  .detail[data-order-page='exchange'] .participantStatus > section { min-height: 90px; padding: 13px 15px; }
+  .cancelLayoutActions { flex-wrap: nowrap; }
+  .cancelLayoutActions :global(.shining-button) { min-width: 0; }
+}
+
+
+/* Agreement final v1 */
+/* Body text, not just headers, must remain readable on wide desktops. */
+.detail[data-order-page='agreement'] .statusPanel > p {
+  font-size: clamp(14px, 0.95vw, 16px);
+  line-height: 1.55;
+}
+.detail[data-order-page='agreement'] .currentAction {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  padding: clamp(15px, 1.15vw, 20px);
+}
+.detail[data-order-page='agreement'] .currentAction > p {
+  margin: 0;
+  color: #d3c4dd;
+  font-size: clamp(14px, 0.9vw, 15px);
+  line-height: 1.65;
+}
+.detail[data-order-page='agreement'] .participantStatus time,
+.detail[data-order-page='agreement'] .participantStatus .participantTime {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.detail[data-order-page='agreement'] .orderInformation .details {
+  min-height: 0;
+}
+@media (min-width: 1100px) {
+  /* Two equal-height columns: Seller/Buyer + guidance at left, summary at right. */
+  .detail[data-order-page='agreement'] .stageContent {
+    display: grid;
+    grid-template-columns: minmax(280px, .9fr) minmax(0, 1.35fr);
+    grid-template-rows: auto minmax(0, auto) minmax(0, auto) auto;
+    align-items: stretch;
+    gap: 12px 14px;
+  }
+  .detail[data-order-page='agreement'] .statusPanel {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .detail[data-order-page='agreement'] .participantStatus {
+    grid-column: 1;
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(110px, 1fr));
+    align-content: stretch;
+    min-height: 0;
+  }
+  .detail[data-order-page='agreement'] .participantStatus > section {
+    min-height: 0;
+  }
+  .detail[data-order-page='agreement'] .orderInformation {
+    grid-column: 2;
+    grid-row: 2 / span 2;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    min-height: 0;
+  }
+  .detail[data-order-page='agreement'] .orderInformation > .details,
+  .detail[data-order-page='agreement'] .orderInformation .details {
+    height: 100%;
+    min-height: 0;
+  }
+  .detail[data-order-page='agreement'] .currentAction {
+    grid-column: 1;
+    grid-row: 3;
+    align-self: stretch;
+    min-height: 0;
+  }
+  .detail[data-order-page='agreement'] section[aria-label='Cancel Order'] {
+    grid-column: 1 / -1;
+    grid-row: 4;
+  }
+}
+/* Do not let the mobile global pill-button styles squash navigational actions. */
+.detail .workspaceFooter {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.detail .workspaceFooter .footerLeft,
+.detail .workspaceFooter .footerRight {
+  min-width: 0;
+  width: auto;
+  flex: 0 1 auto;
+}
+.detail .workspaceFooter .footerRight { margin-left: auto; }
+.detail .workspaceFooter .footerLeft :global(.shining-button),
+.detail .workspaceFooter .footerRight :global(.shining-button) {
+  flex: 0 0 auto;
+  display: inline-flex;
+  min-width: max-content;
+  max-width: none;
+  width: auto;
+  white-space: nowrap;
+}
+.detail .workspaceFooter :global(.shining-button__body) {
+  white-space: nowrap;
+}
+@media (max-width: 767px) {
+  .detail .workspaceFooter { gap: 10px; }
+  .detail .workspaceFooter .footerLeft :global(.shining-button),
+  .detail .workspaceFooter .footerRight :global(.shining-button) {
+    min-width: 76px;
+    padding-inline: 12px;
+  }
+  .detail[data-order-page='agreement'] .statusPanel > p,
+  .detail[data-order-page='agreement'] .currentAction > p {
+    font-size: 14px;
+    line-height: 1.55;
+  }
+}
+
+
+/* Exchange UI visual layout v1 — backend integration deliberately NOT included. */
+.detail { overflow-x: clip; }
+/* Header + timeline stay mounted outside the animated stage content. */
+.detail[data-order-page='exchange'] .stageContent {
+  min-width: 0;
+}
+.detail[data-order-page='exchange'] .statusPanel > p,
+.detail[data-order-page='exchange'] .exchangeMeetup p,
+.detail[data-order-page='exchange'] .exchangeVerification p {
+  font-size: clamp(14px, 0.93vw, 16px);
+  line-height: 1.55;
+}
+.detail[data-order-page='exchange'] .participantStatus .participantTime {
+  display: block;
+  margin-top: 7px;
+  color: #cbbbd7;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.exchangeMeetup,
+.exchangeVerification {
+  min-width: 0;
+  border: 1px solid #574260;
+  border-radius: 12px;
+  background: #302539;
+  padding: 16px;
+}
+.exchangeMeetup > h4,
+.exchangeVerification > h4 {
+  margin: 0 0 13px;
+  color: #f5f3f7;
+  font-size: 17px;
+  font-weight: 650;
+}
+.exchangeMeetup p { margin: 9px 0; color: #dacfe0; }
+.exchangeMeetup strong { color: #f3ecf5; }
+.exchangeSafety {
+  margin-top: 15px !important;
+  padding-top: 13px;
+  border-top: 1px solid #574260;
+  color: #d0bcdb !important;
+}
+.exchangeVerification {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: #292031;
+}
+.exchangeVerification > h4 { margin-bottom: 0; }
+.exchangeVerificationInner {
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+  gap: 12px;
+  padding: 18px 14px;
+  border-radius: 10px;
+  background: #392a44;
+  text-align: center;
+}
+.exchangeVerificationInner svg { color: #d3a6fc; }
+.exchangeVerificationInner strong { font-size: 16px; }
+.exchangeVerificationInner p { margin: 0; color: #d4c3df; }
+.exchangeVerificationUnavailable {
+  padding: 9px 12px;
+  border: 1px solid #6a517a;
+  border-radius: 8px;
+  color: #e4d4ee;
+  background: #2a2033;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.exchangeVerificationCode {
+  letter-spacing: .2em;
+  color: #d2b5e7;
+  font-size: 24px;
+  font-weight: 650;
+}
+.exchangeVerificationTabs { width: 100%; max-width: 100%; min-width: 0; }
+@media (min-width: 1100px) {
+  .detail[data-order-page='exchange'] .stageContent {
+    display: grid;
+    grid-template-columns: minmax(300px, .9fr) minmax(0, 1.35fr);
+    grid-template-rows: auto auto auto auto;
+    gap: 12px 14px;
+    align-items: stretch;
+  }
+  .detail[data-order-page='exchange'] .statusPanel { grid-column: 1 / -1; grid-row: 1; }
+  .detail[data-order-page='exchange'] .participantStatus {
+    grid-column: 1;
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(104px, 1fr));
+    gap: 9px;
+  }
+  .detail[data-order-page='exchange'] .orderInformation { grid-column: 2; grid-row: 2 / span 2; }
+  .detail[data-order-page='exchange'] .exchangeMeetup { grid-column: 1; grid-row: 3; }
+  .detail[data-order-page='exchange'] .exchangeVerification {
+    grid-column: 2;
+    grid-row: 4;
+  }
+  .detail[data-order-page='exchange'] section[aria-label='Cancel Order'] { grid-column: 1 / -1; grid-row: 5; }
+}
+/* Mobile uses a single reading column; the real verification card gets full width. */
+@media (max-width: 1099px) {
+  .detail[data-order-page='exchange'] .stageContent { display: flex; flex-direction: column; }
+  .detail[data-order-page='exchange'] .exchangeVerification { width: 100%; }
+}
+@media (max-width: 767px) {
+  .detail[data-order-page='exchange'] .statusPanel > p,
+  .detail[data-order-page='exchange'] .exchangeMeetup p,
+  .detail[data-order-page='exchange'] .exchangeVerification p {
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  .detail[data-order-page='exchange'] .exchangeVerificationInner { padding: 14px 10px; }
+}
+/* Fix the actual responsive ShiningButton sizing module, including its inner body. */
+.detail .workspaceFooter .footerLeft :global(.shining-button),
+.detail .workspaceFooter .footerRight :global(.shining-button) {
+  --action-width: auto;
+  width: max-content !important;
+  min-width: 94px !important;
+  max-width: min(100%, 280px);
+  flex: none !important;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.detail .workspaceFooter .footerLeft :global(.shining-button__body),
+.detail .workspaceFooter .footerRight :global(.shining-button__body) {
+  width: auto !important;
+  min-width: 100%;
+  padding-inline: 15px !important;
+  white-space: nowrap;
+}
+.detail .workspaceFooter .footerLeft :global(.shining-button__label),
+.detail .workspaceFooter .footerRight :global(.shining-button__label) {
+  min-width: max-content;
+  white-space: nowrap;
+  overflow: visible;
+}
+.detail .workspaceFooter .footerLeft,
+.detail .workspaceFooter .footerRight { min-width: max-content; flex: 0 0 auto; }
+.detail .workspaceFooter .footerRight { margin-left: auto; }
+@media (max-width: 767px) {
+  .detail .workspaceFooter { gap: 12px; flex-wrap: wrap; }
+  .detail .workspaceFooter .footerLeft :global(.shining-button),
+  .detail .workspaceFooter .footerRight :global(.shining-button) {
+    width: max-content !important;
+    min-width: 94px !important;
+    padding: 2px !important;
+  }
+  .detail .workspaceFooter .footerLeft :global(.shining-button__body),
+  .detail .workspaceFooter .footerRight :global(.shining-button__body) {
+    min-height: 44px;
+    padding-inline: 16px !important;
+  }
+  .detail .workspaceFooter .footerWaiting { font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .detail .stageContent { animation: none; }
+}
+
+
+/* Exchange desktop Option A 1632x937 */
+/* Distinct self-sizing columns prevent CSS grid rows leaving dead space. */
+.detail[data-order-page='exchange'] .exchangeColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+.detail[data-order-page='exchange'] .exchangePrimary,
+.detail[data-order-page='exchange'] .exchangeSecondary {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 12px;
+}
+.detail[data-order-page='exchange'] .exchangePrimary > *,
+.detail[data-order-page='exchange'] .exchangeSecondary > * {
+  min-width: 0;
+}
+@media (min-width: 1100px) {
+  .detail[data-order-page='exchange'] .stageContent {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-items: stretch;
+  }
+  .detail[data-order-page='exchange'] .exchangeColumns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+    gap: clamp(12px, 1vw, 16px);
+    align-items: stretch;
+  }
+  /* The status cards share the top of the left column, with verification directly below. */
+  .detail[data-order-page='exchange'] .exchangePrimary > .participantStatus {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto;
+    gap: 10px;
+  }
+  .detail[data-order-page='exchange'] .exchangePrimary > .participantStatus > section {
+    min-width: 0;
+    min-height: 104px;
+    padding: clamp(12px, 0.95vw, 16px);
+  }
+  .detail[data-order-page='exchange'] .exchangePrimary > .exchangeVerification {
+    flex: 1 0 auto;
+  }
+  .detail[data-order-page='exchange'] .exchangeSecondary > .orderInformation,
+  .detail[data-order-page='exchange'] .exchangeSecondary > .exchangeMeetup {
+    width: 100%;
+    min-height: 0;
+  }
+  .detail[data-order-page='exchange'] .exchangeSecondary > .exchangeMeetup {
+    flex: 1 0 auto;
+  }
+  /* Carefully tuned for 1632x937: clear text, compact surfaces; no fixed heights. */
+  .detail[data-order-page='exchange'] .exchangeVerification,
+  .detail[data-order-page='exchange'] .exchangeMeetup {
+    padding: clamp(13px, 0.94vw, 17px);
+  }
+  .detail[data-order-page='exchange'] .exchangeVerificationInner {
+    padding: 13px 12px;
+    gap: 10px;
+  }
+  .detail[data-order-page='exchange'] .exchangeVerification h4,
+  .detail[data-order-page='exchange'] .exchangeMeetup h4 {
+    font-size: clamp(16px, 1.03vw, 18px);
+    margin-bottom: 8px;
+  }
+}
+@media (max-width: 1099px) {
+  /* Keep mobile reading order: statuses, summary, meetup, verification. */
+  .detail[data-order-page='exchange'] .exchangeColumns {
+    display: contents;
+  }
+  .detail[data-order-page='exchange'] .exchangePrimary,
+  .detail[data-order-page='exchange'] .exchangeSecondary {
+    display: contents;
+  }
+  .detail[data-order-page='exchange'] .stageContent {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .detail[data-order-page='exchange'] .exchangePrimary > .participantStatus { order: 1; }
+  .detail[data-order-page='exchange'] .exchangeSecondary > .orderInformation { order: 2; }
+  .detail[data-order-page='exchange'] .exchangeSecondary > .exchangeMeetup { order: 3; }
+  .detail[data-order-page='exchange'] .exchangePrimary > .exchangeVerification { order: 4; }
+  .detail[data-order-page='exchange'] .stageContent > section[aria-label='Cancel Order'] { order: 5; }
+}
+
+/* Exchange Verification polish 2026-11-28 */
+/* Keep the existing FluidTabs / spring animation. Override only this instance's
+   selected indicator, not the shared tabs used by Notifications elsewhere. */
+.detail[data-order-page='exchange'] .exchangeVerificationTabs :global([role='tab'][aria-selected='true'] > span:first-child) {
+  background: #8537ef !important;
+  box-shadow: none;
+}
+.detail[data-order-page='exchange'] .exchangeVerificationTabs :global([role='tab'][aria-selected='true']) {
+  color: #fff;
+}
+.detail[data-order-page='exchange'] .exchangeVerificationTabs :global([role='tab']) {
+  min-width: 0;
+}
+/* Explicit icon/text columns; the icon never sits alone above its message. */
+.detail[data-order-page='exchange'] .exchangeVerificationUnavailable,
+.detail[data-order-page='exchange'] .exchangeVerificationSafety {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  gap: 11px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  line-height: 1.55;
+  font-size: clamp(13px, .88vw, 15px);
+}
+.detail[data-order-page='exchange'] .exchangeVerificationUnavailable {
+  padding: 12px 14px;
+  margin-top: 3px;
+}
+.detail[data-order-page='exchange'] .exchangeVerificationSafety {
+  margin: 0;
+  padding: 3px 2px 4px;
+  color: #ddcde7;
+}
+.detail[data-order-page='exchange'] .exchangeVerificationUnavailable > svg,
+.detail[data-order-page='exchange'] .exchangeVerificationSafety > svg {
+  display: block;
+  flex: 0 0 17px;
+  width: 17px;
+  height: 17px;
+  margin-top: 2px;
+  color: #d4afff;
+}
+.detail[data-order-page='exchange'] .exchangeVerificationUnavailable > span,
+.detail[data-order-page='exchange'] .exchangeVerificationSafety > span {
+  display: block;
+  flex: 1 1 0%;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+@media (max-width: 767px) {
+  .detail[data-order-page='exchange'] .exchangeVerificationUnavailable,
+  .detail[data-order-page='exchange'] .exchangeVerificationSafety {
+    font-size: 14px;
+    gap: 9px;
+  }
+}
+
+/* UU Exchange PC QR space + cancel button fix 20261128 */
+/* Desktop only: consume unused height inside the already accepted two-column
+   Exchange layout. No change to row/column order or mobile verification card. */
+@media (min-width: 1100px) {
+  .detail[data-order-page='exchange'] .exchangePrimary > .exchangeVerification {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 340px;
+  }
+  .detail[data-order-page='exchange'] .exchangeVerificationInner {
+    flex: 1 1 auto;
+    min-height: 205px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 15px;
+    padding: 26px 20px;
+  }
+  .detail[data-order-page='exchange'] .exchangeVerificationInner > svg {
+    width: 55px;
+    height: 55px;
+    flex: none;
+  }
+  .detail[data-order-page='exchange'] .exchangeVerificationInner strong {
+    font-size: 18px;
+    line-height: 1.35;
+  }
+  .detail[data-order-page='exchange'] .exchangeVerificationCode {
+    font-size: clamp(26px, 2.2vw, 36px);
+    line-height: 1.25;
+  }
+  .detail[data-order-page='exchange'] .exchangeVerificationUnavailable {
+    flex: 0 0 auto;
+  }
+  .detail[data-order-page='exchange'] .exchangeVerificationSafety {
+    flex: 0 0 auto;
+  }
+}
+/* Cancellation control: ShiningButton must keep its text and full clickable
+   area instead of shrinking to a capsule/dot (desktop AND PWA). */
+.detail .cancelLayoutHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.detail .cancelLayoutHeader > :global(button),
+.detail .cancelLayoutHeader :global(.shining-button) {
+  flex: 0 0 auto !important;
+  width: max-content !important;
+  min-width: 186px !important;
+  max-width: 100%;
+  white-space: nowrap;
+}
+.detail .cancelLayoutHeader .cancelLayoutToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: max-content;
+  min-width: max-content;
+  white-space: nowrap;
+}
+.detail .cancelLayoutHeader :global(.shining-button__body) {
+  width: 100% !important;
+  min-width: 186px !important;
+  white-space: nowrap;
+}
+@media (max-width: 520px) {
+  .detail .cancelLayoutHeader > :global(button),
+  .detail .cancelLayoutHeader :global(.shining-button) {
+    min-width: 160px !important;
+  }
+  .detail .cancelLayoutHeader :global(.shining-button__body) {
+    min-width: 160px !important;
+  }
+}
+
+/* Real External Meetup Handoff: preserve the approved Exchange columns. */
+.detail[data-order-page='exchange'] .exchangeVerificationLive {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  width: 100%;
+}
+.detail[data-order-page='exchange'] .exchangeVerificationLive > :global(section),
+.detail[data-order-page='exchange'] .exchangeVerificationLive > :global(div) {
+  width: 100%;
+  min-width: 0;
+}
+.detail[data-order-page='exchange'] .exchangeVerificationLive :global([aria-label='Buyer handoff credential']) {
+  background: #392a44;
+  border: 0;
+  flex: 1 1 auto;
+}
+.detail[data-order-page='exchange'] .exchangeVerificationLive :global([aria-label='Handoff verification method']) {
+  flex: 1 1 auto;
+}
+.detail[data-order-page='exchange'] .exchangeInteracActions {
+  min-width: 0;
+}
+.detail[data-order-page='exchange'] .exchangeVerificationError {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid #b85d7b;
+  border-radius: 9px;
+  color: #ffabb9;
+}
+@media (max-width: 1099px) {
+  .detail[data-order-page='exchange'] .exchangeVerificationLive {
+    flex: initial;
+  }
+}
+
+/* UU cancellation review mobile sizing v1 */
+/* Scope both the clickable element and its painted body, not shared ShiningButton. */
+.cancelReviewButton {
+  display: block;
+  flex: 0 0 auto;
+  width: max-content;
+  max-width: 100%;
+  min-width: 0;
+}
+.detail .cancelLayoutHeader .cancelReviewButton :global(.shining-button) {
+  box-sizing: border-box;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 44px !important;
+  height: auto !important;
+  padding: 0 !important;
+  border-radius: 999px;
+}
+.detail .cancelLayoutHeader .cancelReviewButton :global(.shining-button__body) {
+  box-sizing: border-box;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 44px !important;
+  height: auto !important;
+  padding: 11px 18px !important;
+  border-radius: 999px;
+}
+.cancelReviewButton .cancelLayoutToggle {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  min-width: max-content;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 20px;
+}
+@media (max-width: 767px) {
+  .cancelLayoutHeader { gap: 10px; }
+  .cancelReviewButton { margin-left: auto; }
+  .detail .cancelLayoutHeader .cancelReviewButton :global(.shining-button__body) {
+    min-height: 46px !important;
+    padding: 12px 16px !important;
+  }
+}
+@media (max-width: 390px) {
+  .cancelLayoutHeader { flex-wrap: wrap; }
+  .cancelReviewButton { max-width: 100%; }
+}
+
+/* Completed uses the existing workspace and transaction detail grid. */
+.completedDetailRow { display: contents; }
+.completedDetailRow dd { overflow-wrap: anywhere; }
+
+/* UU dark Order channel polish: keep the original desktop grid and surfaces. */
+.detail[data-order-protocol='2'] {
+  --order-outline: var(--color-light-purple-border, #76509266);
+}
+.detail[data-order-protocol='2'] .statusPanel,
+.detail[data-order-protocol='2'] .statusBadge,
+.detail[data-order-protocol='2'] .participantStatus > section,
+.detail[data-order-protocol='2'] .orderInformation .details,
+.detail[data-order-protocol='2'] .currentAction,
+.detail[data-order-protocol='2'] .exchangeVerification,
+.detail[data-order-protocol='2'] .exchangeMeetup,
+.detail[data-order-protocol='2'] .cancelLayoutCard {
+  border-color: var(--order-outline);
+}
+.detail[data-order-protocol='2'] section[aria-label='Cancel Order'],
+.detail[data-order-protocol='2'] .cancelLayoutColumns {
+  border-top-color: var(--order-outline);
+}
+.detail[data-order-protocol='2'] .statusOpen {
+  background: var(--order-outline);
+  color: #d2c4dd;
+}
+/* Only confirmation guidance gets a channel accent; no success state is inferred. */
+.detail[data-order-channel='shop'] .statusPanel[data-agreement-waiting] > h4,
+.detail[data-order-channel='shop'] .statusPanel[data-agreement-waiting] > h4 svg {
+  color: #9bd6b1;
+}
+.detail[data-order-channel='resale'] .statusPanel[data-agreement-waiting] > h4,
+.detail[data-order-channel='resale'] .statusPanel[data-agreement-waiting] > h4 svg {
+  color: #ddaeff;
+}
+.detail[data-order-page='agreement'] .agreementConfirmationRows {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.detail[data-order-page='agreement'] .agreementConfirmationRows > p {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  color: #d3c4dd;
+  font-size: clamp(14px, 0.9vw, 15px);
+  line-height: 1.5;
+}
+.agreementConfirmationRows [data-confirmed='false'] { color: #ffbc65; }
+.agreementConfirmationRows [data-confirmed='true'] { color: #35d395; }
+.detail[data-order-page='agreement'] .currentAction[data-current-step='review'] > :global(.shining-button--full) {
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+  margin-top: auto;
+}
+.detail[data-order-page='agreement'] .currentAction[data-current-step='review'] > :global(.shining-button--full) > :global(.shining-button__body) {
+  min-height: 48px;
+  justify-content: center;
+}
+/* Dark cancellation inputs retain readable white keyboard/mouse focus. */
+.detail[data-order-protocol='2'] .cancelReasonTrigger,
+.detail[data-order-protocol='2'] .cancelLayoutSelectWrap select,
+.detail[data-order-protocol='2'] .cancelReasonOption {
+  border-radius: 999px;
+}
+.detail[data-order-protocol='2'] .cancelLayoutField textarea:focus {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+  border-color: #ffffff;
+}
+
+/* UU PATCH START: agreement waiting banner channel refine v2 */
+/* Only authoritative waiting guidance, never cancellation or unavailable states. */
+.detail[data-order-protocol='2'][data-order-page='agreement'][data-order-channel='shop'] .statusPanel[data-agreement-waiting] {
+  background: #26382f;
+  border-color: #427b55;
+}
+.detail[data-order-protocol='2'][data-order-page='agreement'][data-order-channel='resale'] .statusPanel[data-agreement-waiting] {
+  background: #392345;
+  border-color: var(--color-light-purple-border, #76509266);
+}
+.detail[data-order-protocol='2'][data-order-page='agreement'] .statusPanel[data-agreement-waiting] > h4 {
+  color: #f5f3f7;
+}
+.detail[data-order-protocol='2'][data-order-page='agreement'][data-order-channel='shop'] .statusPanel[data-agreement-waiting] > h4 svg {
+  color: #9bd6b1;
+}
+.detail[data-order-protocol='2'][data-order-page='agreement'][data-order-channel='resale'] .statusPanel[data-agreement-waiting] > h4 svg {
+  color: #ddaeff;
+}
+.detail[data-order-protocol='2'][data-order-page='agreement'][data-order-channel='shop'] .statusPanel[data-agreement-waiting] > p {
+  color: #c9dccf;
+}
+.detail[data-order-protocol='2'][data-order-page='agreement'][data-order-channel='resale'] .statusPanel[data-agreement-waiting] > p {
+  color: #d2c4dd;
+}
+/* UU PATCH END: agreement waiting banner channel refine v2 */
+
+/* UU V2: carry the approved Agreement channel styling through Exchange and Completed. */
+.detail[data-order-protocol='2'][data-order-channel='shop'] .statusPanel[data-channel-guidance] {
+  background: #26382f;
+  border-color: #427b55;
+}
+.detail[data-order-protocol='2'][data-order-channel='resale'] .statusPanel[data-channel-guidance] {
+  background: #392345;
+  border-color: var(--order-outline);
+}
+.detail[data-order-protocol='2'] .statusPanel[data-channel-guidance] > h4 { color: #f5f3f7; }
+.detail[data-order-protocol='2'][data-order-channel='shop'] .statusPanel[data-channel-guidance] > h4 svg { color: #9bd6b1; }
+.detail[data-order-protocol='2'][data-order-channel='resale'] .statusPanel[data-channel-guidance] > h4 svg { color: #ddaeff; }
+.detail[data-order-protocol='2'][data-order-channel='shop'] .statusPanel[data-channel-guidance] > p { color: #c9dccf; }
+.detail[data-order-protocol='2'][data-order-channel='resale'] .statusPanel[data-channel-guidance] > p { color: #d2c4dd; }
+/* Scope inherited accents to the reviewed handoff controls, not global buttons. */
+.detail[data-order-protocol='2'][data-order-channel='shop'] .exchangeVerificationLive :global(.shining-button) {
+  --shine-color: var(--color-shop-green, #008c19);
+}
+.detail[data-order-protocol='2'][data-order-channel='shop'] .exchangeVerificationLive :global([aria-label='Handoff verification method']) > div:first-child {
+  --fluid-tabs-active-background: var(--color-shop-green, #008c19);
+}
+.detail[data-order-protocol='2'][data-order-channel='shop'] .currentAction .primaryAction:not([data-state='error']) {
+  --surface: var(--color-shop-green, #008c19);
+}
+.detail[data-order-protocol='2'] .exchangeSafety { border-top-color: var(--order-outline); }
+.detail[data-order-protocol='2'] .exchangeVerificationUnavailable { border-color: var(--order-outline); }
+/* A seller waiting on payment has no live QR/code controls. Do not reserve their height. */
+.detail[data-order-page='exchange'] .exchangePrimary > .exchangeVerification[data-verification-waiting] {
+  flex: 0 0 auto;
+  min-height: 0;
+}
+.detail[data-order-page='exchange'] .exchangeVerification[data-verification-waiting] .exchangeVerificationLive {
+  flex: 0 0 auto;
+}
+.detail[data-order-page='exchange'] .exchangeVerification[data-verification-waiting] .exchangeVerificationLive > p { margin: 0; }
+
+
+/* UU Interac meetup: payment first, existing handoff controls only after receipt. */
+.detail[data-order-page='exchange'] .exchangeVerification[data-verification-waiting] .exchangeInteracActions > .currentAction {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
+}
+.interacPaymentCard { display: grid; gap: 14px; min-width: 0; }
+.interacAmount { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--color-light-purple-border, #76509266); }
+.interacAmount > span, .interacEmail > span { color: #c1adcf; font-size: 14px; }
+.interacAmount > strong { color: #f5f3f7; font-size: clamp(21px, 1.6vw, 27px); font-weight: 650; }
+.interacEmail { display: grid; gap: 7px; min-width: 0; }
+.interacEmailValue { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; min-width: 0; background: #18121f; border: 1px solid var(--color-light-purple-border, #76509266); border-radius: 12px; padding: 12px; }
+.interacEmailValue > strong { overflow-wrap: anywhere; min-width: 0; font-size: 14px; }
+.interacEmailValue > button { display: inline-flex; align-items: center; gap: 6px; color: #f5f3f7; cursor: pointer; font: inherit; }
+.interacEmailValue > button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+.interacSafetyNote { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid var(--color-light-purple-border, #76509266); border-radius: 12px; background: #302539; }
+.interacSafetyNote > svg { flex: none; color: #ddaeff; }
+.interacSafetyNote p, .interacEmail p { margin: 5px 0 0; color: #cbbbd7; }
+.interacReference > summary { cursor: pointer; color: #c1adcf; font-size: 13px; }
+.interacReference > label { margin-top: 10px; }
+.interacPaymentCard :global(.shining-button) { width: 100%; min-width: 0; }
+.interacPaymentCard :global(.shining-button__body) { justify-content: center; }
+.interacHint { margin: 0; color: #c1adcf; font-size: 13px !important; line-height: 1.45; }
+.interacReceiptNotice { margin: 0; color: #9bd6b1; }
+@media (min-width: 1100px) {
+  .detail[data-order-page='exchange'] .exchangeSecondary > .exchangeMeetup { flex: 0 0 auto; }
+  /* PC: align the two main columns; shared meetup guidance sits below both. */
+  .detail[data-order-page='exchange'] .exchangeColumns[data-interac-awaiting-receipt] {
+    align-items: stretch;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+    grid-template-rows: auto auto auto;
+  }
+  .detail[data-order-page='exchange'] .exchangeColumns[data-interac-awaiting-receipt] > .exchangePrimary,
+  .detail[data-order-page='exchange'] .exchangeColumns[data-interac-awaiting-receipt] > .exchangeSecondary { display: contents; }
+  .detail[data-order-page='exchange'] .exchangeColumns[data-interac-awaiting-receipt] .participantStatus {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: stretch;
+  }
+  .detail[data-order-page='exchange'] .exchangeColumns[data-interac-awaiting-receipt] .exchangeVerification {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: stretch;
+    min-height: 0;
+    justify-content: space-between;
+  }
+  .detail[data-order-page='exchange'] .exchangeColumns[data-interac-awaiting-receipt] .exchangeInteracActions {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .detail[data-order-page='exchange'] .exchangeColumns[data-interac-awaiting-receipt] .exchangeInteracActions > .currentAction {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .detail[data-order-page='exchange'] .exchangeColumns[data-interac-awaiting-receipt] .interacPaymentCard {
+    flex: 1 0 auto;
+    align-content: space-between;
+  }
+  .detail[data-order-page='exchange'] .exchangeColumns[data-interac-awaiting-receipt] .orderInformation {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: stretch;
+    grid-template-rows: auto 1fr;
+    min-height: 0;
+  }
+  .detail[data-order-page='exchange'] .exchangeColumns[data-interac-awaiting-receipt] .orderInformation > .details {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 0;
+  }
+  .detail[data-order-page='exchange'] .exchangeColumns[data-interac-awaiting-receipt] .exchangeMeetup {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    align-self: start;
+  }
+}
+
+/* UU: scoped Interac reference input focus, independent of the shared listing form. */
+.detail[data-order-protocol='2'] .interacReference input:focus {
+  outline: none;
+  border-color: #ffffff;
+  box-shadow: inset 0 0 0 1px #ffffff;
+}
+.detail[data-order-protocol='2'] .interacReference input::placeholder {
+  color: #a99ab5;
+}
+
+/* UU PATCH START: exchange handoff focus + completed timeline v2 */
+/* Scope to the real numeric handoff form; leave other inputs and QR controls alone. */
+.detail[data-order-protocol='2'][data-order-channel='shop'] :global(form[aria-label='Handoff verification'] input:focus),
+.detail[data-order-protocol='2'][data-order-channel='shop'] :global(form[aria-label='Handoff verification'] input:focus-visible) {
+  outline: none;
+  border-color: #ffffff;
+  box-shadow: inset 0 0 0 1px #ffffff;
+}
+.detail[data-order-protocol='2'][data-order-channel='resale'] :global(form[aria-label='Handoff verification'] input:focus),
+.detail[data-order-protocol='2'][data-order-channel='resale'] :global(form[aria-label='Handoff verification'] input:focus-visible) {
+  outline: none;
+  border-color: #b88cfa;
+  box-shadow: inset 0 0 0 1px #b88cfa;
+}
+/* Match the History Detail timeline's ring marker and connector geometry. */
+.detail[data-order-page='completed'][data-order-channel='shop'] {
+  --completed-timeline-accent: var(--color-shop-green, #008c19);
+  --completed-timeline-line: var(--color-shop-green, #008c19);
+}
+.detail[data-order-page='completed'][data-order-channel='resale'] {
+  --completed-timeline-accent: #a855f7;
+  --completed-timeline-line: #914bff;
+}
+.completedTimeline {
+  border: 1px solid var(--order-outline, #76509266);
+  border-radius: 16px;
+  background: #1c1524;
+  padding: 20px;
+}
+.completedTimeline > h4 { margin: 0 0 16px; font-size: 16px; font-weight: 600; }
+.completedTimelineList { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.completedTimelineItem { position: relative; display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 12px; min-width: 0; }
+.completedTimelineItem:not(:last-child)::after {
+  content: ''; position: absolute; top: 18px; bottom: -16px; left: 7px; width: 2px;
+  background: var(--completed-timeline-line, #914bff);
+}
+.completedTimelineMarker {
+  z-index: 1; box-sizing: border-box; width: 16px; height: 16px; margin-top: 2px;
+  border: 4px solid var(--completed-timeline-accent, #a855f7);
+  border-radius: 50%; background: #211929;
+}
+.completedTimelineContent { min-width: 0; }
+.completedTimelineLabel { margin: 0; color: #f5f3f7; font-size: 14px; font-weight: 600; line-height: 1.45; }
+.completedTimelineTime { display: block; margin-top: 4px; color: #c1adcf; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.completedTimelineEmpty, .completedTimelineNote, .completedTimelineMissing { margin: 16px 0 0; color: #c1adcf; font-size: 13px; line-height: 1.55; }
+.completedTimelineMissing { padding-left: 16px; }
+@media (max-width: 767px) { .completedTimeline { padding: 16px; } }
+/* UU PATCH END: exchange handoff focus + completed timeline v2 */
+
+/* Completed: information first on narrow screens; two columns on desktop. */
+.detail[data-order-page='completed'] .completedColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  min-width: 0;
+}
+.detail[data-order-page='completed'] .completedInfoColumn {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.detail[data-order-page='completed'] .completedInfoColumn > .details[aria-label='Transaction details'] > h4 {
+  display: block;
+  margin: 0 0 12px;
+}
+.detail[data-order-page='completed'] .completedColumns > .completedTimeline {
+  min-width: 0;
+}
+@media (min-width: 1100px) {
+  .detail[data-order-page='completed'] .completedColumns {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    gap: 14px;
+  }
+}
+

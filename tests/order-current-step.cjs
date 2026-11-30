@@ -10,7 +10,8 @@ new Function(
     compilerOptions: { module: ts.ModuleKind.CommonJS },
   }).outputText
 )(moduleUnderTest, moduleUnderTest.exports)
-const { currentOrderStep, currentOrderProgress } = moduleUnderTest.exports
+const { currentOrderStep, currentOrderProgress, participantOrderStatus } =
+  moduleUnderTest.exports
 const order = {
   lifecycle: 'open',
   paymentStatus: 'pending',
@@ -157,6 +158,26 @@ const externalData = {
   },
 }
 assert.equal(currentOrderStep(external, externalData), 'exchange')
+assert.equal(
+  currentOrderStep(external, {
+    fulfillment: {
+      ...externalData.fulfillment,
+      cancellation: { state: 'payment_pending' },
+    },
+  }),
+  'cancellation',
+  'External cancellation pending blocks exchange actions'
+)
+assert.equal(
+  currentOrderStep(external, {
+    fulfillment: {
+      ...externalData.fulfillment,
+      cancellation: { state: 'disputed' },
+    },
+  }),
+  'cancellation',
+  'External cancellation dispute blocks exchange actions'
+)
 assert.deepEqual(currentOrderProgress(external, externalData).steps, [
   'Agreement',
   'Meet / Inspect',
@@ -175,4 +196,51 @@ assert.equal(
 )
 console.log(
   'PASS external progress has no Payment/Handoff/Protection stages; one confirmation does not complete'
+)
+
+assert.equal(
+  participantOrderStatus(
+    external,
+    {
+      fulfillment: {
+        agreement: { complete: true },
+        externalExchange: { status: 'awaiting_both' },
+      },
+      interac: null,
+    },
+    'buyer'
+  ).label,
+  'Exchange pending'
+)
+assert.equal(
+  participantOrderStatus(
+    {
+      ...external,
+      v2: {
+        terms: {
+          fulfillment: 'on_campus',
+          paymentMode: 'external',
+          paymentMethod: 'interac_etransfer',
+        },
+      },
+    },
+    {
+      ...externalData,
+      interac: {
+        status: 'payment_reported',
+        buyerReportedAt: '2026-10-14T12:00:00Z',
+        sellerReceivedAt: null,
+      },
+    },
+    'seller'
+  ).label,
+  'Receipt confirmation required'
+)
+assert.equal(
+  participantOrderStatus({ ...order, lifecycle: 'cancelled' }, data, 'buyer')
+    .label,
+  'Order cancelled'
+)
+console.log(
+  'PASS participant status uses server projection, not local page state'
 )

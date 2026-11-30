@@ -13,6 +13,111 @@
   width: min(1040px, calc(100vw - 32px));
   max-width: none;
 }
+.wizardDialog {
+  position: relative;
+  width: min(640px, calc(100vw - 32px));
+  height: auto;
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  overflow: hidden;
+}
+.wizardDialog :global([data-multi-step-form]) header {
+  padding-right: 68px;
+}
+.wizardStep {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.listingSummary {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #544161;
+  border-radius: 14px;
+  background: #211b29;
+}
+.listingSummary > :first-child {
+  width: 76px;
+  height: 76px;
+  border-radius: 10px;
+  background: #302638;
+  overflow: hidden;
+}
+.listingSummary img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.listingSummary h3 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.35;
+}
+.listingSummary p,
+.offerReview > p {
+  margin: 6px 0 0;
+  color: #c1adcf;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.offerReview {
+  display: grid;
+  gap: 16px;
+}
+.offerReview > p {
+  margin: 0;
+}
+.modalClose,
+.close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #f5f3f7;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.modalClose {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  right: 12px;
+}
+.modalClose:hover:not(:disabled),
+.close:hover {
+  background: var(--color-primary-purple, #7c3aed);
+}
+.modalClose:focus-visible,
+.close:focus-visible {
+  outline: 2px solid #c4a3ff;
+  outline-offset: 2px;
+  background: var(--color-primary-purple, #7c3aed);
+}
+.confirmHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.confirmHeader h3 { margin: 0; }
+.discardActions {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 24px;
+}
 .confirm {
   width: min(520px, calc(100vw - 32px));
 }
@@ -166,7 +271,6 @@
   font-size: 13px;
 }
 .conditional {
-  min-height: 190px;
   display: grid;
   gap: 20px;
   align-content: start;
@@ -241,6 +345,15 @@
   padding: 12px 16px;
   color: inherit;
 }
+
+.timelineCard[data-offer-own='true'] .detailArrow {
+  order: -1;
+}
+
+.timelineCard[data-offer-own='true'] .offerBody {
+  padding-left: 0;
+  padding-right: 16px;
+}
 .offerBody:focus-visible,
 .detailArrow:focus-visible {
   outline: 2px solid #b88cfa;
@@ -268,13 +381,13 @@
 .timelineCard:not([data-offer-status='Active']) .offerButton {
   background: #211e28;
   /* Exact ordinary incoming Message bubble background. */
-  outline: 1px solid #775497;
+  outline: 1px solid var(--color-light-purple-border, #76509266);
   outline-offset: -1px;
 }
 .timelineCard[data-offer-own='true']:not([data-offer-status='Active'])
   .offerButton {
-  /* Solid blue already present in the own Offer gradient's light-blue layer. */
-  outline-color: #60a5fa;
+  /* Reuse the existing UU light-purple border token. */
+  outline-color: var(--color-light-purple-border, #76509266);
 }
 .timelineCard:not([data-offer-status='Active']) .offerButton::before {
   display: none;
@@ -449,6 +562,12 @@
   .confirm {
     padding: 16px;
   }
+  .wizardDialog {
+    height: auto;
+    max-height: calc(100dvh - 16px);
+    padding: 0;
+  }
+  .discardActions { flex-wrap: wrap; }
   .editor {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
@@ -484,4 +603,460 @@
 }
 .sendLabel svg {
   flex-shrink: 0;
+}
+
+/* Three-step Offer wizard. Scope every layout rule to this dialog. */
+.wizardDialog {
+  width: min(760px, calc(100vw - 32px));
+  height: fit-content;
+  max-height: calc(100dvh - 32px);
+}
+
+/* The compact payment and review steps need less horizontal space. */
+.wizardDialog:has([data-multi-step-form='1']) {
+  width: min(680px, calc(100vw - 32px));
+}
+
+.wizardDialog:has([data-multi-step-form='2']) {
+  width: min(720px, calc(100vw - 32px));
+}
+.wizardStep {
+  gap: 16px;
+}
+.offerHeaderFields,
+.deliveryFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.fulfillmentGroup,
+.paymentGroup,
+.scheduleGroups {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.fulfillmentGroup legend,
+.paymentGroup legend {
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+.fulfillmentSegment {
+  width: 100%;
+  min-width: 0;
+}
+.exchangeFields {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.paymentGroup {
+  display: grid;
+  gap: 12px;
+}
+.paymentIllustration {
+  display: block;
+  width: 72px;
+  height: 72px;
+  min-width: 72px;
+  flex: 0 0 72px;
+  object-fit: contain;
+  pointer-events: none;
+}
+.wizardDialog :global([data-multi-step-form]),
+.wizardDialog :global([data-multi-step-form]) > div,
+.wizardDialog :global([data-multi-step-form]) > div > div {
+  height: auto;
+  flex: 0 0 auto;
+}
+
+.wizardDialog :global([data-multi-step-form]) :global([data-listing-wizard-scroll]) {
+  flex: 0 1 auto;
+  height: auto !important;
+  max-height: calc(100dvh - 240px);
+  overflow-y: auto;
+}
+@media (max-width: 639px) {
+  .offerHeaderFields,
+  .deliveryFields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .paymentIllustration {
+    width: 52px;
+    height: 52px;
+    min-width: 52px;
+    flex-basis: 52px;
+  }
+  .wizardDialog :global([data-multi-step-form]) :global([data-listing-wizard-scroll]) {
+    max-height: calc(100dvh - 220px);
+  }
+}
+
+/* Offer progress: no override; use the original Create Product MultiStepForm indicator. */
+/* Meeting: date and time sit alongside one another, like Create Product. */
+.wizardDialog .scheduleGroups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.wizardDialog .scheduleGroups > div {
+  display: contents;
+}
+.wizardDialog .scheduleGroups :global(button) {
+  box-sizing: border-box;
+}
+
+/* Review-only label/value alignment; avoid modifying transaction detail cards. */
+.wizardDialog .offerReview .terms {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 16px;
+  align-items: baseline;
+}
+.wizardDialog .offerReview .terms dt {
+  min-width: 0;
+}
+.wizardDialog .offerReview .terms dd {
+  min-width: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 639px) {
+  .wizardDialog .scheduleGroups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* UU_OFFER_DETAIL_UNIFIED_MOBILE_V2 */
+/* Dialog close affordance: the common circular purple hover language. */
+.offerDetailHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.offerDetailHeader > div { min-width: 0; }
+.offerDetailClose {
+  flex: 0 0 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: #e9dcf5;
+  cursor: pointer;
+  transition: background-color 180ms ease, color 180ms ease,
+    box-shadow 180ms ease, transform 180ms ease;
+}
+.offerDetailClose:hover:not(:disabled) {
+  border-color: transparent;
+  border-radius: 50%;
+  background: #6d28d9;
+  box-shadow: 0 0 0 4px rgb(109 40 217 / 0.20);
+  color: #fff;
+}
+.offerDetailClose:focus-visible {
+  border-radius: 50%;
+  outline: 2px solid #b88cfa;
+  outline-offset: 3px;
+}
+.offerDetailClose:active:not(:disabled) { transform: scale(.96); }
+.offerDetailClose:disabled { opacity: .5; cursor: not-allowed; }
+
+/* Desktop/mobile keep the Offer's own opaque dialog surface; do not allow
+   the conversation beneath to show through the detail content. */
+.detailDialog {
+  background: #1b1523;
+}
+.detailDialog .expanded {
+  min-width: 0;
+}
+.detailDialog .expanded > section { min-width: 0; }
+
+@media (max-width: 767px) {
+  .detailDialog {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: calc(100vw - 24px);
+    max-width: none;
+    height: auto;
+    max-height: calc(100dvh - 24px);
+    padding: 16px;
+    border: 1px solid #8d68aa;
+    border-radius: 18px;
+    background: #1b1523;
+    box-shadow: 0 24px 80px rgb(0 0 0 / 0.45);
+    overflow: hidden;
+  }
+  .detailDialog > header {
+    flex: 0 0 auto;
+  }
+  .detailDialog .expanded {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: max-content;
+    gap: 16px;
+    align-content: start;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    max-height: none;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .detailDialog .expanded::-webkit-scrollbar { display: none; }
+  .detailDialog .expanded > section {
+    min-width: 0;
+    max-width: 100%;
+    grid-column: 1;
+    overflow-wrap: anywhere;
+  }
+  .detailDialog .expanded .media {
+    width: 100%;
+    height: auto;
+    max-height: min(30dvh, 230px);
+    aspect-ratio: 4 / 3;
+    grid-column: 1;
+    overflow: hidden;
+    align-self: center;
+  }
+  .detailDialog .expanded .media > * { height: 100%; }
+  .detailDialog .expanded .media img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .detailDialog > :global([data-action-row]) {
+    flex: 0 0 auto;
+    margin-top: 8px;
+    padding-top: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .offerDetailClose { transition: none; }
+}
+
+/* UU_OFFER_DETAIL_PILL_TEMPLATE_V3 */
+/* Reuse Review Offer's genuine ShiningButton pill, not rectangular action skins. */
+.offerDetailPill {
+  --action-width: min(200px, 100%);
+  flex: 0 1 200px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+.offerDetailPill > :global(.shining-button) {
+  width: 100%;
+  max-width: 100%;
+  height: 56px;
+  min-width: 0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.offerDetailPill :global(.shining-button__body) {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  justify-content: center;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 600;
+}
+@media (max-width: 767px) {
+  .offerDetailPill {
+    flex: 0 1 calc((100% - 12px) / 2);
+    width: calc((100% - 12px) / 2);
+  }
+  .offerDetailPill > :global(.shining-button) {
+    height: 48px;
+  }
+}
+
+.reviseAction {
+  display: flex;
+  flex: 0 0 auto;
+  width: 200px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.reviseAction > :global(.shining-button) {
+  width: 100%;
+  height: 48px;
+  min-height: 48px;
+  border-radius: 999px;
+}
+
+.reviseAction :global(.shining-button__body) {
+  width: 100%;
+  height: 100%;
+  justify-content: center;
+  padding-inline: 16px;
+}
+
+
+/* UU_OFFER_DESKTOP_DETAIL_FOOTER_20261122
+   Keep Offer actions visible when payment/location fields increase height.
+   No changes to ShiningButton, ActionRow, or mobile dialog behavior. */
+@media (min-width: 768px) {
+  .detailDialog {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 32px);
+    overflow: hidden;
+  }
+
+  .detailDialog > header {
+    flex: 0 0 auto;
+  }
+
+  .detailDialog .expanded {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .detailDialog > :global([data-action-row]) {
+    flex: 0 0 auto;
+    padding-top: 16px;
+  }
+}
+
+/* UU Offer editor light theme — scoped to this wizard only. */
+.wizardDialog.wizardDialog { background: #fff; color: #18181b; border-color: #d4d4d8; color-scheme: light; }
+.wizardDialog .modalClose { z-index: 100; color: #52525b; }
+.wizardDialog .modalClose:hover:not(:disabled), .wizardDialog .modalClose:focus-visible { color: #fff; }
+.wizardDialog :global([data-multi-step-form]) header { margin-bottom: 0; padding-bottom: 8px; }
+.wizardDialog .listingSummary { background: #fafafa; border-color: #d4d4d8; }
+.wizardDialog .listingSummary > :first-child { background: #f4f4f5; }
+.wizardDialog .listingSummary h3 { font-size: 18px; letter-spacing: 0; }
+.wizardDialog .listingSummary p, .wizardDialog .offerReview > p, .wizardDialog .terms dt { color: #52525b; }
+.offerPortalHost { position: static; }
+
+/* Confirmed Offer channel skins; preserve the shared components and motion. */
+.wizardDialog { --offer-accent: var(--color-primary-purple, #7c3aed); --offer-tint: #f0e5fc; }
+.wizardDialog[data-offer-theme='shop'] { --offer-accent: var(--color-shop-green, #008c19); --offer-tint: var(--color-shop-green-tint, #d1f2d5); }
+.wizardDialog .modalClose:hover:not(:disabled), .wizardDialog .modalClose:focus-visible { background: var(--offer-accent); color: #fff; }
+.wizardDialog .fulfillmentSegment { --uu-segment-accent: var(--offer-accent); }
+.wizardDialog .fulfillmentSegment button { color: #fff; }
+.wizardDialog .wizardStep label, .wizardDialog .wizardStep legend { color: #18181b; }
+
+/* Offer channel finishing: flush segment edges and legible control labels. */
+.wizardDialog .fulfillmentSegment { border: 0; }
+.wizardDialog .deliveryFields > div > span:first-child,
+.wizardDialog .scheduleGroups > div > span:first-child,
+.wizardDialog .scheduleGroups > div > div > span:first-child { color: #18181b; }
+
+/* UU_OFFER_DETAIL_CHANNEL_LAYOUT: detail only; wizard/timeline unchanged. */
+.detailDialog.detailDialog {
+  --offer-detail-accent: var(--color-primary-purple, #7c3aed);
+  --offer-detail-muted: #52525b;
+  --offer-detail-panel: #f6f7f6;
+  --offer-detail-line: #d4d4d8;
+  width: min(760px, calc(100vw - 32px));
+  background: #fff;
+  color: #18181b;
+  border-color: #d4d4d8;
+  color-scheme: light;
+}
+.detailDialog[data-offer-detail-theme='shop'] {
+  --offer-detail-accent: var(--color-shop-green, #008c19);
+}
+.detailDialog .offerDetailHeader { margin-bottom: 16px; }
+.detailDialog .offerDetailHeader h3 { margin: 0; }
+.detailDialog .offerDetailHeader p { color: var(--offer-detail-muted); margin: 4px 0 0; }
+.detailDialog .offerDetailClose { color: var(--offer-detail-muted); }
+.detailDialog .offerDetailClose:hover:not(:disabled) {
+  background: var(--offer-detail-accent);
+  box-shadow: none;
+  color: #fff;
+}
+.detailDialog .offerDetailClose:focus-visible { outline-color: var(--offer-detail-accent); }
+.detailDialog .expanded {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 16px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--offer-detail-line) transparent;
+}
+.detailDialog .offerProduct {
+  display: grid;
+  grid-template-columns: minmax(0, 180px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+  padding: 14px;
+  border: 1px solid var(--offer-detail-line);
+  border-radius: 14px;
+  background: var(--offer-detail-panel);
+  min-width: 0;
+}
+.detailDialog .offerProduct .media {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  max-height: none;
+  grid-column: auto;
+  background: var(--offer-detail-line);
+}
+.detailDialog .offerProduct .media img { object-fit: cover; }
+.detailDialog .offerProductInfo { min-width: 0; overflow-wrap: anywhere; }
+.detailDialog .offerProductInfo h4 { margin: 0 0 6px; font-size: 20px; line-height: 1.3; }
+.detailDialog .offerProductInfo p { color: var(--offer-detail-muted); margin: 0 0 8px; }
+.detailDialog .primaryOffer { margin-top: 12px; }
+.detailDialog .primaryOffer dt { color: var(--offer-detail-muted); }
+.detailDialog .primaryOffer dd { color: var(--offer-detail-accent); }
+.detailDialog .detailInfo {
+  grid-row: auto;
+  grid-column: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  padding: 0;
+}
+.detailDialog .offerSection {
+  min-width: 0;
+  border: 1px solid var(--offer-detail-line);
+  border-radius: 14px;
+  padding: 14px;
+  background: var(--offer-detail-panel);
+}
+.detailDialog .offerSection h4 { margin: 0 0 12px; font-size: 15px; }
+.detailDialog .offerSection .terms { margin: 0; gap: 4px; font-size: 14px; }
+.detailDialog .offerSection .terms dt { color: var(--offer-detail-muted); margin-top: 10px; }
+.detailDialog .offerSection .terms dt:first-child { margin-top: 0; }
+.detailDialog .offerSection .terms dd { overflow-wrap: anywhere; }
+.detailDialog .offerSection .terms:last-of-type dd:last-child { font-size: inherit; font-weight: 500; }
+.detailDialog .offerSection[aria-label='Payment summary'] .terms dd:last-child { font-size: 19px; font-weight: 700; }
+.detailDialog .detailInfo > p { grid-column: 1 / -1; color: var(--offer-detail-muted); margin: 0; }
+.detailDialog .detailChanges strong { color: inherit; }
+.detailDialog > p { color: var(--offer-detail-muted); overflow-wrap: anywhere; }
+.detailDialog > p[role="alert"] { color: #b91c1c; }
+.detailDialog > :global([data-action-row]) { border-top: 1px solid var(--offer-detail-line); margin-top: 14px; }
+@media (max-width: 639px) {
+  .detailDialog.detailDialog { width: calc(100vw - 24px); }
+  .detailDialog .offerProduct { grid-template-columns: minmax(0, 108px) minmax(0, 1fr); gap: 12px; padding: 10px; }
+  .detailDialog .offerProductInfo h4 { font-size: 16px; }
+  .detailDialog .primaryOffer dd { font-size: 24px; }
+  .detailDialog .detailInfo { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Offer detail only: brighter Deny, retain shared ShiningButton behavior. */
+.detailDialog .offerDenyAction :global(.shining-button.shining-button) {
+  --shine-color: #943b4b;
 }

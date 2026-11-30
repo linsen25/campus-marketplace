@@ -1,8 +1,8 @@
 import type QrScanner from 'qr-scanner'
 import { useEffect, useRef, useState } from 'react'
 
-import { CardAction } from '@/components/listings/card-actions'
-import { DynamicAction } from '@/components/ui/dynamic-action'
+import ShiningButton from '@/components/animata/button/shining-button'
+import { DialogCloseButton } from '@/components/ui/dialog-close-button'
 import { FadingDialog } from '@/components/ui/fading-dialog'
 import { validHandoffQr } from '@/lib/handoff'
 
@@ -23,12 +23,13 @@ export function HandoffScanner({
   const processing = useRef(false)
   const [attempt, setAttempt] = useState(0)
   const [phase, setPhase] = useState<
-    'error' | 'scanning' | 'starting' | 'verifying'
+    'error' | 'scanning' | 'starting' | 'verifying' | 'success'
   >('starting')
   const [message, setMessage] = useState(
     'Allow camera access to scan the Buyer’s QR. You can also enter the 6-digit code.'
   )
   const close = () => {
+    if (processing.current) return
     stop.current()
     callbacks.current.onClose()
   }
@@ -96,7 +97,10 @@ export function HandoffScanner({
             callbacks.current
               .onVerify(result.data)
               .then(() => {
-                if (mounted.current) callbacks.current.onClose()
+                if (mounted.current) {
+                  setPhase('success')
+                  setMessage('The Seller handoff was verified. The Order is completed or is updating to Completed.')
+                }
               })
               .catch((error) => {
                 if (mounted.current) {
@@ -179,29 +183,53 @@ export function HandoffScanner({
       focusAtTop={true}
       onRequestClose={close}
     >
-      <h3 id="handoff-scanner-title">Scan Buyer’s QR</h3>
+      <div className={styles.scannerHeader}>
+        <div>
+          <h3 id="handoff-scanner-title">Scan Buyer’s QR</h3>
+          <p className={styles.scannerSubtitle}>Exchange verification</p>
+        </div>
+        <DialogCloseButton onClick={close} aria-label="Close scanner" />
+      </div>
       <video
         ref={video}
-        className={styles.video}
+        className={`${styles.video} ${phase === 'error' || phase === 'success' ? styles.scannerVideoHidden : ''}`}
         muted={true}
         playsInline={true}
         aria-label="Handoff camera preview"
       />
-      <p role={phase === 'error' ? 'alert' : 'status'}>{message}</p>
-      <div className={styles.actions}>
-        <DynamicAction variant="red" showArrow={false} onClick={close}>
-          Close
-        </DynamicAction>
+      {(phase === 'success' || phase === 'error') && (
+        <div className={styles.scannerResult}>
+          <span className={phase === 'success' ? styles.scannerSuccessMark : styles.scannerErrorMark} aria-hidden="true">
+            {phase === 'success' ? '✓' : '!'}
+          </span>
+          <strong>{phase === 'success' ? 'Exchange verified' : 'Verification failed'}</strong>
+        </div>
+      )}
+      <p className={styles.scannerMessage} role={phase === 'error' ? 'alert' : 'status'}>{message}</p>
+      <div className={styles.scannerActions}>
         {phase === 'error' && (
-          <CardAction
+          <ShiningButton
+            variant="purple"
+            showArrow={false}
+            desktopAppearance={true}
             onClick={() => {
               setPhase('starting')
               setMessage('Starting camera…')
               setAttempt((value) => value + 1)
             }}
           >
-            Scan again
-          </CardAction>
+            Retry
+          </ShiningButton>
+        )}
+        {phase === 'success' && (
+          <ShiningButton
+            variant="purple"
+            showArrow={false}
+            desktopAppearance={true}
+            onClick={close}
+          >
+            Done
+          </ShiningButton>
         )}
       </div>
     </FadingDialog>

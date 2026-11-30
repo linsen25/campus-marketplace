@@ -77,16 +77,24 @@ export function OrderList({
 
 export function Orders({
   destination,
+  onWorkspaceLoaded,
 }: {
   destination: string
   desktop?: boolean
   onNavigate?: (workspace: OrderWorkspace) => void
+  onWorkspaceLoaded?: (workspace: OrderWorkspace) => void | Promise<void>
 }) {
   const visuals = useOrderVisual()
   const mode: OrderWorkspace =
     destination === 'sales' || destination === 'selling' ? 'sales' : 'purchases'
   if (!visuals.enabled && isConfiguredUuProject())
-    return <FormalOrders key={mode} mode={mode} />
+    return (
+      <FormalOrders
+        key={mode}
+        mode={mode}
+        onWorkspaceLoaded={onWorkspaceLoaded}
+      />
+    )
   const collections = deriveOrderWorkspaces(
     visuals.state.orders,
     visuals.viewerId

@@ -141,6 +141,19 @@
   margin-left: 8px;
   vertical-align: middle;
 }
+.messageUnreadBadge {
+  display: inline-grid;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  place-items: center;
+  border-radius: 999px;
+  background: #e5484d;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
 
 .child:focus-visible {
   outline: 2px solid #bba1d5;
@@ -194,6 +207,42 @@
   font-weight: 600;
   line-height: 28px;
 }
+
+
+/* Messages / Orders contextual page heading */
+.contextualTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 100%;
+  min-width: 0;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.contextualTitle > svg {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+}
+
+.contextualTitleGroup {
+  flex-shrink: 0;
+}
+
+.contextualTitleSeparator {
+  flex-shrink: 0;
+  color: #a99ab7;
+  font-weight: 400;
+}
+
+.contextualTitleCurrent {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 
 @media (max-width: 1023px) {
   .page:has([data-mobile-message-detail='true']),
@@ -400,4 +449,17 @@
   width: 100%;
   max-width: 1200px;
   margin-inline: auto;
+}
+
+
+.contextualTitleIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.contextualTitleIcon > svg {
+  width: 20px;
+  height: 20px;
 }

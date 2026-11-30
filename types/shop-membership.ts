@@ -3,7 +3,12 @@ export type ShopMembership = {
   evaluatedAt: string
   revision: number
   status: 'active' | 'grace' | 'suspended' | 'trial' | null
-  reason: 'no_shop' | 'not_started' | null
+  /**
+   * `provider_coverage_ended` is a read-only Provider Term outcome. It never
+   * grants access; it lets the UI render an expired paid term instead of
+   * treating the safe projection as an unavailable dependency.
+   */
+  reason: 'no_shop' | 'not_started' | 'provider_coverage_ended' | null
   effectiveTier: 'plus' | 'pro' | null
   currentTermStart: string | null
   currentTermEnd: string | null
@@ -13,6 +18,8 @@ export type ShopMembership = {
   trialEligible: boolean
   maxActiveProducts: 0 | 40 | 100
   canOperateShop: boolean
+  /** Paid Provider coverage may provision the first Shop, but cannot operate one. */
+  canProvisionInitialShop: boolean
   canUseShopAnalytics: boolean
   proPromotionEligible: boolean
   accessCycleId: string | null

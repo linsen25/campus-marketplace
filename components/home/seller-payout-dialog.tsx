@@ -1,4 +1,4 @@
-import { CardAction } from '@/components/listings/card-actions'
+import ShiningButton from '@/components/animata/button/shining-button'
 import { ActionRow } from '@/components/ui/action-row'
 import { FadingDialog } from '@/components/ui/fading-dialog'
 
@@ -34,12 +34,24 @@ export function SellerPayoutDialog({
         Your payout account is used to receive funds when you sell an item.
       </p>
       <ActionRow>
-        <CardAction variant="red" onClick={onClose}>
-          Cancel
-        </CardAction>
-        <CardAction variant="green" onClick={onSettings}>
-          {attention ? 'Review Payout Settings' : 'Go to Payout Settings'}
-        </CardAction>
+        <span>
+          <ShiningButton
+            variant="red"
+            desktopAppearance={true}
+            onClick={onClose}
+          >
+            Cancel
+          </ShiningButton>
+        </span>
+        <span>
+          <ShiningButton
+            variant="green"
+            desktopAppearance={true}
+            onClick={onSettings}
+          >
+            {attention ? 'Review Payout Settings' : 'Go to Payout Settings'}
+          </ShiningButton>
+        </span>
       </ActionRow>
     </FadingDialog>
   )

@@ -1,4 +1,4 @@
-import { CardAction } from '@/components/listings/card-actions'
+import ShiningButton from '@/components/animata/button/shining-button'
 import { ActionRow } from '@/components/ui/action-row'
 import { FadingDialog } from '@/components/ui/fading-dialog'
 
@@ -25,12 +25,27 @@ export function PaymentUnavailableDialog({
         try again later or contact the seller.
       </p>
       <ActionRow>
-        <CardAction variant="red" onClick={onClose} disabled={busy}>
-          Close
-        </CardAction>
-        <CardAction variant="green" onClick={onContact} disabled={busy}>
-          {busy ? 'Opening conversation…' : 'Contact seller'}
-        </CardAction>
+        <span>
+          <ShiningButton
+            variant="red"
+            desktopAppearance={true}
+            disabled={busy}
+            onClick={onClose}
+          >
+            Close
+          </ShiningButton>
+        </span>
+        <span>
+          <ShiningButton
+            variant="green"
+            desktopAppearance={true}
+            disabled={busy}
+            loading={busy}
+            onClick={onContact}
+          >
+            {busy ? 'Opening conversation…' : 'Contact seller'}
+          </ShiningButton>
+        </span>
       </ActionRow>
     </FadingDialog>
   )

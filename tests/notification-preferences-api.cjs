@@ -55,7 +55,7 @@ new Function('require', 'module', 'exports', compiled)(
             rpc: async (name, params) => {
               calls.push({ name, params })
               return {
-                data: { inApp: true, sounds: false, email: true },
+                data: { inApp: true, sounds: true, email: true },
                 error: failure
                   ? { code: '42501', message: 'private diagnostic' }
                   : null,
@@ -92,7 +92,7 @@ async function request(method, body = {}, query = {}) {
   let r = await request('GET')
   assert.equal(r.code, 200)
   assert.equal(r.headers['Cache-Control'], 'private, no-store')
-  assert.deepEqual(r.body, { inApp: true, sounds: false, email: true })
+  assert.deepEqual(r.body, { inApp: true, sounds: true, email: true })
   assert.equal(calls.at(-1).name, 'marketplace_notification_preferences')
   for (const key of ['inApp', 'sounds', 'email']) {
     r = await request('POST', { key, value: false })

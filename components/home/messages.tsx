@@ -47,15 +47,21 @@ const emptyCollections = {
   buying: [] as Conversation[],
   selling: [] as Conversation[],
 }
+export type MessageUnreadCounts = {
+  buying: number
+  selling: number
+}
 const mergeMessages = mergeCanonicalMessages
 
 // eslint-disable-next-line complexity -- Owns the existing two responsive screens and their async lifecycle.
 export function Messages({
   destination,
   mobile = false,
+  onUnreadCounts,
 }: {
   destination: string
   mobile?: boolean
+  onUnreadCounts?: (counts: MessageUnreadCounts) => void
 }) {
   const active = destination === 'selling' ? 'selling' : 'buying'
   const router = useRouter()
@@ -75,12 +81,17 @@ export function Messages({
   const [listLoading, setListLoading] = useState(true)
   const [error, setError] = useState('')
   const [historyError, setHistoryError] = useState('')
-  const [retry, setRetry] = useState(0)
   const [detailDestination, setDetailDestination] = useState<string | null>(
     null
   )
   const [selectedIds, setSelectedIds] = useState<
     Record<'buying' | 'selling', string | null>
+  >({ buying: null, selling: null })
+  // Retain the visible conversation while its authoritative list is refreshing.
+  // A successful Offer acceptance can update the listing and conversation in
+  // separate realtime deliveries; never briefly substitute an unrelated chat.
+  const selectedConversation = useRef<
+    Record<'buying' | 'selling', Conversation | null>
   >({ buying: null, selling: null })
   const consumedEntry = useRef<string | null>(null)
   const sessionOpen = useRef(true)
@@ -109,9 +120,22 @@ export function Messages({
     setBefore({})
     setCursor({})
     setSelectedIds({ buying: null, selling: null })
+    selectedConversation.current = { buying: null, selling: null }
     setDetailDestination(null)
   }, [userId])
   useEffect(() => setDetailDestination(null), [active])
+  useEffect(() => {
+    onUnreadCounts?.({
+      buying: collections.buying.reduce(
+        (total, conversation) => total + conversation.unreadCount,
+        0
+      ),
+      selling: collections.selling.reduce(
+        (total, conversation) => total + conversation.unreadCount,
+        0
+      ),
+    })
+  }, [collections, onUnreadCounts])
   const showDetail = detailDestination === active
   const updateConversation = useCallback((item: Conversation) => {
     setCollections((current) => {
@@ -141,7 +165,7 @@ export function Messages({
     setListLoading(true)
     setError('')
     refreshJobs.current?.dirty(active)
-  }, [active, userId, sessionLoading, retry])
+  }, [active, userId, sessionLoading])
   useEffect(() => {
     if (!userId) return undefined
     let valid = true
@@ -176,21 +200,26 @@ export function Messages({
   }, [
     active,
     userId,
-    retry,
     router.query.section,
     router.query.conversation,
     updateConversation,
   ])
   const conversations = sortConversationsByRecent(collections[active])
+  const selectedFromList = conversations.find(
+    (item) => item.id === selectedIds[active]
+  )
   const selected =
-    conversations.find((item) => item.id === selectedIds[active]) ||
-    conversations[0]
+    selectedFromList ??
+    (selectedIds[active]
+      ? selectedConversation.current[active]
+      : conversations[0])
+  if (selected) selectedConversation.current[active] = selected
   const selectedId = selected?.id
   const chatActive = !mobile || showDetail
   useEffect(() => {
     if (selectedId && chatActive && userId)
       refreshJobs.current?.dirty('history')
-  }, [selectedId, chatActive, userId, retry])
+  }, [selectedId, chatActive, userId])
   const realtimeView = useRef({ selectedId, chatActive, active })
   realtimeView.current = { selectedId, chatActive, active }
   const historyChain = useRef<Promise<unknown>>(Promise.resolve())
@@ -505,11 +534,12 @@ export function Messages({
   }
   // eslint-disable-next-line no-nested-ternary
   const status = historyError ? (
-    <p role="alert">
-      {historyError}{' '}
-      <button type="button" onClick={() => setRetry((value) => value + 1)}>
-        Retry
-      </button>
+    <p
+      role="alert"
+      aria-label="Messages could not be loaded"
+      style={{ color: '#d8c5e7', fontSize: 12, margin: 0, padding: '8px 12px' }}
+    >
+      Messages could not be loaded. Please refresh the page.
     </p>
   ) : selectedId && !loaded[selectedId] ? (
     <ChatBodySkeleton />
@@ -527,7 +557,14 @@ export function Messages({
         image={selected.person.avatar}
         time={selected.time}
         destination={active}
-        listing={selected.listing}
+        listing={
+          selected.subject.kind === 'listing'
+            ? selected.subject.listing
+            : undefined
+        }
+        shop={
+          selected.subject.kind === 'shop' ? selected.subject.shop : undefined
+        }
         active={chatActive}
         historyStatus={status}
         olderControl={
@@ -611,11 +648,12 @@ export function Messages({
     <section className={styles.workspace} aria-label="Messages">
       {sessionError && <p role="alert">{sessionError}</p>}
       {error && (
-        <p role="alert">
-          {error}{' '}
-          <button type="button" onClick={() => setRetry((value) => value + 1)}>
-            Retry
-          </button>
+        <p
+          role="alert"
+          aria-label="Conversations could not be loaded"
+          style={{ color: '#d8c5e7', fontSize: 12, margin: 0, padding: '8px 12px' }}
+        >
+          Conversations could not be loaded. Please refresh the page.
         </p>
       )}
       {(sessionLoading || (userId && cursor[active] === undefined && !error)) &&

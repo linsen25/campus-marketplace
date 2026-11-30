@@ -25,3 +25,45 @@
 .compact button {
   margin-top: 0;
 }
+
+/* shop-card-preview-shared-v1: the same trust/rating components in Preview and real cards. */
+.trustRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-width: 0;
+}
+.emailBadge,
+.uwoBadge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 4px 9px;
+  border: 1px solid #705489;
+  border-radius: 999px;
+  background: #39254780;
+  color: #e3caee;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.uwoBadge {
+  border-color: #467759;
+  background: #1d3a2c88;
+  color: #a5f0c2;
+}
+.ratingRow {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  color: #ffc83d;
+  font-size: 14px;
+  line-height: 20px;
+}
+.ratingRow strong { color: #fff6dc; }
+.fiveStars { display: inline-flex; align-items: center; gap: 2px; }
+.emptyNote,
+.previewNote { color: #c8becf; font-size: 12px; font-weight: 400; }
+/* Keep the approved card proportional; no forced width change. */

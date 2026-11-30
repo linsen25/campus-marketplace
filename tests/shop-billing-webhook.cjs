@@ -116,6 +116,11 @@ new Function('require', 'module', 'exports', compiled)(
       }
     if (name === '@/lib/server/shop-billing-entitlements')
       return { synchronizeShopBillingEntitlements: async () => {} }
+    // Payment-mode Checkout has a separate reconciliation module. This Phase
+    // 4A fixture keeps it closed, but it must still resolve the import so the
+    // subscription-webhook contract is exercised against the real module graph.
+    if (name === '@/lib/server/shop-billing-one-month')
+      return { reconcileShopBillingOneMonthCheckout: async () => {} }
     if (name === '@/lib/server/shop-billing-reversals')
       return {
         shopBillingReversalEventTypes: ['refund.created'],

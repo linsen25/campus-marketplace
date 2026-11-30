@@ -42,7 +42,9 @@ function panelBounds(r: DOMRect, flip = false) {
     width: r.width,
     height: r.height,
     above: opensAbove,
-    panelWidth: Math.max(0, r.right - 20),
+    panelWidth: Math.max(0, (viewport?.width || window.innerWidth) - 40),
+    panelLeftRoom: Math.max(0, (viewport?.width || window.innerWidth) + (viewport?.offsetLeft || 0) - r.left - 20),
+    panelRightRoom: Math.max(0, r.right - (viewport?.offsetLeft || 0) - 20),
     // Trigger-to-panel gap, panel padding/borders, then a safe bottom gap.
     panelHeight: Math.max(
       0,
@@ -76,6 +78,7 @@ export default function FilterInteraction({
   panelClassName,
   topLayer = false,
   hasChevron = false,
+  panelTheme = 'dark',
 }: {
   label: string
   mobileLabel?: string
@@ -94,6 +97,7 @@ export default function FilterInteraction({
   panelClassName?: string
   topLayer?: boolean
   hasChevron?: boolean
+  panelTheme?: 'dark' | 'light'
 }) {
   const anchor = useRef<HTMLDivElement>(null)
   const sortStyle = label === 'Sort' || appearance !== 'market'
@@ -117,6 +121,8 @@ export default function FilterInteraction({
     width: 48,
     height: 48,
     panelWidth: 320,
+    panelLeftRoom: 320,
+    panelRightRoom: 320,
     panelHeight: 340,
     above: false,
   })
@@ -180,10 +186,15 @@ export default function FilterInteraction({
       const iconWidth =
         trigger.querySelector('svg')?.getBoundingClientRect().width ?? 22
 
+      const chevronWidth = hasChevron
+        ? trigger.querySelector(`.${styles.chevron}`)?.getBoundingClientRect().width ?? 16
+        : 0
+      const gap = parseFloat(computed.columnGap) || 8
       const width = Math.ceil(
         selection.scrollWidth +
           iconWidth +
-          (parseFloat(computed.columnGap) || 8) +
+          gap +
+          (hasChevron ? chevronWidth + gap : 0) +
           parseFloat(computed.paddingLeft) +
           parseFloat(computed.paddingRight) +
           parseFloat(computed.borderLeftWidth) +
@@ -196,7 +207,7 @@ export default function FilterInteraction({
     measureSortWidth()
     desktop.addEventListener('change', measureSortWidth)
     return () => desktop.removeEventListener('change', measureSortWidth)
-  }, [marketSort, value])
+  }, [marketSort, value, hasChevron])
   useEffect(() => {
     const initial = {
       opacity: 0,
@@ -352,6 +363,7 @@ export default function FilterInteraction({
       aria-label={label}
       data-mobile-label={mobileLabel ? true : undefined}
       data-has-chevron={hasChevron || undefined}
+      data-market-chevron={appearance === 'market' && hasChevron ? true : undefined}
       aria-expanded={isOpen && !isClosing}
       aria-controls={isOpen ? id : undefined}
       aria-hidden={placeholder && present ? true : undefined}
@@ -395,7 +407,7 @@ export default function FilterInteraction({
               ? options.find((option) => option.value === value)?.label || label
               : label}
           </span>
-          {appearance !== 'market' && (
+          {(appearance !== 'market' || hasChevron) && (
             <ChevronDown
               className={styles.chevron}
               size={16}
@@ -440,6 +452,9 @@ export default function FilterInteraction({
                 width: bounds.width,
                 height: bounds.height,
                 '--panel-width': `${bounds.panelWidth}px`,
+                '--panel-left-room': `${bounds.panelLeftRoom}px`,
+                '--panel-right-room': `${bounds.panelRightRoom}px`,
+                '--panel-trigger-width': `${bounds.width}px`,
                 '--panel-height': `${bounds.panelHeight}px`,
                 '--market-control-height': `${bounds.height}px`,
                 ...dropdownMotionVars(Boolean(reduced)),
@@ -460,7 +475,7 @@ export default function FilterInteraction({
                   aria-label={`${label} options`}
                   className={`${styles.panel} ${
                     sortStyle ? styles.sortPanel : ''
-                  } ${panelClassName || ''}`}
+                  } ${panelTheme === 'light' ? styles.lightPanel : ''} ${panelClassName || ''}`}
                   initial={{
                     opacity: 0,
                     y: reduced ? 0 : dropdownMotion.panelOffset,

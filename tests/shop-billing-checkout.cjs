@@ -18,6 +18,7 @@ let revision = 7
 let failure = null
 let customerCalls = 0
 let sessionCalls = 0
+let priceCalls = 0
 const actionId = '10000000-0000-4000-8000-000000000001'
 
 function rpc(_name, params) {
@@ -34,6 +35,9 @@ function rpc(_name, params) {
       state: 'prepared',
       providerCustomerId: null,
       checkoutSessionId: null,
+      billingTerm: params.p_value.billingTerm,
+      checkoutMode: params.p_value.checkoutMode,
+      providerPriceId: params.p_value.priceId,
     }
     commands.set(key, next)
     return { data: next, error: null }
@@ -49,6 +53,37 @@ function rpc(_name, params) {
 }
 
 const stripe = {
+  prices: {
+    retrieve: async (id) => {
+      priceCalls += 1
+      if (id === 'price_PlusMonthly')
+        return {
+          id,
+          livemode: false,
+          active: true,
+          currency: 'cad',
+          type: 'recurring',
+          recurring: { interval: 'month', interval_count: 1 },
+        }
+      if (id === 'price_PlusOneMonth')
+        return {
+          id,
+          livemode: false,
+          active: true,
+          currency: 'cad',
+          type: 'one_time',
+          recurring: null,
+        }
+      return {
+        id,
+        livemode: false,
+        active: true,
+        currency: 'cad',
+        type: 'recurring',
+        recurring: { interval: 'month', interval_count: 1 },
+      }
+    },
+  },
   customers: {
     create: async (data, options) => {
       if (failure === 'stripe') throw Error('Stripe unavailable')
@@ -67,8 +102,9 @@ const stripe = {
     sessions: {
       create: async (data, options) => {
         if (failure === 'stripe') throw Error('Stripe unavailable')
-        assert.equal(data.mode, 'subscription')
-        assert.equal(data.line_items[0].price, 'price_PlusTest')
+        const expected =
+          data.mode === 'payment' ? 'price_PlusOneMonth' : 'price_PlusMonthly'
+        assert.equal(data.line_items[0].price, expected)
         if (!sessions.has(options.idempotencyKey)) {
           sessionCalls += 1
           sessions.set(options.idempotencyKey, {
@@ -109,6 +145,16 @@ new Function('require', 'module', 'exports', compiled)(
           platform: 'acct_Test',
           origin: 'http://localhost:3000',
           prices: { plus: 'price_PlusTest', pro: 'price_ProTest' },
+          checkoutPrices: {
+            auto_renew: {
+              plus: 'price_PlusMonthly',
+              pro: 'price_ProMonthly',
+            },
+            one_month: {
+              plus: 'price_PlusOneMonth',
+              pro: 'price_ProOneMonth',
+            },
+          },
         }),
       }
     if (name === '@/lib/server/shop-membership-repository')
@@ -130,12 +176,48 @@ new Function('require', 'module', 'exports', compiled)(
 )
 
 async function main() {
-  const input = { tier: 'plus', membershipRevision: 7, actionId }
+  const input = {
+    tier: 'plus',
+    billingTerm: 'auto_renew',
+    membershipRevision: 7,
+    actionId,
+  }
   const first = await loaded.exports.startShopBillingCheckout({}, input)
   const second = await loaded.exports.startShopBillingCheckout({}, input)
   assert.deepEqual(second, first)
   assert.equal(customerCalls, 1)
   assert.equal(sessionCalls, 1)
+  assert.equal(priceCalls, 2, 'Price must be retrieved for each Checkout call')
+
+  const oneMonth = {
+    ...input,
+    billingTerm: 'one_month',
+    actionId: '80000000-0000-4000-8000-000000000008',
+  }
+  const oneMonthFirst = await loaded.exports.startShopBillingCheckout({}, oneMonth)
+  const oneMonthRetry = await loaded.exports.startShopBillingCheckout({}, oneMonth)
+  assert.deepEqual(oneMonthRetry, oneMonthFirst)
+  assert.equal(customerCalls, 1, 'One-month reuses the owner-bound Customer')
+  assert.equal(sessionCalls, 2, 'One-month Checkout is idempotent by action ID')
+  assert.equal(priceCalls, 4, 'One-month Price is verified on every request')
+  assert.equal(
+    loaded.exports.checkoutModeForBillingTerm('one_month'),
+    'payment'
+  )
+  assert.equal(
+    loaded.exports.checkoutModeForBillingTerm('auto_renew'),
+    'subscription'
+  )
+  assert.equal(
+    loaded.exports.checkoutSessionPayload(
+      'one_month',
+      'cus_TestOwner',
+      'price_PlusOneMonth',
+      'owner',
+      'http://localhost:3000'
+    ).mode,
+    'payment'
+  )
 
   await assert.rejects(
     () =>
@@ -202,7 +284,7 @@ async function main() {
     (error) => error instanceof Error
   )
   console.log(
-    'PASS Shop Billing Checkout fixtures: server prices, forged fields, revision/owner/database failures, Stripe failure, and idempotent session creation.'
+    'PASS Shop Billing Checkout fixtures: term-specific Test prices/modes, forged fields, revision/owner/database failures, Stripe failure, and idempotent Checkout creation.'
   )
 }
 main().catch((error) => {

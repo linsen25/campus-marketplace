@@ -164,6 +164,13 @@
   line-height: var(--action-line-height);
 }
 
+/* Shop category filter: Clear retains its width; Apply fills the remaining row. */
+.form[aria-label='Shop category filter'] .actions > :global(.shining-button) {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+}
+
 .reset {
   padding: 0;
   border: 0;
@@ -210,3 +217,45 @@
   outline: 2px solid #d5b4f6;
   outline-offset: 2px;
 }
+
+/* Market-only footer: preserve action height, allocate available width 2:3. */
+.form.marketControls .actions {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 16px;
+  padding-inline: 12px;
+}
+.form.marketControls .actions > :global(.shining-button) {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+.form.marketControls .reset {
+  justify-self: center;
+  width: 100%;
+  text-align: center;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.marketControls .field button[role='combobox'] {
+  border-radius: 999px;
+  border-color: var(--color-light-purple-border, #76509266);
+}
+.lightForm .header h2,
+.lightForm .close,
+.lightForm .field,
+.lightForm .places,
+.lightForm .places span,
+.lightForm .reset { color: #18181b; }
+.lightForm .divider { background: #dedee3; }
+.lightForm .close:hover:not(:disabled),
+.lightForm .places span:hover,
+.lightForm .places input:checked + span { background: #f0f0f2; color: #18181b; }
+.lightForm .places span::after { border-color: #18181b; }
+.lightForm .places input:checked + span::after {
+  background: #18181b;
+  color: #fff;
+  border-color: #18181b;
+}
+.lightForm .reset:hover:not(:disabled) { color: #18181b; }
+.lightSelect { --gs-text: #18181b !important; --gs-accent: #18181b !important; }

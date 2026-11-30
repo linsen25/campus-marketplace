@@ -34,6 +34,14 @@ function list(value: unknown): unknown[] {
   if (!Array.isArray(value)) throw unavailable()
   return value
 }
+function publicTags(value: unknown): string[] {
+  if (!Array.isArray(value) || value.length > 3) throw unavailable()
+  return value.map((tag) => {
+    const normalized = text(tag)
+    if (!normalized || Array.from(normalized).length > 20) throw unavailable()
+    return normalized
+  })
+}
 function pageFields(value: RecordValue) {
   if (typeof value.hasNextPage !== 'boolean') throw unavailable()
   return {
@@ -71,6 +79,12 @@ export function shopProjection(input: unknown): ShopPreview {
     shopName: text(s.shopName),
     category: text(s.category),
     description: text(s.description),
+    about: s.about == null ? null : text(s.about),
+    tags: s.tags == null ? [] : publicTags(s.tags),
+    ...(s.memberSince ? { memberSince: text(s.memberSince) } : {}),
+    ...(typeof s.emailVerified === 'boolean'
+      ? { emailVerified: s.emailVerified }
+      : {}),
     badgeTier: s.badgeTier as 'plus' | 'pro',
     ...(s.imageUrl ? { imageUrl: image(s.imageUrl) } : {}),
     ...(s.avatarUrl ? { avatarUrl: image(s.avatarUrl) } : {}),

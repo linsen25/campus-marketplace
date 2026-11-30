@@ -11,6 +11,8 @@ export type OfferTerms = {
   /** Missing only on legacy records; always resolves to uu_pay. */
   paymentMode?: 'external' | 'uu_pay'
   paymentModeVersion?: 1
+  /** Omitted only by legacy external Offers; it is never inferred. */
+  paymentMethod?: 'in_person' | 'interac_etransfer' | 'uu_pay'
   itemAmountCents: number
   currency: 'CAD'
   note: string
@@ -30,6 +32,7 @@ export type OfferTerms = {
   | {
       fulfillment: 'on_campus'
       meetupLocation: string
+      meetingLocationDetail?: string
       scheduledAt: string
       meetupLocationProvider?: 'google'
       meetupPlaceId?: string

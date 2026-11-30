@@ -22,3 +22,8 @@ export function ShopProBadge({ tier = 'pro' }: { tier?: 'plus' | 'pro' }) {
     </span>
   )
 }
+
+/** Plain channel label using the membership badge silhouette, without its tier icon. */
+export function ConversationChannelBadge({ channel }: { channel: 'shop' | 'resale' }) {
+  return <span className={`${styles.badge} ${styles.channel}`} data-channel={channel}>{channel === 'shop' ? 'Shop' : 'Resale'}</span>
+}

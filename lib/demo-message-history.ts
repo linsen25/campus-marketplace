@@ -7,7 +7,10 @@ export const DEMO_CURRENT_USER_ID = 'demo-owner'
 export function createDemoMessageHistory(
   conversation: Conversation
 ): Message[] {
-  const title = conversation.listing.title
+  const title =
+    conversation.subject.kind === 'listing'
+      ? conversation.subject.listing.title
+      : conversation.subject.shop.name
   const other = conversation.person.name.split(' ')[0]
   const entries: Array<[boolean, string]> = [
     [false, `Hi! Thanks for asking about the ${title}.`],

@@ -39,6 +39,35 @@ export async function requestOwnShop(
   return { shop: body, etag: response.headers.get('ETag') }
 }
 
+/** Paid-first-shop provisioning is a separate, server-authorized path. */
+export async function provisionInitialPaidShop(
+  shop: {
+    name: string
+    category: string
+    description: string
+    about?: string | null
+  },
+  actionId: string
+): Promise<ShopProfileResult> {
+  const response = await fetch('/api/shop/provision-initial', {
+    method: 'POST',
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Marketplace-Request': '1',
+    },
+    body: JSON.stringify({ shop, actionId }),
+  })
+  const body = await response.json().catch(() => null)
+  if (!response.ok)
+    throw new ShopProfileError(
+      body?.error || 'Shop setup unavailable. Please retry.',
+      response.status
+    )
+  return { shop: body, etag: null }
+}
+
 export function ownerShopPreview(
   shop: OwnerShop,
   username: string | null
@@ -49,11 +78,13 @@ export function ownerShopPreview(
     shopName: shop.name,
     category: shop.category,
     description: shop.description,
+    about: shop.about,
+    tags: shop.tags,
   }
 }
 
 export function shopIdentityPatch(
-  patch: Partial<ShopIdentity>
+  patch: Partial<ShopIdentity> & { about?: string | null; tags?: string[] }
 ): UpdateShopProfileInput {
   return {
     ...(patch.shopName !== undefined ? { name: patch.shopName } : {}),
@@ -61,5 +92,7 @@ export function shopIdentityPatch(
     ...(patch.description !== undefined
       ? { description: patch.description }
       : {}),
+    ...(patch.about !== undefined ? { about: patch.about } : {}),
+    ...(patch.tags !== undefined ? { tags: patch.tags } : {}),
   }
 }

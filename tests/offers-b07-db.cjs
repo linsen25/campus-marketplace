@@ -93,6 +93,29 @@ async function main() {
     create function realtime.topic() returns text language sql stable as $$select current_setting('realtime.topic',true)$$;
     create function realtime.send(jsonb,text,text,boolean) returns void language sql security definer as $$insert into realtime.messages(payload,event,topic,private) values($1,$2,$3,$4)$$;`)
 
+    // Isolated fixture for the notification worker excluded from this test.
+    // Preserve the signature, security metadata, and fail-closed baseline.
+    sql(`
+      create schema if not exists marketplace_private;
+
+      create function marketplace_private.call_email_worker(
+        p_body jsonb default '{}'::jsonb
+      )
+      returns jsonb
+      language plpgsql
+      security definer
+      set search_path=''
+      as $$
+      begin
+        raise exception 'Notification worker is not configured for this environment.'
+          using errcode='42501';
+      end;
+      $$;
+
+      revoke all on function marketplace_private.call_email_worker(jsonb)
+        from public, anon, authenticated, service_role;
+    `)
+
     for (const file of fs
       .readdirSync('supabase/migrations')
       .filter((f) => f.endsWith('.sql'))

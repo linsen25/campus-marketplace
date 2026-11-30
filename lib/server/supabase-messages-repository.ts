@@ -2,6 +2,7 @@ import { conversationProvenance } from '@/lib/conversation-provenance'
 import { ListingApiError } from '@/lib/listing-validation'
 import { imageSendingEnabled } from '@/lib/server/chat-image-storage'
 import { requireMarketplaceUser } from '@/lib/server/marketplace-auth'
+import { getPublicShopListing } from '@/lib/server/public-shop'
 import {
   signMessageImages,
   imagePresentation,
@@ -15,7 +16,7 @@ import { mapListing } from '@/lib/supabase/listing-mapper'
 import type { ListingRow } from '@/lib/supabase/listing-mapper'
 import type { MarketplaceContext } from '@/lib/supabase/server'
 import { createMarketplaceClient } from '@/lib/supabase/server'
-import type { Conversation } from '@/types/conversation'
+import type { Conversation, ChatShop } from '@/types/conversation'
 import type { Message, TextMessage } from '@/types/message'
 
 export {
@@ -73,17 +74,20 @@ export function conversationCursor(cursor: string): { at: string; id: string } {
 }
 
 type Row = {
+  subject_kind?: 'listing' | 'shop' | null
+  shop_id?: string | null
+  shop_username_snapshot?: string | null
   listing_channel_snapshot?: string | null
   shop_name_snapshot?: string | null
   id: string
   buyer_id: string | null
   seller_id: string | null
   listing_id: string | null
-  listing_origin_id: string
-  listing_title_snapshot: string
-  listing_price_cents_snapshot: number
-  listing_currency_snapshot: 'CAD'
-  listing_category_snapshot: string
+  listing_origin_id: string | null
+  listing_title_snapshot: string | null
+  listing_price_cents_snapshot: number | null
+  listing_currency_snapshot: 'CAD' | null
+  listing_category_snapshot: string | null
   created_at: string
   last_message_at: string | null
   activity_at: string
@@ -126,7 +130,13 @@ export function createSupabaseMessagesRepository(context: MarketplaceContext) {
     if (!authentication) authentication = requireMarketplaceUser(client)
     return authentication
   }
-  async function liveListing(id: string) {
+  async function liveListing(id: string, channel?: string | null) {
+    if (channel === 'shop') {
+      const result = await getPublicShopListing(id)
+      if (result.state === 'unavailable')
+        throw new ListingApiError('This shop is temporarily unavailable.', 503)
+      return result.state === 'available' ? result.listing : null
+    }
     const { data, error } = await client
       .from('listings')
       .select(
@@ -158,7 +168,8 @@ export function createSupabaseMessagesRepository(context: MarketplaceContext) {
   }
   async function dto(source: Row): Promise<Conversation> {
     const user = await actor()
-    const role = source.buyer_id === user.id ? 'buying' : 'selling'
+    const role: Conversation['role'] =
+      source.buyer_id === user.id ? 'buying' : 'selling'
     const counterpart = role === 'buying' ? source.seller_id : source.buyer_id
     const watermark = Number(
       role === 'buying'
@@ -187,13 +198,13 @@ export function createSupabaseMessagesRepository(context: MarketplaceContext) {
         .neq('origin', 'marketplace_auto_reply')
         .neq('sender_id', user.id),
       source.listing_id
-        ? liveListing(source.listing_id)
+        ? liveListing(source.listing_id, source.listing_channel_snapshot)
         : Promise.resolve(null),
     ])
     checked(profile.error)
     checked(latest.error)
     checked(unread.error)
-    return {
+    const base = {
       id: source.id,
       role,
       person: {
@@ -203,23 +214,6 @@ export function createSupabaseMessagesRepository(context: MarketplaceContext) {
           ? { uwoEmailVerified: true }
           : {}),
       },
-      listing: {
-        provenance: conversationProvenance(
-          source.listing_channel_snapshot,
-          source.shop_name_snapshot
-        ),
-        id: source.listing_origin_id,
-        liveId: source.listing_id,
-        title: source.listing_title_snapshot,
-        price: Number(source.listing_price_cents_snapshot),
-        currency: source.listing_currency_snapshot,
-        category: source.listing_category_snapshot,
-        photoUrls: live?.photoUrls || [],
-        availability: !source.listing_id
-          ? 'deleted'
-          : live?.status || 'unavailable',
-        ...(live ? { live } : {}),
-      },
       lastMessage: messagePreview(latest.data?.[0]),
       imageSendingEnabled: imageSendingEnabled(),
       createdAt: source.created_at,
@@ -228,6 +222,57 @@ export function createSupabaseMessagesRepository(context: MarketplaceContext) {
       lastMessageSequence: Number(source.last_message_sequence),
       lastReadSequence: watermark,
       unreadCount: unread.count || 0,
+    }
+    if (source.subject_kind === 'shop') {
+      if (
+        !source.shop_id ||
+        !source.shop_name_snapshot ||
+        !source.shop_username_snapshot
+      )
+        throw new ListingApiError('Shop conversation data is unavailable.', 503)
+      const shop: ChatShop = {
+        id: source.shop_id,
+        name: source.shop_name_snapshot,
+        username: source.shop_username_snapshot,
+        logoUrl: `/api/shop/logo-image/${encodeURIComponent(
+          source.shop_username_snapshot
+        )}`,
+      }
+      return { ...base, subject: { kind: 'shop', shop } }
+    }
+    if (
+      !source.listing_origin_id ||
+      !source.listing_title_snapshot ||
+      source.listing_price_cents_snapshot === null ||
+      !source.listing_currency_snapshot ||
+      !source.listing_category_snapshot
+    )
+      throw new ListingApiError(
+        'Listing conversation data is unavailable.',
+        503
+      )
+    return {
+      ...base,
+      subject: {
+        kind: 'listing',
+        listing: {
+          provenance: conversationProvenance(
+            source.listing_channel_snapshot,
+            source.shop_name_snapshot
+          ),
+          id: source.listing_origin_id,
+          liveId: source.listing_id,
+          title: source.listing_title_snapshot,
+          price: Number(source.listing_price_cents_snapshot),
+          currency: source.listing_currency_snapshot,
+          category: source.listing_category_snapshot,
+          photoUrls: live?.photoUrls || [],
+          availability: !source.listing_id
+            ? 'deleted'
+            : live?.status || 'unavailable',
+          ...(live ? { live } : {}),
+        },
+      },
     }
   }
   async function present(rows: MessageRow[]): Promise<Message[]> {
@@ -362,6 +407,24 @@ export function createSupabaseMessagesRepository(context: MarketplaceContext) {
         {
           p_listing_id: id,
         }
+      )
+      checked(error)
+      return dto(data as Row)
+    },
+    async findOrCreateShop(shopId: unknown) {
+      await actor()
+      const id = messageUuid(shopId)
+      const existing = await client
+        .from('conversations')
+        .select('*')
+        .eq('subject_kind', 'shop')
+        .eq('shop_id', id)
+        .maybeSingle()
+      checked(existing.error)
+      if (existing.data) return dto(existing.data as Row)
+      const { data, error } = await client.rpc(
+        'marketplace_find_or_create_shop_conversation',
+        { p_shop_id: id }
       )
       checked(error)
       return dto(data as Row)

@@ -158,8 +158,8 @@
   width: 100%;
   min-height: 44px;
   border-radius: 999px;
-  border: 1px solid #b995dc4a;
-  background: #18121f;
+  border: 1px solid var(--color-light-purple-border, #76509266);
+  background: transparent;
   color: #f5efff;
   font-size: 14px;
 }
@@ -200,3 +200,5 @@
   font-size: 14px;
   white-space: nowrap;
 }
+
+.shopSelect.shopSelect:hover:not(:disabled) { background: #fff; color: #18181b; }

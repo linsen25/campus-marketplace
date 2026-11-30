@@ -12,6 +12,7 @@ import { ExpenseDialog } from './shop-expense-dialog'
 
 export function RealShopAnalysisView({
   children,
+  analyticsEnabled = true,
 }: {
   children: (state: {
     data: RealShopAnalysis | null
@@ -22,6 +23,8 @@ export function RealShopAnalysisView({
     retry: () => void
     addExpense: () => void
   }) => ReactNode
+  /** Server-derived Shop membership entitlement from the Home shell. */
+  analyticsEnabled?: boolean
 }) {
   const session = useMarketplaceSession()
   return (
@@ -30,6 +33,7 @@ export function RealShopAnalysisView({
       owner={session.loading ? null : session.seller?.id || null}
       sessionLoading={session.loading}
       sessionError={session.error}
+      analyticsEnabled={analyticsEnabled}
     >
       {children}
     </OwnerAnalysis>
@@ -39,11 +43,13 @@ function OwnerAnalysis({
   owner,
   sessionLoading,
   sessionError,
+  analyticsEnabled,
   children,
 }: {
   owner: string | null
   sessionLoading: boolean
   sessionError: string
+  analyticsEnabled: boolean
   children: Parameters<typeof RealShopAnalysisView>[0]['children']
 }) {
   const [range, setRange] = useState<ShopAnalysisRange>('month')
@@ -63,6 +69,14 @@ function OwnerAnalysis({
         loading: false,
         error:
           sessionError || 'Log in with an eligible Shop to view real Analysis.',
+      })
+      return undefined
+    }
+    if (!analyticsEnabled) {
+      setState({
+        data: null,
+        loading: false,
+        error: 'Your current Shop plan does not include Analytics.',
       })
       return undefined
     }
@@ -106,7 +120,15 @@ function OwnerAnalysis({
       active = false
       clearTimeout(timer)
     }
-  }, [owner, range, attempt, retry, sessionLoading, sessionError])
+  }, [
+    analyticsEnabled,
+    owner,
+    range,
+    attempt,
+    retry,
+    sessionLoading,
+    sessionError,
+  ])
   useEffect(() => {
     const refresh = () => {
       setState({ data: null, error: '', loading: true })

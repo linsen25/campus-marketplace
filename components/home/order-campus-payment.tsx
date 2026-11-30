@@ -30,12 +30,14 @@ export function OrderCampusPayment({
   onRefresh,
   onUpdated,
   showDetails = true,
+  disabled = false,
 }: {
   order: FormalOrder
   role: 'buyer' | 'seller'
   onRefresh: () => Promise<void>
   onUpdated: (order: FormalOrder, serverTime: string) => void
   showDetails?: boolean
+  disabled?: boolean
 }) {
   const router = useRouter()
   const capability = useFinancialCapabilities()
@@ -52,7 +54,8 @@ export function OrderCampusPayment({
   const payment = order.campusPayment
   const buyer = role === 'buyer'
   const active = order.lifecycle === 'open'
-  const eligible = active && ['pending', 'failed'].includes(order.paymentStatus)
+  const eligible =
+    !disabled && active && ['pending', 'failed'].includes(order.paymentStatus)
   const method = capability.data?.paymentMethod.status
   const refresh = useCallback(async () => {
     try {
@@ -66,7 +69,7 @@ export function OrderCampusPayment({
     }
   }, [refreshCapabilities, onRefresh])
   const preparePayment = useCallback(async () => {
-    if (busy.current || !buyer || !eligible)
+    if (busy.current || disabled || !buyer || !eligible)
       throw new Error('Payment is not available for this Order.')
     busy.current = true
     setRunning(true)
@@ -114,7 +117,7 @@ export function OrderCampusPayment({
       busy.current = false
       setRunning(false)
     }
-  }, [buyer, eligible, onUpdated, order.id, refresh])
+  }, [buyer, disabled, eligible, onUpdated, order.id, refresh])
   let title = paymentTitles[order.paymentStatus]
   if (!buyer && order.paymentStatus === 'failed')
     title = 'Payment not completed'
@@ -205,7 +208,7 @@ export function OrderCampusPayment({
           </p>
         )}
         {buyer && active && order.paymentStatus === 'processing' && (
-          <CardAction disabled={blocked} onClick={pay}>
+          <CardAction disabled={blocked || disabled} onClick={pay}>
             Refresh payment
           </CardAction>
         )}
@@ -221,7 +224,11 @@ export function OrderCampusPayment({
                 <CardAction onClick={manage}>Payments Settings</CardAction>
               </>
             ) : (
-              <CardAction variant="green" disabled={blocked} onClick={pay}>
+              <CardAction
+                variant="green"
+                disabled={blocked || disabled}
+                onClick={pay}
+              >
                 {order.paymentStatus === 'failed'
                   ? 'Retry payment'
                   : 'Pay by UU'}

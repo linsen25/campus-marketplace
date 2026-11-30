@@ -53,7 +53,7 @@ export const Dropdown = forwardRef<HTMLDivElement, DropdownProps>(
       <div className={classNames('relative group', className)} ref={ref}>
         <Button
           className={classNames(
-            'w-full small-bold flex items-center justify-between px-2 py-1.5 border rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-uranus-base',
+            'w-full small-bold flex items-center justify-between px-2 py-1.5 border rounded-sm transition-colors duration-[160ms] ease-out active:scale-[0.97] motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-uranus-base',
             {
               'bg-brand-black border-neutral-light text-white hover:text-neutral-light':
                 isOpen,

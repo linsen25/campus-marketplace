@@ -14,7 +14,6 @@ export const SHOP_CATEGORIES = [
 export type ShopCategory = typeof SHOP_CATEGORIES[number]
 export const shopDirectorySorts = [
   { value: 'newest', label: 'Newest shops' },
-  { value: 'recommended', label: 'Recommended' },
   { value: 'highest-rated', label: 'Highest Rated' },
   { value: 'best-selling', label: 'Best Selling' },
 ] as const
@@ -50,7 +49,7 @@ export function browseShops<
         (category) => category === shopDirectoryCategory(shop.category)
       )
   )
-  if (query.sort === 'recommended' || query.sort === 'newest') return filtered
+  if (query.sort === 'newest') return filtered
   return filtered.sort((a, b) => {
     const rating =
       Number(b.figures?.rating ?? 0) - Number(a.figures?.rating ?? 0)

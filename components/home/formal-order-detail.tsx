@@ -24,6 +24,8 @@ import { FormalV2OrderDetail } from './formal-v2-order-detail'
 import { OrderCancellation } from './order-cancellation'
 import { OrderCountdown } from './order-countdown'
 import styles from './order-detail-preview.module.css'
+import { OrderHistoryDetail } from './order-history-detail'
+import type { ReviewState } from './order-history-detail'
 import { OrderProgress } from './order-progress'
 import { OrderVisualTerms } from './order-request-preview'
 import profile from './profile.module.css'
@@ -362,15 +364,37 @@ function LegacyFormalOrderDetail({
 export function FormalOrderDetail(
   props: Parameters<typeof LegacyFormalOrderDetail>[0] & {
     onUpdated?: (order: FormalOrder, serverTime: string) => void
+    reviewState?: ReviewState
+    fromActiveWorkspace?: boolean
+    canRate?: boolean
+    autoRate?: boolean
+    onGoToReview?: () => void | Promise<unknown>
+    onRateOpened?: () => void
   }
 ) {
+  const isParticipant =
+    props.userId === props.order.buyerId ||
+    props.userId === props.order.sellerId
+  if (!isParticipant) return <p role="alert">Order not accessible.</p>
+  if (
+    (props.order.lifecycle !== 'open' &&
+      !(props.fromActiveWorkspace && props.order.protocolVersion === 2 &&
+        props.order.lifecycle === 'completed')) ||
+    props.order.paymentStatus === 'refunded'
+  )
+    return (
+      <OrderHistoryDetail
+        order={props.order}
+        mode={props.mode}
+        onBack={props.onBack}
+        userId={props.userId}
+        reviewState={props.reviewState}
+        autoRate={props.autoRate}
+        onRateOpened={props.onRateOpened}
+      />
+    )
   if (props.order.protocolVersion !== 2)
     return <LegacyFormalOrderDetail {...props} />
   const role = props.userId === props.order.buyerId ? 'buyer' : 'seller'
-  if (
-    props.userId !== props.order.buyerId &&
-    props.userId !== props.order.sellerId
-  )
-    return <p role="alert">Order not accessible.</p>
   return <FormalV2OrderDetail {...props} role={role} />
 }

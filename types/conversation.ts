@@ -24,7 +24,14 @@ export type ChatListing = {
   live?: Listing
 }
 
-export type Conversation = {
+export type ChatShop = {
+  id: string
+  name: string
+  username: string
+  logoUrl: string
+}
+
+type ConversationBase = {
   id: string
   role: 'buying' | 'selling'
   person: {
@@ -33,7 +40,6 @@ export type Conversation = {
     avatar?: string
     uwoEmailVerified?: boolean
   }
-  listing: ChatListing
   lastMessage: string
   createdAt: string
   lastMessageAt: string | null
@@ -44,3 +50,13 @@ export type Conversation = {
   time?: string
   imageSendingEnabled?: boolean
 }
+
+export type ListingConversation = ConversationBase & {
+  subject: { kind: 'listing'; listing: ChatListing }
+}
+
+export type ShopConversation = ConversationBase & {
+  subject: { kind: 'shop'; shop: ChatShop }
+}
+
+export type Conversation = ListingConversation | ShopConversation

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 
 import ShiningButton from '@/components/animata/button/shining-button'
 import FluidTabs from '@/components/animata/tabs/fluid-tabs'
+import actionStyles from '@/components/listings/card-actions.module.css'
 import { CardAction } from '@/components/listings/card-actions'
 import { ListingMedia } from '@/components/listings/listing-media'
 import { ActionRow } from '@/components/ui/action-row'
@@ -78,21 +79,39 @@ function NextActions({
     !order.handoffCode
   )
     return (
-      <CardAction variant="blue" onClick={() => onDialog('inspect')}>
-        Confirm item is acceptable
-      </CardAction>
+      <span className={actionStyles.single}>
+        <ShiningButton
+          variant="blue"
+          desktopAppearance={true}
+          onClick={() => onDialog('inspect')}
+        >
+          Confirm item is acceptable
+        </ShiningButton>
+      </span>
     )
   if (order.status === 'paid' && role === 'seller' && shipping)
     return (
-      <CardAction variant="blue" onClick={() => onTab(1)}>
-        {shipping ? 'Add shipment details' : 'Enter Handoff Code'}
-      </CardAction>
+      <span className={actionStyles.single}>
+        <ShiningButton
+          variant="blue"
+          desktopAppearance={true}
+          onClick={() => onTab(1)}
+        >
+          {shipping ? 'Add shipment details' : 'Enter Handoff Code'}
+        </ShiningButton>
+      </span>
     )
   if (order.status === 'delivered' && role === 'buyer')
     return (
-      <CardAction variant="blue" onClick={() => onDialog('receive')}>
-        Confirm received
-      </CardAction>
+      <span className={actionStyles.single}>
+        <ShiningButton
+          variant="blue"
+          desktopAppearance={true}
+          onClick={() => onDialog('receive')}
+        >
+          Confirm received
+        </ShiningButton>
+      </span>
     )
   return null
 }

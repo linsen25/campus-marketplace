@@ -20,8 +20,11 @@
   width: 18px;
   height: 18px;
   border-radius: 999px;
-  background: #15803d;
+  background: var(--color-shop-green, var(--color-shop-green, #008c19));
 }
 .chip svg {
   display: block;
 }
+
+.badge.channel { padding: 2px 8px; color: #fff; background: var(--color-primary-purple, #7c3aed); }
+.badge.channel[data-channel='shop'] { background: var(--color-shop-green, #008c19); }

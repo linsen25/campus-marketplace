@@ -4,7 +4,6 @@ import { useState } from 'react'
 
 import ShiningButton from '@/components/animata/button/shining-button'
 import PricingCard from '@/components/pricing-card'
-import type { DevShopTier } from '@/hooks/use-shop-membership-access'
 import type { ShopMembership } from '@/types/shop-membership'
 
 import styles from './shop-membership-access.module.css'
@@ -16,20 +15,40 @@ export function ShopMembershipAccess({
   status,
   membership,
   error,
-  devSimulationEnabled,
-  userId,
   onRetry,
-  onSimulate,
+  onSetupRequested,
+  onTrialClaimed,
 }: {
   status: 'loading' | 'ready' | 'anonymous' | 'ineligible' | 'error'
   membership: ShopMembership | null
   error: string
-  devSimulationEnabled: boolean
+  shopProfileStatus: 'absent' | 'anonymous' | 'error' | 'loading' | 'ready'
   userId: string | null
   onRetry: () => void
-  onSimulate: (tier: DevShopTier) => void
+  onSetupRequested?: () => void
+  onTrialClaimed?: () => void
 }) {
   const [previewNotice, setPreviewNotice] = useState('')
+
+  const claimTrial = async () => {
+    if (!membership) throw new Error('Checking your Shop Trial eligibility.')
+    const response = await fetch('/api/shop/trial', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Marketplace-Request': '1',
+      },
+      body: JSON.stringify({
+        actionId: crypto.randomUUID(),
+      }),
+    })
+    const body = await response.json().catch(() => null)
+    if (!response.ok || !body || typeof body !== 'object')
+      throw new Error(body?.error || 'Unable to start the Shop Trial.')
+    onTrialClaimed?.()
+    onSetupRequested?.()
+  }
   const trialEligibility =
     status === 'ready' && membership
       ? membership.trialEligible
@@ -114,7 +133,11 @@ export function ShopMembershipAccess({
               trialEligibility={trialEligibility}
               showTrialPreview={developmentTrialPreview}
               trialPreview={developmentTrialPreview}
+              purchaseUnavailable={true}
               onPreviewNotice={setPreviewNotice}
+              onClaimTrial={
+                status === 'ready' && membership ? claimTrial : undefined
+              }
             />
           </div>
           {previewNotice && (
@@ -122,38 +145,7 @@ export function ShopMembershipAccess({
               {previewNotice}
             </p>
           )}
-          {devSimulationEnabled && (
-            <aside
-              className={styles.developer}
-              aria-label="Development-only Shop membership controls"
-            >
-              <span>DEV ONLY</span>
-              <p>
-                Local UI preview only. This never creates a membership, payment,
-                or server entitlement.
-              </p>
-              <div>
-                <ShiningButton
-                  size="compact"
-                  variant="outline"
-                  showArrow={false}
-                  disabled={!userId}
-                  onClick={() => onSimulate('plus')}
-                >
-                  Simulate Plus
-                </ShiningButton>
-                <ShiningButton
-                  size="compact"
-                  variant="outline"
-                  showArrow={false}
-                  disabled={!userId}
-                  onClick={() => onSimulate('pro')}
-                >
-                  Simulate Pro
-                </ShiningButton>
-              </div>
-            </aside>
-          )}
+
         </aside>
       </div>
       <footer className={styles.footer}>

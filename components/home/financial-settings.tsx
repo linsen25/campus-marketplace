@@ -99,11 +99,13 @@ export function FinancialCapabilitySection({
   status,
   summary,
   action,
+  showAction = true,
 }: {
   capability: Capability
   status: keyof typeof labels
   summary?: string
   action: SetupAction
+  showAction?: boolean
 }) {
   const ready = status === 'set' || status === 'ready'
   const attention = status === 'needs_attention'
@@ -146,12 +148,14 @@ export function FinancialCapabilitySection({
           {state.label}
         </ProfileStatus>
       </div>
-      <CapabilityAction
-        configured={ready && !attention}
-        failed={failed}
-        pending={action.pending}
-        onClick={handleStart}
-      />
+      {showAction && (
+        <CapabilityAction
+          configured={ready && !attention}
+          failed={failed}
+          pending={action.pending}
+          onClick={handleStart}
+        />
+      )}
     </section>
   )
 }
@@ -277,7 +281,7 @@ function InteracReceivingEmail({
             <ProfileStatus tone={status.tone}>{status.label}</ProfileStatus>
           )}
         </div>
-        {loading ? (
+        {settings && (loading ? (
           <Skeleton className={styles.actionSkeleton} />
         ) : (
           <span className={financialStyles.setupAction}>
@@ -302,7 +306,7 @@ function InteracReceivingEmail({
                 : 'Set up'}
             </ShiningButton>
           </span>
-        )}
+        ))}
       </section>
       <AnimatePresence>
         {open && (
@@ -659,6 +663,7 @@ export function FinancialSettings({
               capability={capability}
               status={value?.status || 'unset'}
               summary={settings ? summary : undefined}
+              showAction={settings}
               action={{
                 onStart: () => {
                   if (!settings) {

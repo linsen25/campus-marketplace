@@ -64,7 +64,11 @@ export function OfferTimelineCard({
           aria-label={`View ${direction} Offer details`}
           onClick={onOpen}
         >
-          <ChevronRight size={18} aria-hidden="true" />
+          <ChevronRight
+            size={18}
+            aria-hidden="true"
+            style={own ? { transform: 'rotate(180deg)' } : undefined}
+          />
         </button>
       </div>
       <span

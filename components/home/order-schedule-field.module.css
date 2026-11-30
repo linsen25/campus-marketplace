@@ -5,7 +5,7 @@
   gap: 12px;
   width: 100%;
   padding: 12px 14px;
-  border: 1px solid #766183;
+  border: 1px solid var(--color-light-purple-border, #76509266);
   border-radius: 10px;
   background: #201729;
   color: #f5f3f7;
@@ -66,3 +66,9 @@
     --rdp-animation_duration: 0s;
   }
 }
+
+:global([data-offer-editor]) .calendar { background: #fff; color: #18181b; border-color: #d4d4d8; color-scheme: light; }
+:global([data-offer-editor]) .calendar :global(.rdp-root) { --rdp-accent-color: #18181b; --rdp-accent-background-color: #f4f4f5; }
+:global([data-offer-editor]) .calendar :global(.rdp-day_button):hover:not(:disabled) { background: #f4f4f5; }
+:global([data-offer-editor]) .calendar :global(.rdp-selected) :global(.rdp-day_button) { background: #18181b; color: #fff; }
+

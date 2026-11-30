@@ -1,9 +1,11 @@
 import { Check, ShoppingBag, Star } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import styles from '@/components/listings/welcome-demo-cards.module.css'
 import PulseHeart from '@/components/react-bits/pulse-heart'
 import { UserAvatar } from '@/components/ui/user-avatar'
+import { ShopProBadge } from './shop-pro-badge'
 
 import compactStyles from './shop-card-presentation.module.css'
 
@@ -11,8 +13,15 @@ export type ShopCardVisual = {
   name: string
   tagline: string
   image?: string
+  fallbackImage?: string
   imageAlt?: string
   verified?: boolean
+  /** Only values supported by the public Shop projection; never infer UWO identity. */
+  emailVerified?: boolean
+  uwoVerified?: boolean
+  membershipTier?: 'plus' | 'pro' | null
+  /** Preview-only 5 stars; real stores must not be assigned a fake rating. */
+  ratingDisplay?: 'preview-five' | 'new'
   figures?: { rating: string; reviews: number; sold: number }
 }
 
@@ -40,6 +49,9 @@ export function ShopCardPresentation({
   welcome?: boolean
   demo?: boolean
 }) {
+  const [imageFailed, setImageFailed] = useState(false)
+  useEffect(() => setImageFailed(false), [shop.image, shop.fallbackImage])
+  const image = imageFailed ? shop.fallbackImage : shop.image
   return (
     <article
       className={`${styles.shopCard} ${compact ? compactStyles.compact : ''}`}
@@ -48,13 +60,14 @@ export function ShopCardPresentation({
       data-welcome-shop-card={welcome ? 'true' : undefined}
     >
       <div className={styles.shopMedia}>
-        {shop.image ? (
+        {image ? (
           // eslint-disable-next-line @next/next/no-img-element -- Reuse the approved image presentation and local demo assets.
           <img
-            src={shop.image}
+            src={image}
             alt={shop.imageAlt ?? shop.name}
             loading="lazy"
             draggable={false}
+            onError={() => setImageFailed(true)}
           />
         ) : (
           <UserAvatar username={shop.name} className={compactStyles.fallback} />
@@ -93,6 +106,40 @@ export function ShopCardPresentation({
           <h3>{shop.name}</h3>
           <p className={styles.tagline}>{shop.tagline}</p>
         </div>
+        {(shop.emailVerified || shop.uwoVerified || shop.membershipTier) && (
+          <div className={compactStyles.trustRow}>
+            {shop.emailVerified && (
+              <span className={compactStyles.emailBadge}>Email Verified</span>
+            )}
+            {shop.uwoVerified && (
+              <span className={compactStyles.uwoBadge}>UWO Verified</span>
+            )}
+            {shop.membershipTier && (
+              <ShopProBadge tier={shop.membershipTier} />
+            )}
+          </div>
+        )}
+        {shop.ratingDisplay && (
+          <div className={compactStyles.ratingRow}>
+            {shop.ratingDisplay === 'preview-five' ? (
+              <>
+                <span className={compactStyles.fiveStars} aria-hidden="true">
+                  {Array.from({ length: 5 }, (_, index) => (
+                    <Star key={index} size={14} fill="currentColor" />
+                  ))}
+                </span>
+                <strong>5.0</strong>
+                <span className={compactStyles.previewNote}>Preview only</span>
+              </>
+            ) : (
+              <>
+                <Star size={16} fill="currentColor" aria-hidden="true" />
+                <strong>New</strong>
+                <span className={compactStyles.emptyNote}>No reviews yet</span>
+              </>
+            )}
+          </div>
+        )}
         {shop.verified && (
           <p className={styles.verified}>
             <span className={styles.shopVerifiedMark} aria-hidden="true">

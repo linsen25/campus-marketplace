@@ -1,7 +1,8 @@
+
+import { X } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import ShiningButton from '@/components/animata/button/shining-button'
-import { ActionRow } from '@/components/ui/action-row'
 import { ConfirmationDialog } from '@/components/ui/confirmation-dialog'
 import { FadingDialog } from '@/components/ui/fading-dialog'
 
@@ -55,6 +56,7 @@ export function ListingConfirmation({
       />
     )
   }
+
   return (
     <FadingDialog
       className={styles.confirmation}
@@ -63,46 +65,41 @@ export function ListingConfirmation({
         if (!busy) onCancel()
       }}
     >
+      <button
+        type="button"
+        className={styles.confirmationClose}
+        aria-label="Cancel and return to editing"
+        disabled={busy}
+        onClick={onCancel}
+      >
+        <X size={20} aria-hidden={true} />
+      </button>
+
       <h3>{title}</h3>
       <p>{children}</p>
       {error && <p role="alert">{error}</p>}
 
-      <ActionRow three={true}>
-        <span>
-          <ShiningButton
-            variant="purple"
-            showArrow={false}
-            disabled={busy}
-            onClick={onCancel}
-          >
-            Cancel
-          </ShiningButton>
-        </span>
+      <div className={styles.confirmationActions}>
+        <ShiningButton
+          variant="red"
+          showArrow={false}
+          disabled={busy}
+          loading={false}
+          onClick={onConfirm}
+        >
+          {confirm}
+        </ShiningButton>
 
-        <span>
-          <ShiningButton
-            variant="red"
-            showArrow={false}
-            disabled={busy}
-            loading={false}
-            onClick={onConfirm}
-          >
-            {confirm}
-          </ShiningButton>
-        </span>
-
-        <span>
-          <ShiningButton
-            variant="green"
-            showArrow={false}
-            disabled={busy || saveDisabled}
-            loading={busy}
-            onClick={onSave}
-          >
-            Save
-          </ShiningButton>
-        </span>
-      </ActionRow>
+        <ShiningButton
+          variant="purple"
+          showArrow={false}
+          disabled={busy || saveDisabled}
+          loading={busy}
+          onClick={onSave}
+        >
+          Save
+        </ShiningButton>
+      </div>
     </FadingDialog>
   )
 }

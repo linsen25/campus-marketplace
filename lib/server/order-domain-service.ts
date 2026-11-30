@@ -5,19 +5,61 @@ import {
   requireFinancialEnvironment,
 } from '@/lib/server/financial-capabilities-service'
 import { HandoffApiError, handoffRpcError } from '@/lib/server/handoff-error'
+import { configuredUuProjectRef } from '@/lib/marketplace-test-environment'
 import { requireMarketplaceUser } from '@/lib/server/marketplace-auth'
 import { messageUuid } from '@/lib/server/messages-environment'
+import { signOrderSnapshotMedia } from '@/lib/server/order-snapshot-media'
 import { createMarketplaceClient } from '@/lib/supabase/server'
 import type { MarketplaceContext } from '@/lib/supabase/server'
 
 export function createOrderDomainService(context: MarketplaceContext) {
   requireFinancialEnvironment()
   const client = createMarketplaceClient(context)
+  async function diagnoseHandoffPermission(
+    orderId: string,
+    userId: string,
+    pgCode: string | undefined
+  ) {
+    // Local-only, redacted diagnostics for a permission failure that the
+    // database deliberately does not expose to the browser. Never log IDs,
+    // cookies, credentials, request bodies, or database error text.
+    if (process.env.NODE_ENV === 'production') return
+    let sellerMatches: boolean | null = null
+    try {
+      const { data, error } = await client.rpc('marketplace_order_detail', {
+        p_order_id: orderId,
+      })
+      const sellerId = (data as { order?: { seller_id?: unknown } } | null)
+        ?.order?.seller_id
+      if (!error && typeof sellerId === 'string')
+        sellerMatches = sellerId === userId
+    } catch {
+      // The original permission error is authoritative; diagnostics are best
+      // effort and must never replace it.
+    }
+    console.warn('[UU-HANDOFF-403-DIAG]', {
+      stage: 'rpc',
+      operation: 'handoff',
+      pgCode: pgCode || null,
+      errorCategory: 'rpc_permission',
+      sessionPresent: true,
+      sellerMatches,
+      projectMatches: configuredUuProjectRef() !== null,
+    })
+  }
   async function call(name: string, params: Record<string, unknown>) {
-    await requireMarketplaceUser(client)
+    const user = await requireMarketplaceUser(client)
     const { data, error } = await client.rpc(name, params)
     if (error) {
-      if (name === 'marketplace_verify_handoff') throw handoffRpcError(error)
+      if (name === 'marketplace_verify_handoff') {
+        if (error.code === '42501')
+          await diagnoseHandoffPermission(
+            String(params.p_order_id),
+            user.id,
+            error.code
+          )
+        throw handoffRpcError(error)
+      }
       let status = 503
       if (error.code === '42501') status = 403
       else if (error.code === '23505') status = 409
@@ -34,6 +76,8 @@ export function createOrderDomainService(context: MarketplaceContext) {
   }
   return {
     read(id: unknown, resource: string) {
+      if (resource === 'snapshot-media')
+        return signOrderSnapshotMedia(client, messageUuid(id))
       const names: Record<string, string> = {
         economics: 'marketplace_order_economics',
         checkout: 'marketplace_delivery_checkout',
@@ -42,6 +86,8 @@ export function createOrderDomainService(context: MarketplaceContext) {
         courier: 'marketplace_courier_state',
         cancellation: 'marketplace_order_cancellation_state',
         agreement: 'marketplace_order_agreement',
+        interac: 'marketplace_interac_payment_state',
+        'interac-email': 'marketplace_get_order_interac_email',
       }
       if (!names[resource]) throw new ListingApiError('Not found.', 404)
       return call(names[resource], { p_order_id: messageUuid(id) })
@@ -52,6 +98,14 @@ export function createOrderDomainService(context: MarketplaceContext) {
         'confirm-exchange': {
           name: 'marketplace_confirm_external_exchange',
           fields: ['clientActionId'],
+        },
+        'report-interac-payment': {
+          name: 'marketplace_report_interac_payment',
+          fields: ['reference'],
+        },
+        'confirm-interac-receipt': {
+          name: 'marketplace_confirm_interac_receipt',
+          fields: [],
         },
         'dispute-exchange': {
           name: 'marketplace_dispute_external_exchange',
@@ -126,6 +180,7 @@ export function createOrderDomainService(context: MarketplaceContext) {
         response: 'p_response',
         carrierLabel: 'p_carrier_label',
         trackingReference: 'p_tracking_reference',
+        reference: 'p_reference',
       }
       for (const field of definition.fields)
         params[mapping[field]] =

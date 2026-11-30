@@ -93,6 +93,8 @@ export function databaseError(
     throw new ListingApiError(error.message, 409)
   if (error.message === 'Shop publishing requires an operating membership.')
     throw new ListingApiError(error.message, 403)
+  if (error.message?.startsWith('Resale editing is '))
+    throw new ListingApiError(error.message, 409)
   if (error.code === '42501')
     throw new ListingApiError(
       'You do not have permission to change this listing.',
@@ -546,8 +548,10 @@ export function createSupabaseListingsRepository(context: MarketplaceContext) {
         listings.map((listing) => withOwnerShopIdentity(listing, user.id))
       )
     },
-    async createListing(input: CreateListingInput) {
+    async createListing(input: CreateListingInput, importActionId?: string) {
       await requireMarketplaceUser(client)
+      if (importActionId && !uuid.test(importActionId))
+        throw new ListingApiError('A valid import action ID is required.')
       const validated = validateListingInput(input)
       await assertMeetingPlaceSelection(
         validated.preferredFulfillment ?? 'ON_CAMPUS',
@@ -556,9 +560,21 @@ export function createSupabaseListingsRepository(context: MarketplaceContext) {
       )
       if (validated.photoUrls.length)
         throw new ListingApiError('Upload images after creating the listing.')
+      if (importActionId) {
+        const { data: existing, error: existingError } = await client
+          .from('listings')
+          .select<string, ListingRow>(selection)
+          .eq('import_action_id', importActionId)
+          .maybeSingle()
+        databaseError(existingError)
+        if (existing) return toListing(existing)
+      }
       const { data, error } = await client
         .from('listings')
-        .insert(fields(validated))
+        .insert({
+          ...fields(validated),
+          ...(importActionId && { import_action_id: importActionId }),
+        })
         .select<string, ListingRow>(selection)
         .single()
       databaseError(error)

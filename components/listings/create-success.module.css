@@ -8,7 +8,7 @@
 }
 
 .createButton.createButton {
-  --surface: #166534;
+  --surface: var(--color-shop-green, #008c19);
 }
 
 .layer {

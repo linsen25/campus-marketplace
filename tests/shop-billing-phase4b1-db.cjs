@@ -142,6 +142,7 @@ async function main() {
       select public.p4b_assert((public.marketplace_shop_membership()->>'status')='suspended','public projection uses provider-aware evaluator');
       reset role;
       select public.p4b_assert((marketplace_private.shop_entitlements('10000000-0000-4000-8000-000000000003','2027-03-02T00:00:00Z')->>'status')='suspended','period-end cancellation has no Grace');
+      select public.p4b_assert((marketplace_private.shop_entitlements('10000000-0000-4000-8000-000000000003','2027-03-02T00:00:00Z')->>'reason')='provider_coverage_ended','expired Provider coverage remains a safe read projection');
 
       update marketplace_private.shop_billing_subscriptions set status='past_due',provider_updated_at='2027-03-01T00:00:00Z' where id='60000000-0000-4000-8000-000000000003';
       set role service_role;

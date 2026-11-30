@@ -28,6 +28,14 @@ const migration = fs.readFileSync(
   'supabase/migrations/202610120002_offer_final_terms.sql',
   'utf8'
 )
+const zeroPriceMigration = fs.readFileSync(
+  'supabase/migrations/20261121120000_zero_price_offer_submission.sql',
+  'utf8'
+)
+const paymentMethodMigration = fs.readFileSync(
+  'supabase/migrations/20261121170000_offer_payment_method_and_private_price_acceptance.sql',
+  'utf8'
+)
 assert(
   !/update public.listings|insert into public.orders|marketplace_accept_offer|request_expires_at|interval '30 minutes'/i.test(
     migration
@@ -37,15 +45,39 @@ assert(migration.includes('validate_offer_terms'))
 assert(migration.includes('p_terms,l.updated_at'))
 assert(migration.includes('digest:=encode(sha256'))
 assert(migration.includes('require_seller_payout_ready'))
+assert(zeroPriceMigration.includes('amount<0'))
+assert(zeroPriceMigration.includes('l.price_cents=0 and amount<>0'))
+assert(
+  zeroPriceMigration.includes(
+    "marketplace_private.payment_mode(p_terms)<>'external'"
+  )
+)
+assert(zeroPriceMigration.includes('amount>l.price_cents'))
+assert(paymentMethodMigration.includes("'payment_method'"))
+assert(paymentMethodMigration.includes("'in_person','interac_etransfer'"))
+assert(!paymentMethodMigration.includes("return 'asking_price_lower'"))
 assert(
   migration.indexOf('if found then') <
     migration.indexOf('validate_offer_terms(p_terms,t)')
 )
 const ui = fs.readFileSync('components/home/offer-ui.tsx', 'utf8')
+const editor = fs.readFileSync('components/home/offer-editor.tsx', 'utf8')
+const offersService = fs.readFileSync('lib/server/offers-service.ts', 'utf8')
 assert(!/Shipping cost pending|paymentMethod|protectionExpires/.test(ui))
-assert(ui.includes('profile.segment'))
 assert(ui.includes('FadingDialog'))
-assert(ui.includes('OrderScheduleField'))
+assert(editor.includes('OrderScheduleField'))
+assert(editor.includes('parseOfferAmount(price, true)'))
+assert(
+  editor.includes(
+    'CA$0.00 Offers require Meeting and an offline payment method.'
+  )
+)
+assert(
+  editor.includes(
+    'CA$0.00 Offers require Meeting and an offline payment method.'
+  )
+)
+assert(offersService.includes('Number(v.item_amount_cents) < 0'))
 console.log(
   'PASS integer cents/zero/precision/limits, final term authority/no Accept/Order/inventory/timer, idempotent replay precedes schedule revalidation, shared controls (C2 Accept UI separately qualified)'
 )

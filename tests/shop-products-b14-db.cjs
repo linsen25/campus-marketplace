@@ -1,5 +1,6 @@
 // Isolated native PostgreSQL, loopback only, no env files/Supabase CLI.
 const fs = require('node:fs')
+const os = require('node:os')
 const path = require('node:path')
 const net = require('node:net')
 const assert = require('node:assert/strict')
@@ -24,6 +25,30 @@ function run(name, args, input) {
   assert.equal(r.status, 0, `${name}: ${r.stderr || r.error?.message}`)
   return r.stdout
 }
+function startNativePostgres(data, port) {
+  const child = spawn(
+    bin('postgres'),
+    ['-D', data, '-h', '127.0.0.1', '-p', String(port)],
+    { env, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] }
+  )
+  let stderr = ''
+  child.stderr.on('data', (chunk) => (stderr += chunk))
+  return new Promise((resolve, reject) => {
+    const deadline = Date.now() + 30000
+    const check = () => {
+      const probe = spawnSync(
+        bin('psql'),
+        ['-X', '-At', '-h', '127.0.0.1', '-p', String(port), '-U', 'offers_test', '-d', 'postgres', '-c', 'select 1'],
+        { env, windowsHide: true, encoding: 'utf8' }
+      )
+      if (probe.status === 0) return resolve(child)
+      if (child.exitCode !== null || Date.now() >= deadline)
+        return reject(Error(stderr || probe.stderr || 'postgres did not start'))
+      setTimeout(check, 50)
+    }
+    check()
+  })
+}
 async function main() {
   const port = await new Promise((resolve) => {
     const s = net.createServer()
@@ -32,11 +57,9 @@ async function main() {
       s.close(() => resolve(p))
     })
   })
-  const folder = fs.mkdtempSync(
-    path.resolve('tests/artifacts/shop-products-b14-db-')
-  )
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'uu-v1-shop-products-b14-db-'))
   const data = path.join(folder, 'data')
-  let started = false
+  let postgres = null
   try {
     run('initdb', [
       '-D',
@@ -47,17 +70,7 @@ async function main() {
       '--no-locale',
       '--encoding=UTF8',
     ])
-    run('pg_ctl', [
-      '-D',
-      data,
-      '-l',
-      path.join(folder, 'postgres.log'),
-      '-o',
-      `-h 127.0.0.1 -p ${port}`,
-      '-w',
-      'start',
-    ])
-    started = true
+    postgres = await startNativePostgres(data, port)
     const sql = (text) =>
       run(
         'psql',
@@ -103,6 +116,10 @@ async function main() {
       .readdirSync('supabase/migrations')
       .filter((f) => f.endsWith('.sql'))
       .sort()) {
+      // B14 validates the pre-provider Shop product contract. Later
+      // provider, billing, import and reconciliation domains are covered by
+      // their own isolation tests and depend on B12 being installed first.
+      if (file >= '20261023015435') continue
       if (
         [
           '202610130007_staging_due_work_schedule.sql',
@@ -332,7 +349,7 @@ async function main() {
       'PASS B14 actual PostgreSQL: ownership, quota/tier/Grace/Trial/Suspended, downgrade retention, authenticated media/CRUD, historical Order completion/snapshots, new transaction denial, same-ID retries; observed last-slot, duplicate-finalize, downgrade and real Grace-expiry lock races'
     )
   } finally {
-    if (started) run('pg_ctl', ['-D', data, '-m', 'fast', '-w', 'stop'])
+    if (postgres && postgres.exitCode === null) postgres.kill()
   }
 }
 main().catch((e) => {

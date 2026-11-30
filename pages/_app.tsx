@@ -30,6 +30,8 @@ import { scrollToTop } from '@/utils/scrollToTop'
 import '@daypicker/react/style.css'
 // eslint-disable-next-line import/extensions, import/no-unresolved -- Package CSS export is resolved by Next webpack; legacy ESLint cannot resolve it.
 import '@ncdai/react-wheel-picker/style.css'
+// Pages Router requires third-party global CSS to be imported from _app.
+import 'react-advanced-rating/styles.css'
 import '@/styles/_index.css'
 import '@/styles/desktop-app-tokens.css'
 import '@/components/ui/GradientWaves.css'
@@ -77,15 +79,16 @@ function MarketplaceApp({ Component, pageProps, router }: AppProps) {
       <MarketplaceContent>
         {router.pathname !== '/' &&
           router.pathname !== '/listings' &&
-          router.pathname !== '/home' && <MarketplaceHeader />}
+          router.pathname !== '/home' &&
+          router.pathname !== '/shop/[username]' && <MarketplaceHeader />}
 
         <AnimatePresence exitBeforeEnter={true} onExitComplete={scrollToTop}>
           <Component {...pageProps} key={router.route} />
         </AnimatePresence>
 
-        {router.pathname !== '/' && router.pathname !== '/home' && (
-          <MarketplaceFooter />
-        )}
+        {router.pathname !== '/' &&
+          router.pathname !== '/home' &&
+          router.pathname !== '/shop/[username]' && <MarketplaceFooter />}
       </MarketplaceContent>
 
       <Loader

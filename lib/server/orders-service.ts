@@ -9,6 +9,11 @@ import {
 } from '@/lib/server/financial-capabilities-service'
 import { requireMarketplaceUser } from '@/lib/server/marketplace-auth'
 import { messageUuid } from '@/lib/server/messages-environment'
+import {
+  withOrderHistoryAndReceipt,
+  withTrustedOrderHistory,
+} from '@/lib/order-history-receipt'
+import type { TrustedOrderHistoryFact } from '@/lib/order-history-receipt'
 import { mapTerms } from '@/lib/server/offers-service'
 import {
   mapRequest,
@@ -71,6 +76,31 @@ type OrderRow = {
   cancel_reason_label_snapshot?: string
   cancel_note?: string
 }
+
+function trustedHistoryFacts(value: unknown): TrustedOrderHistoryFact[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((fact) => {
+    if (!fact || typeof fact !== 'object') return []
+    const raw = fact as Record<string, unknown>
+    const actorRole = raw.actorRole
+    if (
+      typeof raw.id !== 'string' ||
+      !raw.id ||
+      typeof raw.eventType !== 'string' ||
+      (typeof raw.occurredAt !== 'string' && raw.occurredAt !== null) ||
+      !['buyer', 'seller', 'system', null].includes(actorRole as null)
+    )
+      return []
+    return [
+      {
+        id: raw.id,
+        eventType: raw.eventType,
+        occurredAt: raw.occurredAt,
+        actorRole: actorRole as TrustedOrderHistoryFact['actorRole'],
+      },
+    ]
+  })
+}
 function mapListingProvenance(
   row: OrderRow
 ): NonNullable<FormalOrder['listingProvenance']> {
@@ -85,7 +115,7 @@ function mapListingProvenance(
   return { channel: 'shop', shopName }
 }
 export function mapOrder(row: OrderRow): FormalOrder {
-  return {
+  return withOrderHistoryAndReceipt({
     listingProvenance: mapListingProvenance(row),
     id: row.id,
     requestId: row.request_id,
@@ -171,36 +201,53 @@ export function mapOrder(row: OrderRow): FormalOrder {
           note: row.cancel_note || '',
         }
       : null,
-  }
+  })
 }
 export function createOrdersService(context: MarketplaceContext) {
   requireOrderRequestEnvironment()
   const client = createMarketplaceClient(context)
+  function throwRpcError(
+    name: string,
+    error: { code?: string; message?: string }
+  ): never {
+    if (error.code === 'P0001' && error.message === sellerPayoutNotReady)
+      throw new SellerPayoutNotReadyError()
+    const statuses: Record<string, number> = {
+      '42501': 403,
+      '23505': 409,
+      '23514': 400,
+      '22P02': 400,
+    }
+    const messages: Record<number, string> = {
+      403: 'Order not accessible.',
+      409: 'Request or inventory changed. Refresh and review the current state.',
+    }
+    const status =
+      name === 'marketplace_order_meetup_action' &&
+      ['22007', '22008'].includes(error.code || '')
+        ? 400
+        : statuses[error.code || ''] || 503
+    const message = messages[status] || 'Unable to complete Order operation.'
+    throw new ListingApiError(message, status)
+  }
   async function call(name: string, params: Record<string, unknown>) {
     await requireMarketplaceUser(client)
     const { data, error } = await client.rpc(name, params)
-    if (error) {
-      if (error.code === 'P0001' && error.message === sellerPayoutNotReady)
-        throw new SellerPayoutNotReadyError()
-      const statuses: Record<string, number> = {
-        '42501': 403,
-        '23505': 409,
-        '23514': 400,
-        '22P02': 400,
-      }
-      const messages: Record<number, string> = {
-        403: 'Order not accessible.',
-        409: 'Request or inventory changed. Refresh and review the current state.',
-      }
-      const status =
-        name === 'marketplace_order_meetup_action' &&
-        ['22007', '22008'].includes(error.code)
-          ? 400
-          : statuses[error.code] || 503
-      const message = messages[status] || 'Unable to complete Order operation.'
-      throw new ListingApiError(message, status)
-    }
+    if (error) throwRpcError(name, error)
     return data
+  }
+  async function trustedHistory(orderId: string) {
+    await requireMarketplaceUser(client)
+    const { data, error } = await client.rpc('marketplace_order_history_events', {
+      p_order_id: orderId,
+    })
+    // History facts are an additive read model introduced by a forward
+    // migration. Do not turn a participant's entire pre-deployment workspace
+    // into a 503: retain the older, persisted Order facts only. Every other
+    // database error remains visible to the API caller.
+    if (error?.code === 'PGRST202') return []
+    if (error) throwRpcError('marketplace_order_history_events', error)
+    return trustedHistoryFacts(data?.events)
   }
   async function present(row: OrderRow) {
     const order = mapOrder(row)
@@ -257,7 +304,13 @@ export function createOrdersService(context: MarketplaceContext) {
         ),
       }
     }
-    return order
+    const projected = withOrderHistoryAndReceipt(order)
+    if (
+      projected.lifecycle === 'open' &&
+      projected.paymentStatus !== 'refunded'
+    )
+      return projected
+    return withTrustedOrderHistory(projected, await trustedHistory(projected.id))
   }
   return {
     async campusAction(
@@ -279,7 +332,7 @@ export function createOrdersService(context: MarketplaceContext) {
       const data = await call(
         action === 'inspection'
           ? 'marketplace_confirm_campus_inspection'
-          : 'marketplace_start_campus_payment',
+          : 'marketplace_start_order_payment',
         {
           p_order_id: orderId,
           p_client_action_id: messageUuid(body.clientActionId),

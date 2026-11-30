@@ -77,9 +77,10 @@ export async function uwoVerificationStatus(context: MarketplaceContext) {
   const { data: auth, error } = await client.auth.getUser()
   if (error || !auth.user)
     throw new ListingApiError('Log in to manage UWO verification.', 401)
-  const { data, error: rpcError } = await adminClient()
-    .schema('marketplace_private')
-    .rpc('is_uwo_email_verified', { p_user_id: auth.user.id })
+  const { data, error: rpcError } = await adminClient().rpc(
+    'marketplace_uwo_verification_status',
+    { p_user_id: auth.user.id }
+  )
   if (rpcError)
     throw new ListingApiError(
       'UWO verification is temporarily unavailable.',
@@ -100,14 +101,15 @@ export async function sendUwoVerification(
     throw new ListingApiError('Enter a valid UWO email address.')
   const normalized = email.trim().toLowerCase()
   const code = String(randomInt(100000, 1000000))
-  const { data: admitted, error: rpcError } = await adminClient()
-    .schema('marketplace_private')
-    .rpc('begin_uwo_email_verification', {
+  const { data: admitted, error: rpcError } = await adminClient().rpc(
+    'marketplace_uwo_verification_begin',
+    {
       p_user_id: auth.user.id,
       p_uwo_email: normalized,
       p_code_hash: codeHash(code),
       p_expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
-    })
+    }
+  )
   if (rpcError) {
     if (rpcError.code === '23505')
       throw new ListingApiError(
@@ -143,12 +145,13 @@ export async function completeUwoVerification(
     throw new ListingApiError('Log in to manage UWO verification.', 401)
   if (typeof value !== 'string' || !/^\d{6}$/.test(value))
     throw new ListingApiError('Enter the six-digit verification code.')
-  const { data, error: rpcError } = await adminClient()
-    .schema('marketplace_private')
-    .rpc('complete_uwo_email_verification', {
+  const { data, error: rpcError } = await adminClient().rpc(
+    'marketplace_uwo_verification_complete',
+    {
       p_user_id: auth.user.id,
       p_code_hash: codeHash(value),
-    })
+    }
+  )
   if (rpcError)
     throw new ListingApiError(
       'UWO verification is temporarily unavailable.',

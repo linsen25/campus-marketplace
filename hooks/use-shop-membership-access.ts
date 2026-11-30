@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { useMarketplaceSession } from '@/components/listings/marketplace-session'
+import { useOwnShopProfile } from '@/hooks/use-own-shop-profile'
 import type { ShopMembership } from '@/types/shop-membership'
-
-export type DevShopTier = 'plus' | 'pro'
-type Simulation = { tier: DevShopTier; startedAt: string }
 
 type MembershipState =
   | { status: 'loading'; membership: null; error: '' }
@@ -20,7 +18,6 @@ const empty: MembershipState = {
   membership: null,
   error: '',
 }
-const devOnly = process.env.NODE_ENV === 'development'
 
 class ShopMembershipRequestError extends Error {
   constructor(message: string, readonly status: number) {
@@ -44,47 +41,16 @@ async function readMembership(): Promise<ShopMembership> {
   return body as ShopMembership
 }
 
-function storageKey(userId: string) {
-  return `uu-v1:dev-shop-membership:${userId}`
-}
-
-function readSimulation(userId: string): Simulation | null {
-  if (!devOnly || typeof window === 'undefined') return null
-  try {
-    const value = window.localStorage.getItem(storageKey(userId))
-    if (value === 'plus' || value === 'pro')
-      return { tier: value, startedAt: new Date().toISOString() }
-    const parsed: unknown = value ? JSON.parse(value) : null
-    if (
-      parsed &&
-      typeof parsed === 'object' &&
-      ((parsed as Simulation).tier === 'plus' ||
-        (parsed as Simulation).tier === 'pro') &&
-      typeof (parsed as Simulation).startedAt === 'string'
-    )
-      return parsed as Simulation
-    return null
-  } catch {
-    return null
-  }
-}
-
-/**
- * Reads the server's membership projection without granting authority. A
- * development-only localStorage value may unlock presentation-only Shop demo
- * routes for the signed-in user; it never reaches an API, database, or payment
- * provider and cannot make a protected server action succeed.
- */
+/** Real Shop Membership access comes from server projections only. */
 export function useShopMembershipAccess() {
   const { seller, loading: sessionLoading } = useMarketplaceSession()
+  // A Shop can only be created through the approved-owner RPC. Its owner
+  // profile is therefore a server-derived Free Beta access signal, never a
+  // client-side replacement for membership or Shop approval.
+  const ownShop = useOwnShopProfile(!sessionLoading)
   const userId = seller?.id ?? null
   const [state, setState] = useState<MembershipState>(empty)
-  const [simulation, setSimulation] = useState<Simulation | null>(null)
   const [revision, setRevision] = useState(0)
-
-  useEffect(() => {
-    setSimulation(userId ? readSimulation(userId) : null)
-  }, [userId])
 
   useEffect(() => {
     let active = true
@@ -132,56 +98,38 @@ export function useShopMembershipAccess() {
     }
   }, [sessionLoading, userId, revision])
 
-  const simulate = useCallback(
-    (tier: DevShopTier) => {
-      if (!devOnly || !userId) return
-      const next: Simulation = { tier, startedAt: new Date().toISOString() }
-      try {
-        window.localStorage.setItem(storageKey(userId), JSON.stringify(next))
-        setSimulation(next)
-      } catch {
-        /* Development preview stays locked when local persistence is unavailable. */
-      }
-    },
-    [userId]
-  )
-  const clearSimulation = useCallback(() => {
-    if (!devOnly || !userId) return
-    try {
-      window.localStorage.removeItem(storageKey(userId))
-    } catch {
-      /* A blocked storage implementation cannot grant any UI access. */
-    }
-    setSimulation(null)
-  }, [userId])
   const refresh = useCallback(() => setRevision((value) => value + 1), [])
 
-  const realAccess = Boolean(state.membership?.canOperateShop)
-  const access = realAccess || Boolean(simulation)
+  const realMembership = state.membership
+  const paidAccess = Boolean(realMembership?.canOperateShop)
+  const freeBetaAccess =
+    ownShop.status === 'ready' &&
+    Boolean(ownShop.shop) &&
+    ownShop.ownerId === userId
+  const realAccess = paidAccess || freeBetaAccess
+  const access = realAccess
   return useMemo(
     () => ({
       userId,
       status: state.status,
-      membership: state.membership,
+      membership: realMembership,
+      realMembership,
       error: state.error,
       realAccess,
-      simulation: devOnly ? simulation?.tier ?? null : null,
-      simulationStartedAt: devOnly ? simulation?.startedAt ?? null : null,
-      canAccessShopUi: access,
-      devSimulationEnabled: devOnly,
-      simulate,
-      clearSimulation,
+      freeBetaAccess,
+      shopProfileStatus: ownShop.status,
+      refreshShopProfile: ownShop.refresh,
       refresh,
     }),
     [
       access,
-      clearSimulation,
       realAccess,
+      freeBetaAccess,
+      ownShop.status,
+      ownShop.refresh,
       refresh,
-      simulate,
-      simulation,
+      realMembership,
       state.error,
-      state.membership,
       state.status,
       userId,
     ]

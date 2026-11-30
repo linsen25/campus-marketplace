@@ -7,6 +7,10 @@ export const handoffMessages = {
     'Numeric verification is temporarily locked. You can still scan the QR.',
   handoff_already_redeemed:
     'Handoff was already confirmed. Refreshing the Order.',
+  handoff_seller_mismatch:
+    'This signed-in account is not the Seller recorded for this Order. Refresh the account session and check the Order owner.',
+  handoff_seller_unverified:
+    'The server did not recognize this as a verified Seller session. Sign in again and confirm email verification.',
   handoff_unauthorized:
     'Only the authenticated Seller for this Order can verify handoff.',
   handoff_not_ready:

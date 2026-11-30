@@ -31,7 +31,7 @@ import { getScrollLockPadding } from '@/utils/browser'
 type AuthMode = 'signin' | 'signup'
 type AuthRequest = {
   mode?: AuthMode
-  intent?: 'contact-seller' | 'join' | 'login' | 'navigate'
+  intent?: 'contact-seller' | 'contact-shop' | 'join' | 'login' | 'navigate'
   next?: string
   onDismiss?: () => void
 }

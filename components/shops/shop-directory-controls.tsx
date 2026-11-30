@@ -17,7 +17,7 @@ function CategoryFilter({
   const [draft, setDraft] = useState(applied)
   return (
     <form
-      className={styles.form}
+      className={`${styles.form} ${styles.marketControls} ${styles.lightForm}`}
       aria-label="Shop category filter"
       onSubmit={(e) => {
         e.preventDefault()
@@ -47,7 +47,7 @@ function CategoryFilter({
       </fieldset>
       <div className={styles.actions}>
         <button
-          className={styles.cancel}
+          className={styles.reset}
           type="button"
           onClick={() => {
             setDraft([])
@@ -59,6 +59,8 @@ function CategoryFilter({
         <ShiningButton
           variant="green"
           desktopAppearance={true}
+          widthMode="full"
+          showArrow={false}
           onClick={() => onApply(draft)}
         >
           Apply
@@ -103,10 +105,10 @@ export function ShopDirectoryControls({
     <MarketControlGroup>
       <FilterInteraction
         label="Sort"
+        hasChevron
+        panelTheme="light"
         value={query.sort}
-        options={shopDirectorySorts.filter(
-          (option) => option.value === 'newest'
-        )}
+        options={[...shopDirectorySorts]}
         isOpen={panel === 'sort'}
         isClosing={closing}
         onOpenChange={openSort}
@@ -116,6 +118,8 @@ export function ShopDirectoryControls({
       />
       <FilterInteraction
         label="Filter"
+        hasChevron
+        panelTheme="light"
         isOpen={panel === 'filter'}
         isClosing={closing}
         onOpenChange={openFilter}

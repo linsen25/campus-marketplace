@@ -2,12 +2,14 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 
 import { ListingApiError } from '@/lib/listing-validation'
 import { createMarketplaceClient } from '@/lib/supabase/server'
+import { withReviewPhotos } from '@/lib/server/review-photo-projection'
 import type { ReviewSubjectType } from '@/types/review'
 
 const subjects: readonly ReviewSubjectType[] = [
   'resale_seller',
   'shop',
   'shop_product',
+  'resale_product',
 ]
 const uuid =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -16,7 +18,7 @@ export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse
 ) {
-  res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=60')
+  res.setHeader('Cache-Control', process.env.UU_REVIEW_PHOTOS_ENABLED === '1' ? 'private, no-store' : 'public, max-age=60, s-maxage=60')
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET')
     return res.status(405).json({ error: 'Method not allowed.' })
@@ -60,7 +62,7 @@ export default async function handler(
       !Array.isArray(page.data)
     )
       throw new ListingApiError('Public reviews are unavailable.', 503)
-    const reviews = page.data
+    const reviews = await withReviewPhotos(client, page.data)
     const last = reviews.at(-1) as
       | { reviewedAt?: unknown; reviewId?: unknown }
       | undefined

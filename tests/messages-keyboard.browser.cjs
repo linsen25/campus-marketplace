@@ -128,7 +128,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE)
       }
       await choose('buying-conversation-0')
       assert.equal(await input.evaluate((el) => el.tagName), 'TEXTAREA')
-      assert.equal((await input.boundingBox()).height, 40)
+      assert.equal((await input.boundingBox()).height, 48)
       assert(!(await input.isDisabled()))
       const beforeBox = await input.boundingBox()
       const attachmentBox = await panel

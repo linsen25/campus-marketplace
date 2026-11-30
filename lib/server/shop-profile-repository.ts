@@ -16,10 +16,16 @@ type ShopProfileRow = {
   name: string
   category: string
   description: string
+  about: string | null
+  tags: string[]
+  logo_path: string | null
   created_at: string
   updated_at: string
 }
-const selection = 'id,owner_id,name,category,description,created_at,updated_at'
+const selection =
+  'id,owner_id,name,category,description,about,tags,logo_path,created_at,updated_at'
+const legacySelection =
+  'id,owner_id,name,category,description,created_at,updated_at'
 
 /** Opaque validator; retain PostgreSQL's full timestamp string, never Date.parse. */
 export function ownerShopETag(shop: OwnerShop): string {
@@ -32,6 +38,9 @@ export function ownerShopETag(shop: OwnerShop): string {
         shop.name,
         shop.category,
         shop.description,
+        shop.about,
+        shop.tags,
+        shop.logoPath,
       ])
     )
     .digest('hex')}"`
@@ -44,6 +53,9 @@ export function mapOwnerShop(row: ShopProfileRow): OwnerShop {
     name: row.name,
     category: row.category,
     description: row.description,
+    about: row.about ?? null,
+    tags: row.tags ?? [],
+    logoPath: row.logo_path ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }
@@ -65,11 +77,33 @@ function checkError(error: { code?: string } | null) {
 export function createShopProfileRepository(context: MarketplaceContext) {
   const client = createMarketplaceClient(context)
   async function read(ownerId: string) {
-    const { data, error } = await client
+    let { data, error } = await client
       .from('shops')
       .select<typeof selection, ShopProfileRow>(selection)
       .eq('owner_id', ownerId)
       .maybeSingle()
+    // `logo_path` is added by an unapplied forward migration in environments
+    // still serving the prior Shop schema.  Owner profile reads remain safely
+    // compatible; writes and Logo APIs still require the new schema.
+    if (error?.code === '42703') {
+      const legacy = await client
+        .from('shops')
+        .select<
+          typeof legacySelection,
+          Omit<ShopProfileRow, 'logo_path' | 'about' | 'tags'>
+        >(legacySelection)
+        .eq('owner_id', ownerId)
+        .maybeSingle()
+      data = legacy.data
+        ? ({
+            ...legacy.data,
+            logo_path: null,
+            about: null,
+            tags: [],
+          } as ShopProfileRow)
+        : null
+      error = legacy.error
+    }
     checkError(error)
     return data
   }
@@ -78,7 +112,13 @@ export function createShopProfileRepository(context: MarketplaceContext) {
       await requireMarketplaceUser(client)
       const fields = validateCreateShopProfile(input)
       const { data, error } = await client
-        .rpc('marketplace_create_shop', { p_input: fields })
+        .rpc('marketplace_create_shop', {
+          p_input: {
+            name: fields.name,
+            category: fields.category,
+            description: fields.description,
+          },
+        })
         .single<ShopProfileRow>()
       if (error?.code === '23505')
         throw new ListingApiError('Shop already exists.', 409)
@@ -88,6 +128,34 @@ export function createShopProfileRepository(context: MarketplaceContext) {
           'Shop profile unavailable. Please retry.',
           503
         )
+      return mapOwnerShop(data)
+    },
+    async provisionInitialPaidShop(
+      input: unknown,
+      actionId: string
+    ): Promise<OwnerShop> {
+      await requireMarketplaceUser(client)
+      const fields = validateCreateShopProfile(input)
+      if (
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+          actionId
+        )
+      )
+        throw new ListingApiError('A valid Shop setup action is required.')
+      const { data, error } = await client
+        .rpc('marketplace_provision_initial_paid_shop', {
+          p_input: fields,
+          p_action_id: actionId,
+        })
+        .single<ShopProfileRow>()
+      if (error?.code === '23505')
+        throw new ListingApiError(
+          'This Shop setup request changed. Please retry.',
+          409
+        )
+      checkError(error)
+      if (!data)
+        throw new ListingApiError('Shop setup unavailable. Please retry.', 503)
       return mapOwnerShop(data)
     },
     async getOwnShop(): Promise<OwnerShop | null> {
@@ -118,6 +186,11 @@ export function createShopProfileRepository(context: MarketplaceContext) {
           .eq('name', current.name)
           .eq('category', current.category)
           .eq('description', current.description)
+        update =
+          current.about === null
+            ? update.is('about', null)
+            : update.eq('about', current.about)
+        update = update.eq('tags', current.tags)
       }
       const { data, error } = await update
         .select<typeof selection, ShopProfileRow>(selection)

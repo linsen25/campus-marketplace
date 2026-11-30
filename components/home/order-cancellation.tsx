@@ -1,6 +1,8 @@
 import { AnimatePresence } from 'framer-motion'
 import { useRef, useState } from 'react'
 
+import ShiningButton from '@/components/animata/button/shining-button'
+import actionStyles from '@/components/listings/card-actions.module.css'
 import { CardAction } from '@/components/listings/card-actions'
 import GlideSelect from '@/components/ui/GlideSelect'
 import { ActionRow } from '@/components/ui/action-row'
@@ -141,25 +143,35 @@ export function OrderCancellation({
         </div>
       )}
       {cancellable && (
-        <CardAction variant="red" onClick={() => setOpen(true)}>
-          Cancel order
-        </CardAction>
+        <span className={actionStyles.single}>
+          <ShiningButton
+            variant="red"
+            desktopAppearance={true}
+            onClick={() => setOpen(true)}
+          >
+            Cancel order
+          </ShiningButton>
+        </span>
       )}
       {error && (
         <div role="alert">
           <p>{error}</p>
-          <CardAction
-            onClick={async () => {
-              try {
-                await onRefresh()
-                setError('')
-              } catch {
-                setError('Unable to refresh the view. Please retry.')
-              }
-            }}
-          >
-            Refresh order
-          </CardAction>
+          <span className={actionStyles.single}>
+            <ShiningButton
+              variant="red"
+              desktopAppearance={true}
+              onClick={async () => {
+                try {
+                  await onRefresh()
+                  setError('')
+                } catch {
+                  setError('Unable to refresh the view. Please retry.')
+                }
+              }}
+            >
+              Refresh order
+            </ShiningButton>
+          </span>
         </div>
       )}
       <AnimatePresence>
@@ -206,9 +218,16 @@ export function OrderCancellation({
             </fieldset>
             {error && <p role="alert">{error}</p>}
             <ActionRow>
-              <CardAction variant="green" disabled={busy} onClick={close}>
-                Keep order
-              </CardAction>
+              <span>
+                <ShiningButton
+                  variant="green"
+                  desktopAppearance={true}
+                  disabled={busy}
+                  onClick={close}
+                >
+                  Keep order
+                </ShiningButton>
+              </span>
               <CardAction
                 variant="red"
                 disabled={

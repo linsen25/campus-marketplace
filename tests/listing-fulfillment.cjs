@@ -116,6 +116,17 @@ assert.equal(
   undefined
 )
 assert.equal(
+  Object.hasOwn(mapListing({ ...row, pickup_area: null }, () => ''), 'pickupArea'),
+  false
+)
+assert.equal(
+  Object.hasOwn(
+    mapListing({ ...row, pickup_area: null, expected_image_count: undefined }, () => ''),
+    'expectedImageCount'
+  ),
+  false
+)
+assert.equal(
   initialListingFields({ ...legacy, estimatedDeliveryFeeCents: 1050 })
     .estimatedDeliveryFee,
   '10.50'

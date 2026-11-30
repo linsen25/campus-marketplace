@@ -17,6 +17,7 @@ import { formatListingPrice } from '@/utils/format-listing-price'
 import styles from './shop-product-table.module.css'
 
 type Props = {
+  channel?: 'resale' | 'shop'
   items: Listing[]
   demo: boolean
   onEdit: (listing: Listing) => void
@@ -36,6 +37,7 @@ const statusLabel: Record<Listing['status'], string> = {
 
 /** Presentation-only table; HomeListings retains all real mutation callbacks. */
 export function ShopProductTable({
+  channel = 'shop',
   items,
   demo,
   onEdit,
@@ -49,13 +51,14 @@ export function ShopProductTable({
   return (
     <div
       className={styles.wrap}
-      data-shop-product-table={demo ? 'demo' : 'live'}
+      data-shop-product-table={channel === 'shop' ? (demo ? 'demo' : 'live') : undefined}
+      data-management-channel={channel}
     >
       {demo && <p className={styles.notice}>Demo Data · Preview only</p>}
       <div className={styles.header} role="row">
-        <span>Product</span>
+        <span>{channel === 'resale' ? 'Listing' : 'Product'}</span>
         <span>Price</span>
-        <span>Inventory</span>
+        {channel === 'shop' && <span>Inventory</span>}
         <span>Status</span>
         <span>Actions</span>
       </div>
@@ -81,23 +84,25 @@ export function ShopProductTable({
                   ? 'Free'
                   : formatListingPrice(listing.price)}
               </strong>
-              <span
-                className={styles.inventory}
-                role="cell"
-                data-state={listing.inventoryStatus}
-              >
-                {listing.inventory
-                  ? listing.inventoryStatus === 'out_of_stock'
+              {channel === 'shop' && (
+                <span
+                  className={styles.inventory}
+                  role="cell"
+                  data-state={listing.inventoryStatus}
+                >
+                  {listing.inventory
+                    ? listing.inventoryStatus === 'out_of_stock'
+                      ? 'Out of stock'
+                      : listing.inventoryStatus === 'low_stock'
+                      ? `${listing.inventory.availableQuantity} available (Low stock)`
+                      : `${listing.inventory.availableQuantity} in stock`
+                    : listing.inventoryStatus === 'out_of_stock'
                     ? 'Out of stock'
                     : listing.inventoryStatus === 'low_stock'
-                    ? `${listing.inventory.availableQuantity} available (Low stock)`
-                    : `${listing.inventory.availableQuantity} in stock`
-                  : listing.inventoryStatus === 'out_of_stock'
-                  ? 'Out of stock'
-                  : listing.inventoryStatus === 'low_stock'
-                  ? 'Low stock'
-                  : 'Not available'}
-              </span>
+                    ? 'Low stock'
+                    : 'Not available'}
+                </span>
+              )}
               <span
                 className={styles.status}
                 data-status={listing.status}
@@ -109,7 +114,7 @@ export function ShopProductTable({
                 <button
                   type="button"
                   className={styles.iconButton}
-                  title="Preview product"
+                  title={channel === 'resale' ? 'Preview listing' : 'Preview product'}
                   aria-label={`Preview ${listing.title}`}
                   onClick={(event) => onPreview(listing, event.currentTarget)}
                 >
@@ -118,7 +123,7 @@ export function ShopProductTable({
                 <button
                   type="button"
                   className={styles.iconButton}
-                  title="Edit product"
+                  title={channel === 'resale' ? 'Edit listing' : 'Edit product'}
                   aria-label={`Edit ${listing.title}`}
                   disabled={!editable}
                   onClick={() => onEdit(listing)}
@@ -145,7 +150,7 @@ export function ShopProductTable({
                       role="menu"
                       aria-label={`Manage ${listing.title}`}
                     >
-                      <button
+                      {channel === 'shop' && <button
                         type="button"
                         role="menuitem"
                         data-sort-option={true}
@@ -161,8 +166,8 @@ export function ShopProductTable({
                           <b>Adjust Product Cost</b>
                           <small>Update the cost of this product</small>
                         </span>
-                      </button>
-                      <button
+                      </button>}
+                      {channel === 'shop' && <button
                         type="button"
                         role="menuitem"
                         data-sort-option={true}
@@ -178,8 +183,8 @@ export function ShopProductTable({
                           <b>Adjust Inventory</b>
                           <small>Increase or decrease available stock</small>
                         </span>
-                      </button>
-                      <button
+                      </button>}
+                      {channel === 'shop' && <button
                         type="button"
                         role="menuitem"
                         data-sort-option={true}
@@ -194,7 +199,7 @@ export function ShopProductTable({
                           <b>Mark as Sold</b>
                           <small>Mark this listing as sold</small>
                         </span>
-                      </button>
+                      </button>}
                       <button
                         type="button"
                         role="menuitem"
@@ -207,8 +212,8 @@ export function ShopProductTable({
                       >
                         <Trash2 size={16} aria-hidden="true" />
                         <span>
-                          <b>Remove Product</b>
-                          <small>Remove this product from your shop</small>
+                          <b>{channel === 'resale' ? 'Delete Listing' : 'Remove Product'}</b>
+                          <small>{channel === 'resale' ? 'Permanently delete this resale listing' : 'Remove this product from your shop'}</small>
                         </span>
                       </button>
                     </div>

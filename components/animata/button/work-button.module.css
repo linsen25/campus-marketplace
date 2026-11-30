@@ -23,7 +23,7 @@
 }
 
 .profile .sweep {
-  background: #166534;
+  background: var(--color-shop-green, #008c19);
 }
 
 .button:not(:disabled):hover .sweep,

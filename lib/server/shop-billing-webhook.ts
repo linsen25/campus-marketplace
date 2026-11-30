@@ -4,6 +4,7 @@ import type Stripe from 'stripe'
 
 import { ListingApiError } from '@/lib/listing-validation'
 import { createTrustedFinancialClient } from '@/lib/server/financial-capabilities-service'
+import { reconcileShopBillingOneMonthCheckout } from '@/lib/server/shop-billing-one-month'
 import { synchronizeShopBillingEntitlements } from '@/lib/server/shop-billing-entitlements'
 import { synchronizeShopBillingReversalEntitlement } from '@/lib/server/shop-billing-reversal-entitlements'
 import { registerShopBillingReversalReview } from '@/lib/server/shop-billing-reversal-reviews'
@@ -425,6 +426,17 @@ async function synchronizeClaim(
           reversalProofId: reconciliation.reversalProofId,
         })
     }
+    await command('complete', platform, eventId, {}, claim.lease)
+    return
+  }
+  // A payment-mode Checkout has no Subscription. It is reconciled only by
+  // re-reading Stripe objects and only when Checkout remains explicitly gated.
+  if (
+    claim.eventType === 'checkout.session.completed' &&
+    !claim.subscriptionId
+  ) {
+    if (!claim.objectId) throw terminal()
+    await reconcileShopBillingOneMonthCheckout(claim.objectId)
     await command('complete', platform, eventId, {}, claim.lease)
     return
   }

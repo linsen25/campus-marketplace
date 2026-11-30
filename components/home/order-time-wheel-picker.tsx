@@ -1,9 +1,10 @@
 import { WheelPicker, WheelPickerWrapper } from '@ncdai/react-wheel-picker'
 import type { WheelPickerOption } from '@ncdai/react-wheel-picker'
-import { Clock } from 'lucide-react'
+import { Clock, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import { CardAction } from '@/components/listings/card-actions'
+import ShiningButton from '@/components/animata/button/shining-button'
 import { ActionRow } from '@/components/ui/action-row'
 import {
   formatScheduleTime,
@@ -17,6 +18,7 @@ import type { Meridiem } from '@/lib/order-schedule-preview'
 import workspace from '../listings/listing-workspace.module.css'
 
 import styles from './order-time-wheel-picker.module.css'
+import light from '@/components/@ui/input/light-input.module.css'
 import profile from './profile.module.css'
 
 const hours: Array<WheelPickerOption<number>> = Array.from(
@@ -49,10 +51,14 @@ export function OrderTimeWheelPicker({
   value,
   selectedDate,
   onChange,
+  variant = 'default',
+  offerTheme,
 }: {
   value: string
   selectedDate?: Date
   onChange: (value: string) => void
+  variant?: 'default' | 'offer'
+  offerTheme?: 'shop' | 'resale'
 }) {
   const id = useId()
   const trigger = useRef<HTMLButtonElement>(null)
@@ -155,12 +161,12 @@ export function OrderTimeWheelPicker({
     close()
   }
   return (
-    <div className={workspace.field}>
+    <div className={`${workspace.field}${variant === 'offer' ? ` ${light.field}` : ''}`}>
       <span id={`${id}-label`}>Time</span>
       <button
         ref={trigger}
         type="button"
-        className={styles.trigger}
+        className={`${styles.trigger}${variant === 'offer' ? ` ${light.control}` : ''}`}
         aria-labelledby={`${id}-label ${id}-value`}
         data-time-value={value}
         aria-haspopup="dialog"
@@ -186,6 +192,16 @@ export function OrderTimeWheelPicker({
           role="dialog"
           aria-label="Choose time"
         >
+          {variant === 'offer' && (
+            <button
+              type="button"
+              className={styles.close}
+              aria-label="Close time picker"
+              onClick={close}
+            >
+              <X size={18} aria-hidden={true} />
+            </button>
+          )}
           <WheelPickerWrapper className={styles.wheels}>
             <div role="group" aria-label="Hour" data-wheel-value={draft.hour}>
               <WheelPicker
@@ -236,18 +252,37 @@ export function OrderTimeWheelPicker({
               {error}
             </p>
           )}
-          <ActionRow>
-            <CardAction
-              className={workspace.neutralButton}
-              surfaceClassName={workspace.neutralSurface}
-              onClick={close}
-            >
-              Cancel
-            </CardAction>
-            <CardAction variant="blue" onClick={done}>
-              Done
-            </CardAction>
-          </ActionRow>
+          {variant === 'offer' ? (
+            <span className={styles.confirm}>
+              <ShiningButton
+                variant={offerTheme === 'shop' ? 'green' : 'purple'}
+                showArrow={false}
+                onClick={done}
+              >
+                Confirm
+              </ShiningButton>
+            </span>
+          ) : (
+            <ActionRow>
+              <CardAction
+                className={workspace.neutralButton}
+                surfaceClassName={workspace.neutralSurface}
+                onClick={close}
+              >
+                Cancel
+              </CardAction>
+              <span>
+                <ShiningButton
+                  variant="blue"
+                  desktopAppearance={true}
+                  showArrow={false}
+                  onClick={done}
+                >
+                  Done
+                </ShiningButton>
+              </span>
+            </ActionRow>
+          )}
         </div>
       )}
     </div>

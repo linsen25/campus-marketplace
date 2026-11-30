@@ -158,15 +158,18 @@
   height: var(--market-control-height, 48px);
   min-height: var(--market-control-height, 48px);
   padding: 0 16px;
-  border: 1px solid #554761;
+  border: 1px solid var(--color-light-purple-border, #76509266);
   border-radius: 999px;
-  background: #fff;
-  color: #18181b;
+  background: transparent;
+  color: #f4eafa;
   font-size: 13px;
   cursor: pointer;
 }
-.filterTrigger.filterTrigger:hover {
-  background: #eee;
+.filterTrigger.filterTrigger,
+.filterTrigger.filterTrigger:hover:not(:disabled),
+.selectMode:hover:not(:disabled) {
+  background: #fff;
+  color: #18181b;
 }
 .filterPanel.filterPanel {
   width: min(340px, calc(100vw - 32px));
@@ -174,7 +177,7 @@
 .filterOptions {
   display: grid;
   gap: 0;
-  color: #f5f5f5;
+  color: #18181b;
 }
 .filterHeader {
   position: relative;
@@ -185,7 +188,7 @@
 }
 .filterHeader h2 {
   margin: 0;
-  color: #f5f1f8;
+  color: #18181b;
   font-size: 18px;
   font-weight: 650;
   line-height: 24px;
@@ -202,16 +205,16 @@
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: #d9cbe5;
+  color: #52525b;
   cursor: pointer;
 }
 .filterClose:hover:not(:disabled) {
-  background: rgb(213 180 246 / 12%);
-  color: #fff;
+  background: #f0f0f2;
+  color: #18181b;
 }
 .filterDivider {
   height: 1px;
-  background: rgb(213 180 246 / 22%);
+  background: #e4e4e7;
 }
 .filterBody {
   display: grid;
@@ -228,7 +231,7 @@
 }
 .filterOptions legend {
   margin-bottom: 8px;
-  color: #d9cbe5;
+  color: #52525b;
   font-size: 13px;
 }
 .filterOptions label {
@@ -239,12 +242,12 @@
   min-height: 40px;
   padding: 8px;
   border-radius: 12px;
-  color: #f5f5f5;
+  color: #18181b;
   font-size: 12px;
   cursor: pointer;
 }
 .filterOptions label:hover {
-  background: #30263c;
+  background: #f0f0f2;
 }
 .filterOptions input {
   position: absolute;
@@ -259,17 +262,17 @@
   flex-shrink: 0;
   width: 18px;
   height: 18px;
-  border: 1px solid #79678a;
+  border: 1px solid #18181b;
   border-radius: 50%;
 }
 .filterOptions label:has(input:checked) {
-  background: #30263c;
+  background: #f0f0f2;
 }
 .filterOptions label:has(input:checked)::after {
   content: '✓';
   border-color: transparent;
-  background: #eee7f5;
-  color: #211329;
+  background: #18181b;
+  color: #fff;
   font-size: 12px;
   font-weight: 600;
 }
@@ -284,17 +287,24 @@
   gap: 16px;
   padding: 16px 8px 8px;
 }
+.filterActions > :global(.shining-button) {
+  flex: 3;
+  min-width: 0;
+}
 .reset {
+  flex: 2;
   padding: 0;
   border: 0;
   background: transparent;
-  color: #d9cbe5;
+  color: #52525b;
   font: inherit;
   font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
   cursor: pointer;
 }
 .reset:hover:not(:disabled) {
-  color: #fff;
+  color: #18181b;
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 4px;
@@ -584,3 +594,9 @@
   flex-basis: 100%;
   margin: 0;
 }
+
+.selectionChevron { transform: rotate(-90deg); transition: transform var(--dropdown-chevron-duration, 160ms) ease; }
+.selectMode[aria-pressed="true"] .selectionChevron { transform: rotate(0deg); }
+@media (prefers-reduced-motion: reduce) { .selectionChevron { transition: none; } }
+
+.selectMode.selectMode, .selectMode.selectMode:hover:not(:disabled) { background: #fff; color: #18181b; border-color: transparent; }

@@ -1,0 +1,31 @@
+/* Shared 40px Close / Cancel icon template based on Offer Editor. */
+.close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #f5f3f7;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.close:hover:not(:disabled) {
+  background: var(--color-primary-purple, #7c3aed);
+}
+
+.close:focus-visible {
+  outline: 2px solid #c4a3ff;
+  outline-offset: 2px;
+  background: var(--color-primary-purple, #7c3aed);
+}
+
+.close:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

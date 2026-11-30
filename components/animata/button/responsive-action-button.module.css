@@ -41,7 +41,7 @@
 }
 
 .red.red {
-  --shine-color: #772d40;
+  --shine-color: var(--color-action-danger, #772d40);
 }
 
 .red:active:not(:disabled) {

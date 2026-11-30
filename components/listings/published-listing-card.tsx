@@ -1,3 +1,4 @@
+import { X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import ShiningButton from '@/components/animata/button/shining-button'
@@ -106,15 +107,15 @@ export function PublishedListingCard({
     overlayListener.current?.(active)
   }, [])
   const messaging = useMessageSeller(listing.id)
-  const shopReadOnly = listing.listingChannel === 'shop'
-  // Shop products are browse-only, but their public listings may still be
-  // saved. Keep this capability separate from messaging and offers.
   const canFavorite = !own
-  const canInteract = !own && !shopReadOnly
+  // The server remains authoritative for availability, inventory reservation,
+  // and self-trade. Both Resale and Shop listings use the established
+  // listing-scoped conversation/offer flow.
+  const canInteract = !own
   const offerContext = useListingOfferContext(
     listing.id,
     listing.seller.id,
-    !shopReadOnly
+    true
   )
   useEffect(() => {
     if (!seller || !canFavorite || initiallyFavorited) return undefined
@@ -170,37 +171,30 @@ export function PublishedListingCard({
       <ExpandableCard
         openOnMount={openOnMount}
         className={styles.card}
-        renderCloseAction={(close) =>
-          onGoToShop ? (
-            <div className={styles.shopFavoriteFooter}>
-              <div className={styles.shopFavoriteActions}>
-                <ShiningButton
-                  variant="red"
-                  desktopAppearance={true}
-                  showArrow={false}
-                  onClick={close}
-                >
-                  Close
-                </ShiningButton>
-                <ShiningButton
-                  variant="green"
-                  desktopAppearance={true}
-                  onClick={onGoToShop}
-                >
-                  View in Shop
-                </ShiningButton>
-              </div>
-            </div>
-          ) : (
+        renderTopAction={(close) => (
+          <button
+            type="button"
+            className={styles.detailClose}
+            aria-label="Close product details"
+            onClick={close}
+          >
+            <X size={22} aria-hidden={true} />
+          </button>
+        )}
+        hideActions={!canInteract && !onGoToShop}
+        renderCloseAction={() =>
+          canInteract ? (
             <ShiningButton
-              variant="red"
+              variant={listing.listingChannel === 'shop' ? 'white' : 'purple'}
               desktopAppearance={true}
               showArrow={false}
-              onClick={close}
+              disabled={messaging.busy}
+              loading={messaging.busy}
+              onClick={() => messaging.contact()}
             >
-              Close
+              Contact Seller
             </ShiningButton>
-          )
+          ) : null
         }
         visualRadius={listingCardRadius}
         collapsedContent={<ListingCardSummary listing={listing} />}
@@ -230,32 +224,33 @@ export function PublishedListingCard({
           .join(' ')}
         overlayStyle={overlayStyle}
         primaryAction={
-          canInteract ? (
-            <>
+          onGoToShop ? (
+            <ShiningButton
+              variant={listing.listingChannel === 'shop' ? 'white' : 'purple'}
+              desktopAppearance={true}
+              showArrow={false}
+              onClick={onGoToShop}
+            >
+              View in Shop
+            </ShiningButton>
+          ) : canInteract && offerContext.enabled ? (
+            <div className={actionStyles.offerAction}>
               <ShiningButton
-                variant="green"
+                variant={listing.listingChannel === 'shop' ? 'white' : 'purple'}
                 desktopAppearance={true}
-                disabled={messaging.busy}
-                onClick={() => messaging.contact()}
+                showArrow={false}
+                disabled={offerContext.busy || offerContext.disabled}
+                loading={offerContext.busy}
+                onClick={() => offerContext.open()}
               >
-                Message Seller
+                {offerContext.label === 'Make Offer'
+                  ? 'Make New Offer'
+                  : offerContext.label}
               </ShiningButton>
-              {offerContext.enabled && (
-                <div className={actionStyles.offerAction}>
-                  <ShiningButton
-                    variant="green"
-                    desktopAppearance={true}
-                    disabled={offerContext.busy || offerContext.disabled}
-                    onClick={() => offerContext.open()}
-                  >
-                    {offerContext.label}
-                  </ShiningButton>
-                  {offerContext.reason && (
-                    <p className={actionStyles.reason}>{offerContext.reason}</p>
-                  )}
-                </div>
+              {offerContext.reason && (
+                <p className={actionStyles.reason}>{offerContext.reason}</p>
               )}
-            </>
+            </div>
           ) : undefined
         }
         onOverlayActiveChange={overlayChanged}

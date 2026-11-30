@@ -1,0 +1,25 @@
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+
+const read = (file) => fs.readFileSync(file, 'utf8')
+const migration = read('supabase/migrations/20261122013200_shop_logo_storage.sql')
+const route = read('pages/api/shop/logo.ts')
+const service = read('lib/server/shop-logo-service.ts')
+
+assert.match(migration, /values\('shop-logos','shop-logos',false,3145728,array\['image\/webp'\]\)/)
+assert.match(migration, /shop_logos_no_direct_client_access[\s\S]*?to anon,authenticated/)
+assert.match(migration, /security definer set search_path=''/g)
+assert.match(migration, /revoke all on function public\.marketplace_prepare_shop_logo[\s\S]*?to service_role/)
+assert.match(migration, /v\.owner_id<>p_owner[\s\S]*?Shop Logo command conflict/)
+assert.match(migration, /v_shop\.logo_path is distinct from v\.expected_path[\s\S]*?Shop Logo upload is incomplete/)
+
+const verified = route.indexOf('requireMarketplaceUser(')
+const upload = route.indexOf('saveShopLogo(')
+assert(verified >= 0 && upload > verified, 'Logo route must verify the current user before upload')
+assert.match(route, /requireSameOriginWrite\(req\)/)
+assert.match(service, /uuid\.test\(action\)/)
+assert.match(service, /upsert: false/)
+assert.match(service, /marketplace_prepare_shop_logo/)
+assert.match(service, /marketplace_commit_shop_logo/)
+
+console.log('PASS Shop Logo storage contract: private service-only commands, verified API gate, bound paths, and no overwrite upload')

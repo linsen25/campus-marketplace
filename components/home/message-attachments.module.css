@@ -48,7 +48,7 @@
 }
 
 .composer .send.send:not([data-state='error']) {
-  --surface: #237a48;
+  --surface: var(--color-primary-purple, #7c3aed);
 }
 .upload,
 .preview {
@@ -68,31 +68,303 @@
   isolation: isolate;
 }
 @media (min-width: 1024px) {
-  .upload {
-    align-self: center;
-  }
-  .upload [data-slot='file-drop'] {
-    width: min(100%, 360px, calc(100dvh - 370px));
-    margin-inline: auto;
-  }
-  .upload [data-slot='file-drop'] > label {
-    aspect-ratio: 1 / 1;
-    padding: 20px;
-  }
   .content {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 24px;
-    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    overflow-y: auto;
   }
+
   .preview {
     display: flex;
     flex-direction: column;
-    justify-content: center;
-    min-height: 0;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
   }
+
   .photoArea {
     min-height: 0;
-    padding: 16px;
+    padding: 12px;
   }
+}
+
+/* UU Attachment modal: share Resale/Shop's photo picker and preview components,
+   replacing the former full-height in-chat takeover. */
+.modal {
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 24px;
+  box-sizing: border-box;
+  border: 1px solid #8d68aa;
+  border-radius: 18px;
+  background: #221a2c;
+  color: #f5f3f7;
+  overflow-y: auto;
+}
+.modal::backdrop {
+  background: rgb(8 5 14 / 80%);
+  backdrop-filter: blur(4px);
+}
+.modalHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.modalHeader h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+}
+.close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #fafafa;
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+.close:hover,
+.close:focus-visible { background: #7c3aed; }
+.close:focus-visible { outline: 2px solid #c4a3ff; outline-offset: 2px; }
+.modal .composer { height: auto; border: 0; min-height: 0; }
+.modal .content {
+  order: 1;
+  min-height: 0;
+  padding: 0;
+  overflow: visible;
+}
+.modal .actions {
+  order: 2;
+  padding: 24px 0 0;
+  margin-top: 0;
+  gap: 16px;
+}
+.modal .send.send:not([data-state='error']) { --surface: #7c3aed; }
+@media (max-width: 767px) {
+  .modal { padding: 16px; max-height: calc(100dvh - 16px); }
+  .modalHeader { margin-bottom: 16px; }
+  .modal .content { display: flex; flex-direction: column; gap: 20px; }
+  .modal .actions { padding-top: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .close { transition: none; }
+}
+
+/* Attachment: compact Create Product card, thumbnails and upload. */
+.modal .content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  gap: 20px;
+}
+
+.modal .preview,
+.modal .upload {
+  width: 100%;
+  min-width: 0;
+}
+
+.modal .upload {
+  width: min(360px, calc(100vw - 80px));
+}
+
+.modal .preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+}
+
+.modal .photoArea {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  padding: 12px;
+  box-sizing: border-box;
+}
+
+
+.thumbnails {
+  display: grid;
+  grid-template-columns: repeat(4, 52px);
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.thumbnail {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #665772;
+  border-radius: 9px;
+  background: #2a2134;
+  color: #aa98ba;
+  cursor: pointer;
+}
+
+.thumbnail:disabled {
+  cursor: default;
+}
+
+.thumbnail[data-selected] {
+  border: 2px solid #a78bfa;
+}
+
+.thumbnail img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.thumbnail span {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.modal .upload [data-slot='file-drop'] {
+  width: 100%;
+  max-width: none;
+}
+
+.modal .upload [data-slot='file-drop'] > label {
+  width: 100%;
+  height: auto;
+  min-height: 110px;
+  aspect-ratio: auto;
+  padding: 14px 20px;
+}
+
+.modal .upload > .hint {
+  width: 100%;
+  margin-top: 8px;
+}
+
+@media (max-width: 520px) {
+  .thumbnails {
+    grid-template-columns: repeat(4, 44px);
+    gap: 8px;
+  }
+
+  .thumbnail {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* Create Product photo album controls: overlay arrows, per-thumbnail remove. */
+.modal .photoCard {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(100%, 360px);
+  min-height: 320px;
+  margin-inline: auto;
+  isolation: isolate;
+}
+
+.modal .photoCard .photoArea {
+  width: 100%;
+  overflow: visible;
+}
+
+.photoNav {
+  position: absolute;
+  z-index: 5;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #251c2de8;
+  color: #fff;
+  cursor: pointer;
+}
+
+.photoNavPrev { left: 10px; }
+.photoNavNext { right: 10px; }
+.photoNav:disabled { opacity: 0.35; cursor: default; }
+.photoNav:focus-visible { outline: 2px solid #c084fc; outline-offset: 2px; }
+
+.photoCounter {
+  position: absolute;
+  z-index: 5;
+  right: 12px;
+  bottom: 10px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #1a1423cc;
+  color: #fff;
+  font-size: 12px;
+}
+
+.thumbnailSlot {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  min-width: 0;
+}
+
+.thumbnailSlot .thumbnail {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.thumbnailRemove {
+  position: absolute;
+  z-index: 5;
+  top: -5px;
+  right: -5px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid #8e769a;
+  border-radius: 50%;
+  background: #2a1e32;
+  color: #fff;
+  cursor: pointer;
+}
+.thumbnailRemove:hover:not(:disabled) { background: #61334e; }
+.thumbnailRemove:disabled { opacity: 0.4; cursor: default; }
+.thumbnailRemove:focus-visible { outline: 2px solid #c084fc; outline-offset: 2px; }
+
+/* Attachment upload surface: original white border and default text colours. */
+.modal .upload [data-slot='file-drop'] > label {
+  border-color: #fff;
+  outline-color: #fff;
+}
+
+@media (max-width: 520px) {
+  .modal .photoCard { min-height: 0; }
+  .modal .photoNavPrev { left: 0; }
+  .modal .photoNavNext { right: 0; }
 }

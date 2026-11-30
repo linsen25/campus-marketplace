@@ -1,15 +1,20 @@
-import { ArrowRight } from 'lucide-react'
-import { useRouter } from 'next/router'
+import { Copy, ShieldAlert } from 'lucide-react'
 import { useRef, useState } from 'react'
 
-import { CardAction } from '@/components/listings/card-actions'
+import { offerAmount } from '@/lib/offer-amount'
+
+import ShiningButton from '@/components/animata/button/shining-button'
+import actionStyles from '@/components/listings/card-actions.module.css'
 import GlideSelect from '@/components/ui/GlideSelect'
 import { StatefulButton } from '@/components/velora/stateful-button'
-import { useFinancialCapabilities } from '@/hooks/use-financial-capabilities'
 import type { useOrderFlow } from '@/hooks/use-order-flow'
 import { HandoffError } from '@/lib/handoff'
 import type { CurrentOrderStep } from '@/lib/order-current-step'
-import { actOnOrderFlow } from '@/lib/order-flow-api'
+import {
+  actOnOrderFlow,
+  canActOnOrderFlow,
+  orderFlowActionUsesClientActionId,
+} from '@/lib/order-flow-api'
 import type { FormalOrder } from '@/types/order'
 
 import workspace from '../listings/listing-workspace.module.css'
@@ -18,7 +23,6 @@ import { BuyerHandoffCredential } from './handoff-credential'
 import { HandoffScanner } from './handoff-scanner'
 import { HandoffVerification } from './handoff-verification'
 import { OrderCampusPayment } from './order-campus-payment'
-import styles from './order-detail-preview.module.css'
 import { CourierShipmentForm, DeliveryAddressForm } from './order-flow-actions'
 import pageStyles from './order-stage-page.module.css'
 import profile from './profile.module.css'
@@ -32,21 +36,6 @@ const cancellationCopy: Record<string, string> = {
     'Cancellation requested. Payment is still being confirmed. You do not need to retry. If payment completes, cancellation settlement will be authorized automatically.',
   finalized: 'Cancellation settlement authorized. Refreshing the closed Order.',
 }
-const handoffCopy = {
-  on_campus: {
-    buyer:
-      'Meet the Seller at the confirmed location and time. Inspect the item. Only present your handoff credential if satisfied.',
-    seller:
-      'Meet the Buyer at the confirmed location and time. Allow inspection, then verify the Buyer-held credential.',
-  },
-  delivery: {
-    buyer:
-      'Inspect the delivered item. Only present your handoff credential if satisfied.',
-    seller:
-      'Deliver to the agreed destination. Allow Buyer inspection, then verify the Buyer-held credential.',
-  },
-}
-
 export function PrivateAddress({
   address,
 }: {
@@ -66,44 +55,6 @@ export function PrivateAddress({
         {value.city}, {value.province_code} · {value.postal_code}
       </p>
     </section>
-  )
-}
-
-function BuyerDeliveryPayment({
-  blocked,
-  onPay,
-}: {
-  blocked: boolean
-  onPay: () => Promise<void>
-}) {
-  const router = useRouter()
-  const capability = useFinancialCapabilities()
-  if (capability.loading) return <p role="status">Loading payment method…</p>
-  if (capability.error || capability.data?.paymentMethod.status !== 'set')
-    return (
-      <>
-        <p>
-          Set up your payment method in Payments &amp; payouts before paying.
-        </p>
-        <CardAction
-          onClick={() =>
-            router
-              .push('/home?section=settings&focus=payments-payouts')
-              .catch(() => {})
-          }
-        >
-          Payments Settings
-        </CardAction>
-      </>
-    )
-  return (
-    <StatefulButton
-      className={pageStyles.primaryAction}
-      disabled={blocked}
-      onClick={onPay}
-    >
-      Pay
-    </StatefulButton>
   )
 }
 
@@ -128,9 +79,13 @@ export function OrderCurrentStep({
   onUpdated: (order: FormalOrder, serverTime: string) => void
 }) {
   const [blocked, setBlocked] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
+  const refreshLock = useRef(false)
   const [error, setError] = useState('')
   const [addressDirty, setAddressDirty] = useState(false)
   const [reason, setReason] = useState('')
+  const [paymentReference, setPaymentReference] = useState('')
+  const [copiedInteracEmail, setCopiedInteracEmail] = useState(false)
   const [scannerOpen, setScannerOpen] = useState(false)
   const [numericRetryAt, setNumericRetryAt] = useState<string>()
   const busy = useRef(false)
@@ -139,6 +94,7 @@ export function OrderCurrentStep({
   const data = flow.data
   const terms = order.v2!.terms
   const buyer = role === 'buyer'
+  const agreementCard = stage === 'review' && !readOnly && Boolean(data?.fulfillment.agreement)
   const refresh = async () => {
     await onRefresh()
     await flow.refresh()
@@ -158,6 +114,10 @@ export function OrderCurrentStep({
       setBlocked(true)
       try {
         await refresh()
+        if (action === 'confirm-agreement') {
+          setError('Order refreshed. If still unconfirmed, click Confirm Agreement again.')
+          return
+        }
         throw new Error(
           'Order refreshed. Review the current step before retrying.'
         )
@@ -166,23 +126,24 @@ export function OrderCurrentStep({
         setBlocked(false)
       }
     }
-    const sellerAction =
+    const paidAction =
       action === 'handoff' ||
       action === 'shipment' ||
-      action === 'start-delivery'
-    const paidAction =
-      sellerAction || action === 'received' || action === 'case'
+      action === 'start-delivery' ||
+      action === 'received' ||
+      action === 'case'
+    const externalMeetupHandoff =
+      action === 'handoff' &&
+      terms.paymentMode === 'external' &&
+      terms.fulfillment === 'on_campus'
     if (
       busy.current ||
       blocked ||
       !data ||
       Boolean(data?.fulfillment.cancellation?.state) ||
       order.lifecycle !== 'open' ||
-      (!['confirm-agreement', 'confirm-exchange', 'dispute-exchange'].includes(
-        action
-      ) &&
-        sellerAction === buyer) ||
-      (paidAction && order.paymentStatus !== 'paid')
+      !canActOnOrderFlow(role, action) ||
+      (paidAction && !externalMeetupHandoff && order.paymentStatus !== 'paid')
     )
       return
     if (
@@ -213,7 +174,7 @@ export function OrderCurrentStep({
         command.current = { digest, id: crypto.randomUUID() }
       await actOnOrderFlow(order.id, action, {
         ...body,
-        ...(!['address', 'checkout', 'confirm-agreement'].includes(action)
+        ...(orderFlowActionUsesClientActionId(action)
           ? { clientActionId: command.current.id }
           : {}),
       })
@@ -270,155 +231,284 @@ export function OrderCurrentStep({
     review: 'Agreement',
     shipment: buyer ? 'Waiting for shipment / receipt' : 'Courier fulfillment',
   }
-  const instructions: Record<CurrentOrderStep, string> = {
-    exchange:
-      'Confirm only after you have personally completed the direct exchange.',
-    review:
-      'Review your agreement. Check the confirmed transaction terms before proceeding.',
-    payment: buyer
-      ? 'Secure payment before fulfillment continues.'
-      : 'Waiting for Buyer payment.',
-    checkout: buyer
-      ? 'Provide your private delivery address and secure payment before fulfillment continues.'
-      : 'Waiting for Buyer checkout / payment.',
-    handoff:
-      handoffCopy[terms.fulfillment === 'on_campus' ? 'on_campus' : 'delivery'][
-        role
-      ],
-    inspect: handoffCopy.on_campus[role],
-    delivery: buyer
-      ? 'Waiting for the Seller to start delivery. Inspect the item on arrival.'
-      : 'Payment is secured. Start delivery when you begin the delivery effort.',
-    shipment: buyer
-      ? 'Wait for shipment. Confirm receipt only after receiving the item.'
-      : 'Ship to the authorized destination after payment is secured.',
-    protection: buyer
-      ? 'Review the received item during Protection. Completion follows the authoritative deadline and Case state.'
-      : 'Wait for Protection to complete. Payout eligibility follows the authoritative Protection deadline and Case state.',
-    completed: 'Completed. No transaction action remains.',
-    cancelled: 'No further transaction action is available.',
-    expired: 'No further transaction action is available.',
-    loading: '',
-    cancellation: '',
-  }
-  if (terms.paymentMode === 'external' && stage === 'inspect')
-    instructions.inspect =
-      'Meet at the agreed location and time. Inspect the item before confirming the direct exchange.'
   if (stage === 'shipment' && data?.courier?.state === 'shipped') {
     titles.shipment = buyer
       ? 'Confirm receipt'
       : 'Waiting for delivery / receipt'
-    instructions.shipment = buyer
-      ? 'Confirm receipt only after you have received the item. Shipment alone is not possession.'
-      : 'Waiting for trusted delivery or Buyer confirmation of receipt.'
   }
+  const interac = data?.interac
+  const interacReceivingEmail = data?.interacReceivingEmail
+  const interacReceivingEmailState = data?.interacReceivingEmailState
+  const isInterac =
+    terms.paymentMode === 'external' &&
+    terms.paymentMethod === 'interac_etransfer'
+  const externalMeetup =
+    terms.paymentMode === 'external' && terms.fulfillment === 'on_campus'
+  const meetupInterac = stage === 'exchange' && externalMeetup && isInterac
+  const externalMeetupHandoff =
+    stage === 'exchange' &&
+    externalMeetup &&
+    (!isInterac || interac?.status === 'receipt_confirmed')
   return (
     <>
       <section
-        className={`${profile.panel} ${pageStyles.currentStep}`}
-        aria-label="Current Step"
+        className={`${profile.panel} ${pageStyles.currentAction}`}
+        aria-label="Current Action"
         data-current-step={stage}
       >
-        <p className={styles.eyebrow}>Current Step</p>
-        <h4 className={styles.currentStepTitle}>
-          {stageTitle || titles[stage]}
-        </h4>
-        <p>
-          {readOnly
-            ? 'Review this recorded stage. Completed transaction facts are read-only.'
-            : instructions[stage]}
-        </p>
-        {order.v2?.terms.paymentMode === 'external' && stage !== 'review' && (
+        <h4>{flow.error ? 'Current step unavailable' : stageTitle || titles[stage]}</h4>
+        {readOnly && !meetupInterac && (
+          <p>
+            Check the item and meetup details before exchanging. Inspect the
+            item in person, and make sure the Seller has received payment before
+            verifying handoff. Cash and e-Transfer payments are not protected by
+            UU.
+          </p>
+        )}
+        {!flow.error && order.v2?.terms.paymentMode === 'external' && stage !== 'review' && (
           <>
-            <p>Paid outside UU · No UU payment protection</p>
-            <p>
-              Payments made outside UU are arranged directly between buyer and
-              seller. UU cannot verify, reverse, refund, or provide payment
-              protection for external payments.
-            </p>
+            {!meetupInterac && <p>
+              Cash and e-Transfer payments happen directly between participants;
+              UU cannot verify, refund or protect these payments. Confirm
+              receipt before handoff verification.
+            </p>}
             {stage === 'inspect' && (
               <p>
                 Meet at the agreed location and time. Inspect the item before
                 proceeding to Confirm exchange.
               </p>
             )}
+            {meetupInterac && interac && (
+              <section className={pageStyles.interacPaymentCard} aria-label="Interac payment status">
+                <div className={pageStyles.interacAmount}>
+                  <span>{buyer ? 'Amount to transfer' : 'Expected amount'}</span>
+                  <strong>{offerAmount(terms.itemAmountCents)}</strong>
+                </div>
+                {buyer && interac.status === 'pending' && (
+                  <>
+                    <div className={pageStyles.interacEmail}>
+                      <span>Seller receiving email</span>
+                      {interacReceivingEmailState === 'unavailable' ? (
+                        <p role="alert">Unable to load the receiving email. Refresh the Order to retry. Do not use an unverified account email.</p>
+                      ) : interacReceivingEmail ? (
+                        <div className={pageStyles.interacEmailValue}>
+                          <strong>{interacReceivingEmail}</strong>
+                          <button type="button" aria-label="Copy receiving email" onClick={async () => {
+                            try {
+                              await navigator.clipboard.writeText(interacReceivingEmail)
+                              setCopiedInteracEmail(true)
+                            } catch {
+                              setCopiedInteracEmail(false)
+                            }
+                          }}>
+                            <Copy size={16} aria-hidden="true" />
+                            {copiedInteracEmail ? 'Copied' : 'Copy'}
+                          </button>
+                        </div>
+                      ) : (
+                        <p role="status">The Seller has not configured a verified receiving email for this Order. Confirm the recipient directly before paying.</p>
+                      )}
+                    </div>
+                    <div className={pageStyles.interacSafetyNote}>
+                      <ShieldAlert size={20} aria-hidden="true" />
+                      <div>
+                        <strong>Before sending payment</strong>
+                        <p>Inspect the item in person and verify the recipient. Interac transfers are made outside UU and are not protected by UU.</p>
+                      </div>
+                    </div>
+                    <details className={pageStyles.interacReference}>
+                      <summary>Transfer confirmation number (optional)</summary>
+                      <label className={workspace.field}>
+                        Transfer confirmation number
+                        <input
+                          value={paymentReference}
+                          maxLength={120}
+                          placeholder="Bank confirmation number, if available"
+                          aria-describedby="interac-reference-help"
+                          onChange={(event) => setPaymentReference(event.target.value)}
+                        />
+                        <span id="interac-reference-help">If your bank provides a transfer confirmation number, you may enter it here for your records. Leave blank if unsure. Never enter passwords or security answers.</span>
+                      </label>
+                    </details>
+                    {!readOnly && (
+                      <ShiningButton
+                        variant={order.listingProvenance?.channel === 'shop' ? 'green' : 'purple'}
+                        widthMode="full"
+                        showArrow={false}
+                        disabled={blocked || refreshing}
+                        loading={blocked || refreshing}
+                        onClick={async () => {
+                          try { await act('report-interac-payment', { reference: paymentReference.trim() }) }
+                          catch (failure) { setError(failure instanceof Error ? failure.message : 'Unable to record your payment report. Review the Order and retry.') }
+                        }}
+                      >
+                        I&apos;ve sent the transfer
+                      </ShiningButton>
+                    )}
+                    <p className={pageStyles.interacHint}>After the Seller confirms receipt, your QR code and 6-digit handoff code will become available.</p>
+                  </>
+                )}
+                {interac.status === 'pending' && !buyer && (
+                  <>
+                    <div className={pageStyles.interacSafetyNote} role="status">
+                      <ShieldAlert size={20} aria-hidden="true" />
+                      <div>
+                        <strong>Waiting for buyer payment report</strong>
+                        <p>Check your bank account after the Buyer sends the transfer. Never confirm receipt based only on a screenshot or a message.</p>
+                      </div>
+                    </div>
+                    <p className={pageStyles.interacHint}>After you confirm receipt, you can scan the Buyer’s QR code or enter their 6-digit handoff code.</p>
+                  </>
+                )}
+                {interac.status === 'payment_reported' && (
+                  <>
+                    <div className={pageStyles.interacSafetyNote} role="status">
+                      <ShieldAlert size={20} aria-hidden="true" />
+                      <div>
+                        <strong>{buyer ? 'Waiting for Seller confirmation' : 'Buyer has reported sending payment'}</strong>
+                        <p>{buyer ? 'Do not send another transfer. Your QR code and 6-digit handoff code become available after the Seller confirms receipt.' : 'Check your bank account and confirm receipt of the correct amount. You can then scan the Buyer’s QR code or enter their 6-digit handoff code.'}</p>
+                      </div>
+                    </div>
+                    {!buyer && !readOnly && (
+                      <ShiningButton
+                        variant={order.listingProvenance?.channel === 'shop' ? 'green' : 'purple'}
+                        widthMode="full"
+                        showArrow={false}
+                        disabled={blocked || refreshing}
+                        loading={blocked || refreshing}
+                        onClick={async () => {
+                          try { await act('confirm-interac-receipt') }
+                          catch (failure) { setError(failure instanceof Error ? failure.message : 'Unable to record receipt. Review the Order and retry.') }
+                        }}
+                      >
+                        Confirm receipt
+                      </ShiningButton>
+                    )}
+                    <p className={pageStyles.interacHint}>UU does not verify, reverse or protect external payments.</p>
+                  </>
+                )}
+              </section>
+            )}
+            {stage === 'exchange' && !meetupInterac && isInterac && interac && (
+              <section aria-label="Interac payment status">
+                {interac.status === 'pending' &&
+                  (buyer ? (
+                    <>
+                      <p>
+                        Report only a payment you sent. UU does not verify or
+                        reverse an Interac transfer.
+                      </p>
+                      {interacReceivingEmailState === 'unavailable' ? (
+                        <p role="alert">
+                          Unable to load the Seller&apos;s Interac receiving
+                          email. Refresh to retry; do not substitute an account
+                          email.
+                        </p>
+                      ) : interacReceivingEmail ? (
+                        <p>
+                          Send to <strong>{interacReceivingEmail}</strong>{' '}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!navigator.clipboard) {
+                                setCopiedInteracEmail(false)
+                                return
+                              }
+                              navigator.clipboard
+                                .writeText(interacReceivingEmail)
+                                .then(() => setCopiedInteracEmail(true))
+                                .catch(() => setCopiedInteracEmail(false))
+                            }}
+                          >
+                            {copiedInteracEmail ? 'Copied' : 'Copy email'}
+                          </button>
+                        </p>
+                      ) : (
+                        <p role="status">
+                          The Seller has not configured a verified Interac
+                          receiving email for this Order.
+                        </p>
+                      )}
+                      <label className={workspace.field}>
+                        Optional payment reference
+                        <input
+                          value={paymentReference}
+                          maxLength={120}
+                          onChange={(event) =>
+                            setPaymentReference(event.target.value)
+                          }
+                        />
+                      </label>
+                      {!readOnly && (
+                        <ShiningButton
+                          variant={order.listingProvenance?.channel === 'shop' ? 'green' : 'purple'}
+                          desktopAppearance={true}
+                          disabled={blocked}
+                          loading={blocked}
+                          onClick={() =>
+                            act('report-interac-payment', {
+                              reference: paymentReference.trim(),
+                            })
+                          }
+                        >
+                          Report payment
+                        </ShiningButton>
+                      )}
+                    </>
+                  ) : (
+                    <p role="status">
+                      Waiting for the Buyer to report the Interac payment.
+                    </p>
+                  ))}
+                {interac.status === 'payment_reported' &&
+                  (buyer ? (
+                    <p role="status">
+                      Payment reported. Waiting for Seller confirmation.
+                    </p>
+                  ) : (
+                    <>
+                      <p>
+                        Buyer payment reported. Confirm only after you received
+                        the Interac payment.
+                      </p>
+                      {!readOnly && (
+                        <ShiningButton
+                          variant={order.listingProvenance?.channel === 'shop' ? 'green' : 'purple'}
+                          desktopAppearance={true}
+                          disabled={blocked}
+                          loading={blocked}
+                          onClick={() => act('confirm-interac-receipt')}
+                        >
+                          Confirm receipt
+                        </ShiningButton>
+                      )}
+                    </>
+                  ))}
+                {interac.status === 'receipt_confirmed' && (
+                  <p role="status">
+                    Interac payment report and Seller receipt confirmation are
+                    recorded. Confirm the exchange only after it occurred.
+                  </p>
+                )}
+              </section>
+            )}
             {stage === 'exchange' &&
               data?.fulfillment.externalExchange &&
-              (() => {
-                const exchange = data.fulfillment.externalExchange
-                const own = buyer
-                  ? exchange.buyerConfirmedAt
-                  : exchange.sellerConfirmedAt
-                const other = buyer
-                  ? exchange.sellerConfirmedAt
-                  : exchange.buyerConfirmedAt
-                if (exchange.status === 'disputed')
-                  return (
-                    <p role="status">
-                      External exchange disputed. The Listing remains held. This
-                      report does not create UU payment protection or a
-                      financial settlement.
-                    </p>
-                  )
-                return (
-                  <>
-                    {own ? (
-                      <p role="status">
-                        You confirmed the exchange. Waiting for the{' '}
-                        {buyer ? 'seller' : 'buyer'} to confirm.
-                      </p>
-                    ) : (
-                      <>
-                        {other && (
-                          <p>
-                            The {buyer ? 'seller' : 'buyer'} confirmed the
-                            exchange. Confirm only if you completed your part of
-                            the exchange.
-                          </p>
-                        )}
-                        <p>
-                          {buyer
-                            ? 'I paid the seller directly and received the item.'
-                            : 'I received payment directly and handed over the item.'}
-                        </p>
-                        {!readOnly && (
-                          <StatefulButton
-                            className={workspace.statefulForward}
-                            disabled={blocked}
-                            onClick={() => act('confirm-exchange')}
-                          >
-                            Confirm exchange{' '}
-                            <ArrowRight size={16} aria-hidden={true} />
-                          </StatefulButton>
-                        )}
-                        {other && !readOnly && (
-                          <label>
-                            Exchange did not occur
-                            <input
-                              value={reason}
-                              maxLength={1000}
-                              placeholder="Describe the disagreement"
-                              onChange={(event) =>
-                                setReason(event.target.value)
-                              }
-                            />
-                            <StatefulButton
-                              disabled={blocked || !reason.trim()}
-                              onClick={() =>
-                                act('dispute-exchange', {
-                                  reason: reason.trim(),
-                                })
-                              }
-                            >
-                              Report disagreement
-                            </StatefulButton>
-                          </label>
-                        )}
-                      </>
-                    )}
-                  </>
-                )
-              })()}
+              (!isInterac || interac?.status === 'receipt_confirmed') &&
+              (data.fulfillment.externalExchange.status === 'disputed' ? (
+                <p role="status">
+                  External exchange disputed. The Listing remains held. This
+                  report does not create UU payment protection or a financial
+                  settlement.
+                </p>
+              ) : externalMeetup ? (
+                <p>
+                  The Seller must verify the Buyer&apos;s QR code or six-digit
+                  handoff code after the in-person exchange. This verification
+                  completes the external Order; it does not verify a Cash or
+                  Interac payment.
+                </p>
+              ) : null)}
           </>
         )}
         {stage === 'review' && !readOnly && data?.fulfillment.agreement && (
@@ -427,17 +517,14 @@ export function OrderCurrentStep({
               <p>Both parties have confirmed the frozen Agreement.</p>
             ) : (
               <>
-                <p>
-                  Buyer:{' '}
-                  {data.fulfillment.agreement.buyerConfirmedAt
-                    ? 'Confirmed'
-                    : 'Not confirmed'}
-                  . Seller:{' '}
-                  {data.fulfillment.agreement.sellerConfirmedAt
-                    ? 'Confirmed'
-                    : 'Not confirmed'}
-                  .
-                </p>
+                <div className={pageStyles.agreementConfirmationRows}>
+                  <p><span>Buyer</span><span data-confirmed={Boolean(data.fulfillment.agreement.buyerConfirmedAt)}>
+                    {data.fulfillment.agreement.buyerConfirmedAt ? 'Confirmed' : 'Not confirmed'}
+                  </span></p>
+                  <p><span>Seller</span><span data-confirmed={Boolean(data.fulfillment.agreement.sellerConfirmedAt)}>
+                    {data.fulfillment.agreement.sellerConfirmedAt ? 'Confirmed' : 'Not confirmed'}
+                  </span></p>
+                </div>
                 {(
                   buyer
                     ? data.fulfillment.agreement.buyerConfirmedAt
@@ -448,13 +535,27 @@ export function OrderCurrentStep({
                     {buyer ? 'Seller' : 'Buyer'} to confirm.
                   </p>
                 ) : (
-                  <StatefulButton
-                    className={pageStyles.primaryAction}
-                    disabled={blocked}
-                    onClick={() => act('confirm-agreement')}
-                  >
-                    Confirm Agreement
-                  </StatefulButton>
+                  <>
+                    <ShiningButton
+                      variant={order.listingProvenance?.channel === 'shop' ? 'green' : 'purple'}
+                      widthMode="full"
+                      showArrow={false}
+                      disabled={blocked || refreshing}
+                      loading={blocked || refreshing}
+                      onClick={async () => {
+                        try {
+                          await act('confirm-agreement')
+                        } catch (failure) {
+                          setError(failure instanceof Error ? failure.message : 'Unable to confirm Agreement. Please try again.')
+                        }
+                      }}
+                    >
+                      Confirm Agreement
+                    </ShiningButton>
+                    {error && !blocked && (
+                      <p role="alert">{error} If you are still unconfirmed, use Confirm Agreement to retry.</p>
+                    )}
+                  </>
                 )}
               </>
             )}
@@ -487,21 +588,15 @@ export function OrderCurrentStep({
               className={profile.panel}
               aria-label="Current-stage actions"
             >
-              {stage === 'payment' &&
-                (terms.fulfillment === 'on_campus' ? (
-                  <OrderCampusPayment
-                    order={order}
-                    role={role}
-                    showDetails={false}
-                    onRefresh={refresh}
-                    onUpdated={onUpdated}
-                  />
-                ) : (
-                  <p>
-                    Waiting for authoritative payment confirmation. Handoff is
-                    not available yet.
-                  </p>
-                ))}
+              {stage === 'payment' && (
+                <OrderCampusPayment
+                  order={order}
+                  role={role}
+                  showDetails={false}
+                  onRefresh={refresh}
+                  onUpdated={onUpdated}
+                />
+              )}
               {stage === 'checkout' && data?.checkout && (
                 <>
                   <p>
@@ -535,17 +630,22 @@ export function OrderCurrentStep({
                     data.checkout.checkoutStartedAt &&
                     data.checkout.address &&
                     !addressDirty && (
-                      <BuyerDeliveryPayment
-                        blocked={blocked}
-                        onPay={() => act('payment')}
+                      <OrderCampusPayment
+                        order={order}
+                        role={role}
+                        showDetails={false}
+                        disabled={blocked}
+                        onRefresh={refresh}
+                        onUpdated={onUpdated}
                       />
                     )}
                 </>
               )}
-              {stage === 'handoff' &&
-                order.paymentStatus === 'paid' &&
+              {(stage === 'handoff' || externalMeetupHandoff) &&
+                (order.paymentStatus === 'paid' || externalMeetup) &&
                 (terms.fulfillment === 'on_campus' ||
-                  (terms.deliveryMethod === 'seller_delivery' &&
+                  (stage === 'handoff' &&
+                    terms.deliveryMethod === 'seller_delivery' &&
                     data?.fulfillment.deliveryStartedAt)) && (
                   <>
                     {buyer ? (
@@ -702,26 +802,36 @@ export function OrderCurrentStep({
               )}
             </section>
           )}
+        {!agreementCard && (flow.error || error || (!meetupInterac && blocked)) && (
+          <section aria-label="Order refresh">
+            {(flow.error || error) && <p role="alert">{flow.error || error}</p>}
+            <span className={actionStyles.single}>
+              <ShiningButton
+                variant={order.listingProvenance?.channel === 'shop' ? 'green' : 'purple'}
+                desktopAppearance={true}
+                showArrow={stage !== 'loading'}
+                loading={refreshing}
+                disabled={busy.current || refreshing}
+                onClick={async () => {
+                  if (busy.current || refreshLock.current) return
+                  refreshLock.current = true
+                  setRefreshing(true)
+                  try {
+                    await refresh()
+                  } catch {
+                    setError('Unable to refresh. Retry refreshing the Order to recover.')
+                  } finally {
+                    refreshLock.current = false
+                    setRefreshing(false)
+                  }
+                }}
+              >
+                {stage === 'loading' ? 'Retry loading' : 'Refresh Order'}
+              </ShiningButton>
+            </span>
+          </section>
+        )}
       </section>
-      {(flow.error || error || blocked) && (
-        <section className={profile.panel} aria-label="Order refresh">
-          {(flow.error || error) && <p role="alert">{flow.error || error}</p>}
-          {(flow.error || error || blocked) && (
-            <CardAction
-              disabled={busy.current}
-              onClick={() =>
-                refresh().catch(() =>
-                  setError(
-                    'Unable to refresh. Retry refreshing the Order to recover.'
-                  )
-                )
-              }
-            >
-              Refresh Order
-            </CardAction>
-          )}
-        </section>
-      )}
     </>
   )
 }

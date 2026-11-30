@@ -1086,6 +1086,15 @@ export function AuthSignupCard({
               }
             }}
           >
+            {mode === 'signin' && (
+              <button
+                type="submit"
+                disabled={formDisabled}
+                hidden
+                tabIndex={-1}
+                aria-hidden="true"
+              />
+            )}
             <AuthSubmit
               mode={mode}
               disabled={formDisabled || (mode === 'signup' && !signupReady)}

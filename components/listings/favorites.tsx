@@ -2,10 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { useContentReveal } from '@/components/ui/content-reveal'
 import { ListingSkeletonGrid } from '@/components/ui/workspace-skeletons'
+import ShiningButton from '@/components/animata/button/shining-button'
 import { getFavoriteListings } from '@/lib/favorites-api'
 import type { Listing, ListingChannel } from '@/types/listing'
 
-import { CardAction } from './card-actions'
+import actionStyles from './card-actions.module.css'
 import { ContentStateError } from './content-state-error'
 import favoritesStyles from './favorites.module.css'
 import styles from './listing-workspace.module.css'
@@ -127,18 +128,26 @@ export function Favorites({ channel }: { channel?: ListingChannel }) {
       </div>
       {(page > 1 || hasNext) && (
         <nav className={styles.actions} aria-label="Favorite pages">
-          <CardAction
-            disabled={page === 1 || loading}
-            onClick={() => setPage((current) => current - 1)}
-          >
-            Previous
-          </CardAction>
-          <CardAction
-            disabled={!hasNext || loading}
-            onClick={() => setPage((current) => current + 1)}
-          >
-            Next
-          </CardAction>
+          <span className={actionStyles.single}>
+            <ShiningButton
+              variant="red"
+              desktopAppearance={true}
+              disabled={page === 1 || loading}
+              onClick={() => setPage((current) => current - 1)}
+            >
+              Previous
+            </ShiningButton>
+          </span>
+          <span className={actionStyles.single}>
+            <ShiningButton
+              variant="red"
+              desktopAppearance={true}
+              disabled={!hasNext || loading}
+              onClick={() => setPage((current) => current + 1)}
+            >
+              Next
+            </ShiningButton>
+          </span>
         </nav>
       )}
     </section>

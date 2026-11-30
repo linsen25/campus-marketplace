@@ -64,6 +64,8 @@ async function main() {
       shopName: 'My Shop',
       category: 'Electronics',
       description: 'Owner information',
+      about: undefined,
+      tags: undefined,
     })
     assert.equal(ownerShopPreview(shop, null).username, '')
     body = null

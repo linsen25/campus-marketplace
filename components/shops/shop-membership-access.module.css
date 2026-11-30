@@ -507,6 +507,7 @@
 
 .purchase {
   display: flex;
+  align-self: start;
   flex-direction: column;
   min-width: 0;
   padding: clamp(14px, 1.8vw, 22px);

@@ -5,7 +5,7 @@
   width: 100%;
   gap: 12px;
   padding: 12px 14px;
-  border: 1px solid #766183;
+  border: 1px solid var(--color-light-purple-border, #76509266);
   border-radius: 10px;
   background: #201729;
   color: #f5f3f7;
@@ -27,6 +27,46 @@
   color: #f5f3f7;
   box-shadow: 0 20px 60px #08050d99;
   z-index: 20;
+}
+.close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #f5f3f7;
+  cursor: pointer;
+}
+.close:hover,
+.close:focus-visible {
+  background: var(--color-primary-purple, #7c3aed);
+}
+.close:focus-visible {
+  outline: 2px solid #c4a3ff;
+  outline-offset: 2px;
+}
+.confirm.confirm {
+  display: block;
+  width: 100%;
+  margin-top: 16px;
+}
+.confirm.confirm :global(.shining-button) {
+  display: flex;
+  width: 100%;
+  box-sizing: border-box;
+}
+.confirm.confirm :global(.shining-button__body) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
 }
 .wheels {
   display: flex;
@@ -60,3 +100,13 @@
   margin: 12px 0 16px;
   line-height: 1.5;
 }
+
+:global([data-offer-editor]) .panel { background: #fff; color: #18181b; border-color: #d4d4d8; color-scheme: light; }
+:global([data-offer-editor]) .close { color: #52525b; }
+:global([data-offer-editor]) .close:hover, :global([data-offer-editor]) .close:focus-visible { color: #fff; }
+:global([data-offer-editor]) .optionItem, :global([data-offer-editor]) .hint { color: #52525b; }
+:global([data-offer-editor]) .highlightWrapper { background: #f4f4f5; border-color: #d4d4d8; }
+:global([data-offer-editor]) .highlightItem { color: #18181b; }
+
+:global([data-offer-editor]) .close:hover,
+:global([data-offer-editor]) .close:focus-visible { background: var(--offer-accent, #7c3aed); }

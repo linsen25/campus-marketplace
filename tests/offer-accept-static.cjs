@@ -56,12 +56,22 @@ const detail = fs.readFileSync(
   'utf8'
 )
 assert(detail.includes('<OrderProgress'))
-assert(!/<OrderCountdown|<FormalOrderPayment/.test(detail))
+// V2 may render a read-only reservation countdown. It must not bring the
+// legacy payment component back into the V2 workspace.
+assert(!detail.includes('<FormalOrderPayment'))
 assert(detail.includes('<OrderStageDetails'))
 assert(detail.includes('<OrderFlowCancellation'))
+assert(detail.includes('<OrderCurrentStep'))
 const hook = fs.readFileSync('hooks/use-formal-offers.ts', 'utf8')
 assert(hook.includes('markAcceptSucceeded'))
 assert(hook.includes('accepted.current !== null'))
+const offerUi = fs.readFileSync('components/home/offer-ui.tsx', 'utf8')
+assert(offerUi.includes('loading={pending}'))
+assert(offerUi.includes("pending ? 'Agreeing...' : 'Agree'"))
+assert(!offerUi.includes("if (kind === 'accept') throw failure"))
+const messages = fs.readFileSync('components/home/messages.tsx', 'utf8')
+assert(messages.includes('selectedConversation.current[active]'))
+assert(messages.includes('selectedFromList ??'))
 console.log(
   'PASS C2 protocol, recipient, lock order, idempotency, material/price, atomic private bind, winner and UI boundaries'
 )

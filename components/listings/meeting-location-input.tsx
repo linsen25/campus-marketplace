@@ -14,6 +14,7 @@ import type {
 
 import workspace from './listing-workspace.module.css'
 import styles from './meeting-location-input.module.css'
+import light from '@/components/@ui/input/light-input.module.css'
 
 type Panel = HTMLDivElement & {
   showPopover?: () => void
@@ -53,6 +54,7 @@ export function MeetingLocationInput({
   label = 'Meeting location',
   helper,
   required = false,
+  inputAppearance = 'default',
 }: {
   value: string
   meetingArea?: MeetingArea | null
@@ -64,6 +66,7 @@ export function MeetingLocationInput({
   label?: string
   helper?: string
   required?: boolean
+  inputAppearance?: 'default' | 'light'
 }) {
   const id = useId()
   const input = useRef<HTMLInputElement>(null)
@@ -278,10 +281,11 @@ export function MeetingLocationInput({
   }
   const hint = error || feedback || helper
   return (
-    <div className={`${workspace.field} ${styles.root}`}>
+    <div className={`${workspace.field} ${styles.root}${inputAppearance === 'light' ? ` ${light.field}` : ''}`}>
       <label htmlFor={id}>{label}</label>
       <input
         ref={input}
+        className={inputAppearance === 'light' ? light.control : undefined}
         id={id}
         role="combobox"
         aria-autocomplete="list"

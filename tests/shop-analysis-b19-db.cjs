@@ -1,5 +1,6 @@
 // Isolated native PostgreSQL, loopback only, no env files/Supabase CLI.
 const fs = require('node:fs')
+const os = require('node:os')
 const path = require('node:path')
 const net = require('node:net')
 const assert = require('node:assert/strict')
@@ -23,6 +24,43 @@ function run(name, args, input) {
   })
   assert.equal(r.status, 0, `${name}: ${r.stderr || r.error?.message}`)
   return r.stdout
+}
+function startNativePostgres(data, port) {
+  const child = spawn(
+    bin('postgres'),
+    ['-D', data, '-h', '127.0.0.1', '-p', String(port)],
+    { env, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] }
+  )
+  let stderr = ''
+  child.stderr.on('data', (chunk) => (stderr += chunk))
+  return new Promise((resolve, reject) => {
+    const deadline = Date.now() + 30000
+    const check = () => {
+      const probe = spawnSync(
+        bin('psql'),
+        [
+          '-X',
+          '-At',
+          '-h',
+          '127.0.0.1',
+          '-p',
+          String(port),
+          '-U',
+          'offers_test',
+          '-d',
+          'postgres',
+          '-c',
+          'select 1',
+        ],
+        { env, windowsHide: true, encoding: 'utf8' }
+      )
+      if (probe.status === 0) return resolve(child)
+      if (child.exitCode !== null || Date.now() >= deadline)
+        return reject(Error(stderr || probe.stderr || 'postgres did not start'))
+      setTimeout(check, 50)
+    }
+    check()
+  })
 }
 
 async function crudRaces(sql, race) {
@@ -92,11 +130,13 @@ async function main() {
       s.close(() => resolve(p))
     })
   })
+  // IDE/antivirus locks can hold repository artifacts on Windows. This
+  // disposable native cluster has no project-artifact dependency.
   const folder = fs.mkdtempSync(
-    path.resolve('tests/artifacts/shop-analysis-b19-db-')
+    path.join(os.tmpdir(), 'uu-v1-shop-analysis-b19-db-')
   )
   const data = path.join(folder, 'data')
-  let started = false
+  let postgres = null
   try {
     run('initdb', [
       '-D',
@@ -107,17 +147,7 @@ async function main() {
       '--no-locale',
       '--encoding=UTF8',
     ])
-    run('pg_ctl', [
-      '-D',
-      data,
-      '-l',
-      path.join(folder, 'postgres.log'),
-      '-o',
-      `-h 127.0.0.1 -p ${port}`,
-      '-w',
-      'start',
-    ])
-    started = true
+    postgres = await startNativePostgres(data, port)
     const sql = (text) =>
       run(
         'psql',
@@ -163,6 +193,10 @@ async function main() {
       .readdirSync('supabase/migrations')
       .filter((f) => f.endsWith('.sql'))
       .sort()) {
+      // B19 validates the pre-provider Analytics contract.  Later provider,
+      // billing, import, and reconciliation migrations form independent test
+      // domains and have their own isolated harnesses.
+      if (file >= '20261023015435') continue
       if (
         [
           '202610130007_staging_due_work_schedule.sql',
@@ -465,7 +499,7 @@ async function main() {
       )
     }
   } finally {
-    if (started) run('pg_ctl', ['-D', data, '-m', 'fast', '-w', 'stop'])
+    if (postgres && postgres.exitCode === null) postgres.kill()
   }
 }
 main().catch((e) => {

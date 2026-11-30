@@ -7,6 +7,12 @@
     --color-brand-black: #23263b;
     /* Shared surface for primary purple actions, selected controls, and spinners. */
     --color-primary-purple: #7c3aed;
+    --color-shop-green: #008c19;
+    --color-shop-green-hover: #007817;
+    --color-shop-green-tint: #d1f2d5;
+    --color-light-purple-border: #76509266;
+    --color-review-success: #a0ec9a;
+    --color-action-danger: #772d40;
 
     /* ---------- Neutral */
     --color-neutral-lightest: #f4f4f5;

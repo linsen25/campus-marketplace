@@ -1,11 +1,14 @@
+import { ArrowDownWideNarrow, ChevronDown } from 'lucide-react'
 import { useRouter } from 'next/router'
+import { useEffect, useMemo, useState } from 'react'
 
-import { CardAction } from '@/components/listings/card-actions'
+import ShiningButton from '@/components/animata/button/shining-button'
+import FilterInteraction from '@/components/filter-interaction'
+import actionStyles from '@/components/listings/card-actions.module.css'
 import { WorkspaceEmpty } from '@/components/listings/workspace-empty'
 import { SegmentedContent } from '@/components/ui/segmented-content'
 import { useFormalOrders } from '@/hooks/use-formal-orders'
 import {
-  deriveOrderListBucket,
   filterOrderList,
   orderListOutcome,
 } from '@/lib/order-list-presentation'
@@ -17,7 +20,9 @@ import {
 } from '@/lib/order-visual-preview'
 import type { OrderWorkspace } from '@/lib/order-workspaces'
 import { orderWorkspaceLabels } from '@/lib/order-workspaces'
+import { getReviewEligibility } from '@/lib/reviews-api'
 import type { FormalOrder } from '@/types/order'
+import type { ReviewSubjectType } from '@/types/review'
 
 import workspace from '../listings/listing-workspace.module.css'
 
@@ -30,6 +35,7 @@ import {
 } from './order-list-presentation'
 import listStyles from './order-list-presentation.module.css'
 import { OrderListingProvenance } from './order-listing-provenance'
+import type { ReviewState } from './order-history-detail'
 import {
   OrderListSkeleton,
   OrderDetailSkeleton,
@@ -76,7 +82,13 @@ function OrderState({ order, offset }: { order: FormalOrder; offset: number }) {
     </div>
   )
 }
-export function FormalOrders({ mode }: { mode: OrderWorkspace }) {
+export function FormalOrders({
+  mode,
+  onWorkspaceLoaded,
+}: {
+  mode: OrderWorkspace
+  onWorkspaceLoaded?: (workspace: OrderWorkspace) => void | Promise<void>
+}) {
   const query = useFormalOrders(mode)
   const router = useRouter()
   const selected =
@@ -85,19 +97,105 @@ export function FormalOrders({ mode }: { mode: OrderWorkspace }) {
     router.query.destination === mode
       ? router.query.order
       : null
-  const orders = query.data?.orders || []
+  const orders = useMemo(() => query.data?.orders || [], [query.data?.orders])
   const order = orders.find((value) => value.id === selected)
-  let bucket: OrderListBucket = order ? deriveOrderListBucket(order) : 'active'
-  if (
-    router.query.orderView === 'history' ||
-    router.query.orderView === 'active'
+  const [bucket, setBucket] = useState<OrderListBucket>(() =>
+    router.query.orderView === 'history' ? 'history' : 'active'
   )
-    bucket = router.query.orderView
-  const visibleOrders = filterOrderList(orders, bucket)
-  const navigate = (id?: string, nextBucket = bucket) => {
+  const [historyFilter, setHistoryFilter] = useState<
+    'all' | 'to-review' | 'completed' | 'cancelled' | 'expired' | 'refunded'
+  >('all')
+  const [historyMenuOpen, setHistoryMenuOpen] = useState(false)
+  const [reviewStates, setReviewStates] = useState<Record<string, ReviewState>>(
+    {}
+  )
+
+  useEffect(() => {
+    if (!router.isReady) return
+    if (
+      router.query.orderView === 'history' ||
+      router.query.orderView === 'active'
+    ) {
+      setBucket(router.query.orderView)
+    }
+  }, [router.isReady, router.query.orderView])
+
+  // Orders are acknowledged only after the selected server workspace has
+  // loaded successfully. The parent de-duplicates zero-count acknowledgments
+  // and never clears the opposite workspace.
+  useEffect(() => {
+    if (!query.data || query.loading || query.error || !query.userId) return
+    void onWorkspaceLoaded?.(mode)
+  }, [
+    mode,
+    onWorkspaceLoaded,
+    query.data,
+    query.error,
+    query.loading,
+    query.userId,
+  ])
+
+  const reviewableOrders = useMemo(
+    () =>
+      orders.filter(
+        (value) =>
+          value.buyerId === query.userId && value.lifecycle === 'completed'
+      ),
+    [orders, query.userId]
+  )
+  useEffect(() => {
+    let active = true
+    if (!reviewableOrders.length) {
+      setReviewStates({})
+      return () => {
+        active = false
+      }
+    }
+    Promise.all(
+      reviewableOrders.map(async (value) => {
+        const subjects: ReviewSubjectType[] =
+          value.listingProvenance?.channel === 'shop'
+            ? ['shop', 'shop_product']
+            : ['resale_seller', 'resale_product']
+        try {
+          const entries = await Promise.all(
+            subjects.map(async (subject) => [
+              subject,
+              await getReviewEligibility(value.id, subject),
+            ])
+          )
+          return [value.id, Object.fromEntries(entries)] as const
+        } catch {
+          return [value.id, { unavailable: true }] as const
+        }
+      })
+    ).then((entries) => {
+      if (active) setReviewStates(Object.fromEntries(entries))
+    })
+    return () => {
+      active = false
+    }
+  }, [reviewableOrders])
+
+  const canRate = (value: FormalOrder) => {
+    const state = reviewStates[value.id]
+    return value.buyerId === query.userId && orderListOutcome(value) === 'Completed' &&
+      Boolean(state && !('unavailable' in state && state.unavailable) &&
+        Object.values(state).some((entry) => typeof entry === 'object' && entry.eligible && !entry.alreadyReviewed))
+  }
+  const bucketOrders = filterOrderList(orders, bucket)
+  const visibleOrders =
+    bucket !== 'history' || historyFilter === 'all'
+      ? bucketOrders
+      : bucketOrders.filter((value) => {
+          if (historyFilter === 'to-review') return canRate(value)
+          return orderListOutcome(value)?.toLowerCase() === historyFilter
+        })
+  const navigate = (id?: string, nextBucket = bucket, rate = false) => {
     const navigationQuery = { ...router.query }
     delete navigationQuery.order
-    router
+    delete navigationQuery.rateOrder
+    return router
       .push(
         {
           pathname: router.pathname,
@@ -107,6 +205,7 @@ export function FormalOrders({ mode }: { mode: OrderWorkspace }) {
             destination: mode,
             orderView: nextBucket,
             ...(id ? { order: id } : {}),
+            ...(id && rate ? { rateOrder: id } : {}),
           },
         },
         undefined,
@@ -134,12 +233,28 @@ export function FormalOrders({ mode }: { mode: OrderWorkspace }) {
           userId={query.userId}
           offset={query.offset}
           mode={mode}
-          onBack={() => navigate()}
+          fromActiveWorkspace={router.query.orderView === 'active' || (router.query.orderView !== 'history' && bucket === 'active')}
+          onBack={() => {
+            if (order.lifecycle === 'completed') {
+              setBucket('history')
+              setHistoryFilter('all')
+              void navigate(undefined, 'history')
+            } else void navigate()
+          }}
           onRefresh={() => query.refreshOrder(order.id)}
           onUpdated={(value, serverTime) => query.applyOrder(value, serverTime)}
           onCancelled={(value, serverTime) => {
             query.applyOrder(value, serverTime)
             navigate(undefined, 'history')
+          }}
+          reviewState={reviewStates[order.id]}
+          canRate={canRate(order)}
+          autoRate={router.query.rateOrder === order.id}
+          onGoToReview={() => navigate(order.id, 'history', true)}
+          onRateOpened={() => {
+            const nextQuery = { ...router.query }
+            delete nextQuery.rateOrder
+            void router.replace({ pathname: router.pathname, query: nextQuery }, undefined, { shallow: true, scroll: false })
           }}
         />
         {query.error && <p role="alert">{query.error}</p>}
@@ -149,26 +264,76 @@ export function FormalOrders({ mode }: { mode: OrderWorkspace }) {
     return (
       <div role="alert">
         <p>Order not found or not accessible in this workspace.</p>
-        <CardAction onClick={() => navigate()}>
-          {orderWorkspaceLabels[mode]}
-        </CardAction>
+        <span className={actionStyles.single}>
+          <ShiningButton
+            variant="red"
+            desktopAppearance={true}
+            onClick={() => navigate()}
+          >
+            {orderWorkspaceLabels[mode]}
+          </ShiningButton>
+        </span>
       </div>
     )
   return (
     <section className={workspace.workspace} aria-label="Orders">
-      <OrderStatusTabs
-        bucket={bucket}
-        activeCount={filterOrderList(orders, 'active').length}
-        historyCount={filterOrderList(orders, 'history').length}
-        onChange={(value) => navigate(undefined, value)}
-      />
+      <div className={listStyles.orderToolbar}>
+        <OrderStatusTabs
+          bucket={bucket}
+          activeCount={filterOrderList(orders, 'active').length}
+          historyCount={filterOrderList(orders, 'history').length}
+          onChange={(next) => {
+            setHistoryMenuOpen(false)
+            setBucket(next)
+          }}
+        />
+        {bucket === 'history' && (
+          <div className={listStyles.historyFilter}>
+            <FilterInteraction
+              label="History filter"
+              appearance="select"
+              options={[
+                { value: 'all', label: 'All' },
+                { value: 'to-review', label: 'To Review' },
+                { value: 'completed', label: 'Completed' },
+                { value: 'cancelled', label: 'Cancelled' },
+                { value: 'expired', label: 'Expired' },
+                { value: 'refunded', label: 'Refunded' },
+              ]}
+              value={historyFilter}
+              onChange={(value) =>
+                setHistoryFilter(
+                  value as
+                    | 'all'
+                    | 'to-review'
+                    | 'completed'
+                    | 'cancelled'
+                    | 'expired'
+                    | 'refunded'
+                )
+              }
+              isOpen={historyMenuOpen}
+              onOpenChange={setHistoryMenuOpen}
+              triggerClassName={listStyles.historyFilterTrigger}
+              triggerContent={<><ArrowDownWideNarrow size={16} /><span>{{ all: 'All', 'to-review': 'To Review', completed: 'Completed', cancelled: 'Cancelled', expired: 'Expired', refunded: 'Refunded' }[historyFilter]}</span><ChevronDown size={14} /></>}
+              hasChevron
+            />
+          </div>
+        )}
+      </div>
       <SegmentedContent value={bucket} index={bucket === 'history' ? 1 : 0}>
         {query.error && (
           <div role="alert">
             <p>{query.error}</p>
-            <CardAction variant="green" onClick={() => query.refresh()}>
-              Retry Orders
-            </CardAction>
+            <span className={actionStyles.single}>
+              <ShiningButton
+                variant="green"
+                desktopAppearance={true}
+                onClick={() => query.refresh()}
+              >
+                Retry Orders
+              </ShiningButton>
+            </span>
           </div>
         )}
         <section
@@ -186,18 +351,19 @@ export function FormalOrders({ mode }: { mode: OrderWorkspace }) {
                   amount={formatOrderVisualAmount(value.itemAmount)}
                   fulfillment={orderFulfillmentLabel(value)}
                   outcome={orderListOutcome(value)}
+                  actionLabel={bucket === 'history' ? (canRate(value) ? 'View & Rate Order' : 'View History') : undefined}
                   provenance={
                     <OrderListingProvenance
                       provenance={value.listingProvenance}
                     />
                   }
                   state={<OrderState order={value} offset={query.offset} />}
-                  onOpen={() => navigate(value.id)}
+                  onOpen={() => navigate(value.id, bucket)}
                 />
               ))}
             </div>
           ) : (
-            <WorkspaceEmpty>
+            <WorkspaceEmpty className={listStyles.orderEmptyState}>
               {bucket === 'active'
                 ? 'No active orders'
                 : 'No order history yet.'}

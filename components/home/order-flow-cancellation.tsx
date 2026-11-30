@@ -1,20 +1,16 @@
-import { ChevronDown } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
+import { AlertTriangle, Check, ChevronDown, ChevronUp, PackageX, ShieldAlert } from 'lucide-react'
 
-import { CardAction } from '@/components/listings/card-actions'
-import GlideSelect from '@/components/ui/GlideSelect'
-import { ActionRow } from '@/components/ui/action-row'
-import { DynamicAction } from '@/components/ui/dynamic-action'
+import ShiningButton from '@/components/animata/button/shining-button'
+import { DialogCloseButton } from '@/components/ui/dialog-close-button'
+import { FadingDialog } from '@/components/ui/fading-dialog'
 import type { useOrderFlow } from '@/hooks/use-order-flow'
 import { offerAmount } from '@/lib/offer-amount'
 import { actOnOrderFlow } from '@/lib/order-flow-api'
 import { cancelOrder } from '@/lib/orders-api'
 import type { FormalOrder } from '@/types/order'
 
-import workspace from '../listings/listing-workspace.module.css'
-
 import pageStyles from './order-stage-page.module.css'
-import profile from './profile.module.css'
 
 /** The server projection owns availability, accepted intent and money disposition. */
 // eslint-disable-next-line complexity -- Explicit role/fulfillment/cutoff/receipt branches keep settlement authority on the server.
@@ -35,6 +31,8 @@ export function OrderFlowCancellation({
 }) {
   const disclosureId = useId()
   const [open, setOpen] = useState(false)
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [reasonOpen, setReasonOpen] = useState(false)
   const [reason, setReason] = useState('')
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
@@ -172,6 +170,11 @@ export function OrderFlowCancellation({
   const confirmationLabel = refundRequest
     ? 'Request full refund'
     : 'Confirm cancellation'
+  const canSubmit =
+    !busy &&
+    !acknowledged &&
+    Boolean(reason) &&
+    (reason !== 'other' || Boolean(note.trim()))
   const canReview =
     order.lifecycle === 'open' && Boolean(state?.canCancel) && !acknowledged
   const canRespond =
@@ -179,179 +182,300 @@ export function OrderFlowCancellation({
     state?.state === 'awaiting_seller' &&
     role === 'seller'
   return (
-    <section className={profile.panel} aria-label="Cancel Order">
-      <h4>Cancel order</h4>
-      <p>{explanation}</p>
-      {order.v2?.terms.paymentMode !== 'external' && (
-        <p>
-          After the cancellation cutoff, use the applicable Protection / Case
-          path.
-        </p>
-      )}
+    <section className={pageStyles.cancelLayout} aria-label="Cancel Order">
+      <div className={pageStyles.cancelLayoutHeader}>
+        <h4 className={pageStyles.cancelLayoutTitle}>
+          <AlertTriangle size={18} aria-hidden="true" />
+          Cancel order
+        </h4>
+        {canReview && (
+          <span className={pageStyles.cancelReviewButton}>
+            <ShiningButton
+              variant="red"
+              showArrow={false}
+              disabled={busy}
+              ariaExpanded={open}
+              ariaControls={disclosureId}
+              onClick={() => setOpen((value) => !value)}
+            >
+              <span className={pageStyles.cancelLayoutToggle}>
+                {open ? 'Collapse' : 'Review cancellation'}
+                {open ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
+              </span>
+            </ShiningButton>
+          </span>
+        )}
+      </div>
       {order.lifecycle !== 'open' && (
-        <p>This Order is closed. No normal cancellation action remains.</p>
-      )}
-      {flow.data?.fulfillment.handoffConfirmedAt && (
-        <p>
-          Handoff has been confirmed. Use Protection / Case if there is a
-          problem.
+        <p className={pageStyles.cancelLayoutNotice}>
+          This Order is closed. Normal cancellation is no longer available.
         </p>
-      )}
-      {courier && flow.data?.courier?.shippedAt && (
-        <p>Shipment has been recorded. Ordinary cancellation is closed.</p>
       )}
       {state?.state === 'payment_pending' && (
-        <p>
-          Cancellation pending. Payment is still being confirmed. You do not
-          need to retry; any completed payment will follow the cancellation
-          settlement automatically.
+        <p className={pageStyles.cancelLayoutNotice}>
+          Cancellation pending while payment is being confirmed. No retry is needed.
         </p>
       )}
       {state?.state === 'awaiting_seller' && (
-        <>
-          <p>
-            Full-refund cancellation requested. Fulfillment is paused while the
-            Seller responds.
-          </p>
-          {state.note && <p>{state.note}</p>}
-        </>
+        <p className={pageStyles.cancelLayoutNotice}>
+          Full-refund cancellation requested. Fulfillment is paused pending the Seller's response.
+          {state.note ? ` ${state.note}` : ''}
+        </p>
       )}
       {state?.state === 'disputed' && (
-        <p>
-          Disputed settlement is held for Case review. No delivery compensation
-          or sale payout is released.
+        <p className={pageStyles.cancelLayoutNotice}>
+          Settlement is held for Case review. No delivery compensation or sale payout is released.
         </p>
       )}
       {state?.settlement && (
-        <p>
+        <p className={pageStyles.cancelLayoutNotice}>
           Cancellation settlement authorized: Buyer release{' '}
           {offerAmount(state.settlement.buyerReleaseCents)}
           {state.settlement.sellerDeliveryCompensationCents > 0
-            ? `; Seller delivery compensation ${offerAmount(
-                state.settlement.sellerDeliveryCompensationCents
-              )}`
+            ? `; Seller delivery compensation ${offerAmount(state.settlement.sellerDeliveryCompensationCents)}`
             : ''}
-          . Platform retains no Buyer Protection fee. Provider execution is not
-          integrated.
+          . Platform retains no Buyer Protection fee. Provider execution is not integrated.
         </p>
       )}
-      {canReview && (
-        <div className={pageStyles.cancelDisclosure}>
-          <button
-            type="button"
-            disabled={busy}
-            aria-expanded={open}
-            aria-controls={disclosureId}
-            onClick={() => setOpen((value) => !value)}
-          >
-            Review cancellation <ChevronDown size={16} aria-hidden={true} />
-          </button>
-        </div>
-      )}
       {acknowledged && !state?.state && (
-        <p>
-          Cancellation request acknowledged. Refreshing authoritative Order
-          state.
+        <p className={pageStyles.cancelLayoutNotice}>
+          Cancellation request acknowledged. Refreshing authoritative Order state.
         </p>
       )}
       {!state && order.lifecycle === 'open' && (
-        <p>Loading authoritative cancellation rules.</p>
+        <p className={pageStyles.cancelLayoutNotice}>
+          {flow.error ? 'Cancellation rules are unavailable until the Order is refreshed.' : 'Loading authoritative cancellation rules.'}
+        </p>
       )}
-      {(error || acknowledged || flow.error) && (
-        <>
-          <p role="alert">{error || flow.error}</p>
-          <CardAction
+      {error && (
+        <div className={pageStyles.cancelLayoutNotice} role="alert">
+          <p>{error}</p>
+          <ShiningButton
+            variant="purple"
+            desktopAppearance
             disabled={busy}
-            onClick={() =>
-              reconcile().catch(() =>
-                setError('Unable to refresh. Please retry.')
-              )
-            }
+            loading={busy}
+            onClick={async () => {
+              if (lock.current) return
+              lock.current = true
+              setBusy(true)
+              try { await reconcile() }
+              catch { setError('Unable to refresh cancellation. Please retry.') }
+              finally { lock.current = false; setBusy(false) }
+            }}
           >
-            Refresh Order
-          </CardAction>
-        </>
+            Refresh cancellation
+          </ShiningButton>
+        </div>
       )}
       {((open && canReview) || canRespond) && (
-        <section
-          id={disclosureId}
-          className={pageStyles.cancelExpanded}
-          aria-label="Cancellation review"
-        >
-          <h5>Cancellation consequences</h5>
-          <p>
-            {refundRequest
-              ? 'This requests Seller agreement. Your selection does not establish fault or award a refund. A dispute holds settlement for Case review.'
-              : explanation}
-          </p>
-          {canRespond ? (
-            <>
-              <p>
-                Review the Buyer request. Agreement authorizes a full refund; a
-                dispute holds settlement for Case review.
-              </p>{' '}
-              {role === 'seller' && (
-                <ActionRow>
-                  <CardAction
-                    variant="green"
-                    disabled={busy || acknowledged}
-                    onClick={() => execute('agree')}
-                  >
-                    Agree to full refund
-                  </CardAction>
-                  <CardAction
-                    variant="red"
-                    disabled={busy || acknowledged}
-                    onClick={() => execute('dispute')}
-                  >
-                    Dispute
-                  </CardAction>
-                </ActionRow>
-              )}
-            </>
-          ) : (
-            <>
-              <fieldset disabled={busy}>
-                <div className={workspace.field}>
-                  <span>Cancellation context</span>
-                  <GlideSelect
-                    ariaLabel="Cancellation context"
-                    options={options}
-                    value={reason}
-                    size="lg"
-                    disabled={busy}
-                    placeholder="Choose a reason"
-                    onChange={setReason}
-                  />
-                </div>
-                <label className={workspace.field}>
-                  Note {reason === 'other' ? '(required)' : '(optional)'}
-                  <textarea
-                    rows={3}
-                    maxLength={1000}
-                    value={note}
-                    onChange={(event) => setNote(event.target.value)}
-                  />
-                </label>
-              </fieldset>
-              {error && <p role="alert">{error}</p>}
-              <div className={pageStyles.cancelAction}>
-                <DynamicAction
-                  variant="red"
-                  disabled={
-                    busy ||
-                    acknowledged ||
-                    !reason ||
-                    (reason === 'other' && !note.trim())
-                  }
-                  onClick={() => execute()}
-                >
-                  {confirmationLabel}
-                </DynamicAction>
+        <div id={disclosureId} className={pageStyles.cancelLayoutColumns} aria-label="Cancellation review">
+          <div className={pageStyles.cancelLayoutCard}>
+            <h5 className={pageStyles.cancelLayoutCardTitle}>
+              <AlertTriangle size={18} aria-hidden="true" />
+              Cancellation consequences
+            </h5>
+            <p className={pageStyles.cancelLayoutDescription}>
+              {refundRequest
+                ? 'This requests Seller agreement. Choosing a reason does not establish fault or award a refund. A dispute holds settlement for Case review.'
+                : explanation}
+            </p>
+            <div className={pageStyles.cancelLayoutRule} />
+            <div className={pageStyles.cancelLayoutFact}>
+              <ShieldAlert size={20} aria-hidden="true" />
+              <div>
+                <strong>{terms.paymentMode === 'external' ? 'External payment' : 'Payment and settlement'}</strong>
+                <p>
+                  {terms.paymentMode === 'external'
+                    ? 'Cash and e-Transfer are paid outside UU. UU cannot verify the payment or issue a refund.'
+                    : 'Any refund, payout or protection outcome follows the current authoritative payment and cancellation status.'}
+                </p>
               </div>
-            </>
-          )}
-        </section>
+            </div>
+            <div className={pageStyles.cancelLayoutFact}>
+              <PackageX size={20} aria-hidden="true" />
+              <div>
+                <strong>Order reservation</strong>
+                <p>When cancellation is completed, the order reservation changes according to its server-confirmed status.</p>
+              </div>
+            </div>
+          </div>
+          <div className={pageStyles.cancelLayoutCard}>
+            <h5 className={pageStyles.cancelLayoutCardTitle}>Cancellation details</h5>
+            {canRespond ? (
+              <>
+                <p className={pageStyles.cancelLayoutDescription}>
+                  Review the Buyer request. Agreement authorizes a full refund; a dispute holds settlement for Case review.
+                </p>
+                {role === 'seller' && (
+                  <div className={pageStyles.cancelLayoutActions}>
+                    <ShiningButton
+                      variant="green"
+                      desktopAppearance={true}
+                      showArrow={false}
+                      disabled={busy || acknowledged}
+                      loading={busy}
+                      onClick={() => execute('agree')}
+                    >
+                      Agree to full refund
+                    </ShiningButton>
+                    <ShiningButton
+                      variant="red"
+                      desktopAppearance={true}
+                      showArrow={false}
+                      disabled={busy || acknowledged}
+                      loading={busy}
+                      onClick={() => execute('dispute')}
+                    >
+                      Dispute
+                    </ShiningButton>
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <fieldset className={pageStyles.cancelLayoutForm} disabled={busy}>
+                  <label className={pageStyles.cancelLayoutField}>
+                    <span>Reason for cancellation</span>
+                    <span
+                      className={pageStyles.cancelLayoutSelectWrap}
+                      onBlur={(event) => {
+                        if (!event.currentTarget.contains(event.relatedTarget)) setReasonOpen(false)
+                      }}
+                    >
+                      <button
+                        type="button"
+                        className={pageStyles.cancelReasonTrigger}
+                        aria-expanded={reasonOpen}
+                        aria-haspopup="menu"
+                        onKeyDown={(event) => {
+                          if (event.key === 'Escape') setReasonOpen(false)
+                        }}
+                        onClick={() => setReasonOpen((value) => !value)}
+                      >
+                        <span>{options.find((option) => option.value === reason)?.label ?? 'Select a reason'}</span>
+                        {reasonOpen ? <ChevronUp size={17} aria-hidden="true" /> : <ChevronDown size={17} aria-hidden="true" />}
+                      </button>
+                      {reasonOpen && (
+                        <span className={pageStyles.cancelReasonMenu} role="menu" aria-label="Cancellation reasons">
+                          {options.map((option) => (
+                            <button
+                              key={option.value}
+                              type="button"
+                              className={pageStyles.cancelReasonOption}
+                              role="menuitemradio"
+                              aria-checked={reason === option.value}
+                              onClick={() => { setReason(option.value); setReasonOpen(false) }}
+                            >
+                              <span>{option.label}</span>
+                              {reason === option.value && <Check size={16} aria-hidden="true" />}
+                            </button>
+                          ))}
+                        </span>
+                      )}
+                    </span>
+                  </label>
+                  <label className={pageStyles.cancelLayoutField}>
+                    <span>Additional note {reason === 'other' ? '(required)' : '(optional)'}</span>
+                    <textarea
+                      rows={3}
+                      maxLength={1000}
+                      value={note}
+                      onChange={(event) => setNote(event.target.value)}
+                      placeholder="Tell us what happened..."
+                    />
+                  </label>
+                </fieldset>
+                {!reason && (
+                  <p className={pageStyles.cancelReasonHelp}>Select a reason to enable cancellation.</p>
+                )}
+                {reason === 'other' && !note.trim() && (
+                  <p className={pageStyles.cancelReasonHelp}>Add a note when choosing Other.</p>
+                )}
+                <div className={pageStyles.cancelLayoutActions}>
+                  <ShiningButton
+                    variant="purple"
+                    desktopAppearance={true}
+                    showArrow={false}
+                    disabled={busy}
+                    onClick={() => setOpen(false)}
+                  >
+                    Keep Order
+                  </ShiningButton>
+                  <ShiningButton
+                    variant="red"
+                    desktopAppearance={true}
+                    showArrow={false}
+                    disabled={!canSubmit}
+                    loading={busy}
+                    onClick={() => setConfirmOpen(true)}
+                  >
+                    {confirmationLabel}
+                  </ShiningButton>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+      {confirmOpen && (
+        <FadingDialog
+          className={pageStyles.cancellationDialog}
+          aria-labelledby="cancel-order-title"
+          onRequestClose={() => !busy && setConfirmOpen(false)}
+          focusAtTop={true}
+        >
+          <header className={pageStyles.cancellationDialogHeader}>
+            <div>
+              <h2 id="cancel-order-title">
+                {refundRequest
+                  ? 'Request a full refund?'
+                  : 'Cancel this order?'}
+              </h2>
+              <p>{order.snapshot.listing.title}</p>
+            </div>
+            <DialogCloseButton
+              disabled={busy}
+              onClick={() => setConfirmOpen(false)}
+            />
+          </header>
+          <div className={pageStyles.cancellationDialogBody}>
+            <p>
+              <strong>Reason:</strong>{' '}
+              {options.find((option) => option.value === reason)?.label}
+            </p>
+            {note.trim() && (
+              <p>
+                <strong>Note:</strong> {note.trim()}
+              </p>
+            )}
+            <p>
+              {refundRequest
+                ? 'This sends a request for Seller agreement; it does not approve a refund automatically.'
+                : explanation}
+            </p>
+          </div>
+          <footer className={pageStyles.cancellationDialogActions}>
+            <ShiningButton
+              variant="purple"
+              desktopAppearance={true}
+              showArrow={false}
+              disabled={busy}
+              onClick={() => setConfirmOpen(false)}
+            >
+              Keep Order
+            </ShiningButton>
+            <ShiningButton
+              variant="red"
+              desktopAppearance={true}
+              disabled={!canSubmit}
+              loading={busy}
+              onClick={() => execute()}
+            >
+              {confirmationLabel}
+            </ShiningButton>
+          </footer>
+        </FadingDialog>
       )}
     </section>
   )

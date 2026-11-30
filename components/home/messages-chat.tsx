@@ -1,12 +1,23 @@
-import { ArrowUp, Plus } from 'lucide-react'
+import {
+  ArrowUp,
+  BadgeDollarSign,
+  ClipboardList,
+  Paperclip,
+  Plus,
+  Repeat2,
+} from 'lucide-react'
+import { motion, useReducedMotion } from 'motion/react'
 import { useRouter } from 'next/router'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
+import darkInput from '@/components/@ui/input/light-input.module.css'
+import { ConversationChannelBadge } from '@/components/shops/shop-pro-badge'
 import ShiningButton from '@/components/animata/button/shining-button'
 import { ConversationListingProvenance } from '@/components/conversation-listing-provenance'
 import { ListingMedia } from '@/components/listings/listing-media'
 import { RequestTimelineSkeleton } from '@/components/ui/workspace-skeletons'
 import { StatefulButton } from '@/components/velora/stateful-button'
+import { SmoothDropdownAnimatedItem } from '@/components/smooth-dropdown'
 import { useFormalOffers } from '@/hooks/use-formal-offers'
 import { useFormalOrderRequests } from '@/hooks/use-formal-order-requests'
 import { marketplaceRequest } from '@/lib/listings-api'
@@ -23,7 +34,7 @@ import {
   acceptOrderRequest,
 } from '@/lib/order-requests-api'
 import { getOrders } from '@/lib/orders-api'
-import type { ChatListing } from '@/types/conversation'
+import type { ChatListing, ChatShop } from '@/types/conversation'
 import type { FinancialCapabilities } from '@/types/financial-capabilities'
 import type { Message } from '@/types/message'
 import type { Offer } from '@/types/offer'
@@ -71,6 +82,7 @@ export function MessagesChat({
   time,
   destination,
   listing,
+  shop,
   active = true,
   conversationId,
   messages,
@@ -88,7 +100,8 @@ export function MessagesChat({
   image?: string
   time?: string
   destination: string
-  listing: ChatListing
+  listing?: ChatListing
+  shop?: ChatShop
   active?: boolean
   conversationId: string
   messages: readonly Message[]
@@ -104,12 +117,15 @@ export function MessagesChat({
 }) {
   const [draft, setDraft] = useState('')
   const orderVisuals = useOrderVisual()
-  const formal = !orderVisuals.enabled && isConfiguredUuProject()
+  // A Shop-only conversation intentionally has no Listing, Offer, or Order path.
+  const formal =
+    Boolean(listing) && !orderVisuals.enabled && isConfiguredUuProject()
   const requests = useFormalOrderRequests(conversationId, currentUserId, formal)
   const offers = useFormalOffers(conversationId, currentUserId, formal)
-  const [offerEditor, setOfferEditor] = useState<{ initial?: Offer } | null>(
-    null
-  )
+  const [offerEditor, setOfferEditor] = useState<{
+    initial?: Offer
+    reference?: Offer
+  } | null>(null)
   const offerIntent = useRef<{ digest: string; id: string }>()
   const withdrawalIntent = useRef<{ id: string; key: string }>()
   const legacyActive = requests.history?.requests.some(
@@ -123,17 +139,24 @@ export function MessagesChat({
     !offers.error &&
     !offers.blocked &&
     !legacyActive
-  const ownActiveOffer = offers.history?.offers.find(
-    (item) => item.status === 'Active' && item.senderId === currentUserId
-  )
-  const otherActiveOffer = offers.history?.offers.find(
-    (item) => item.status === 'Active' && item.recipientId === currentUserId
-  )
-  const activeOffer = ownActiveOffer || otherActiveOffer
+  const activeOffers = (offers.history?.offers ?? [])
+    .filter((item) => item.status === 'Active')
+    .sort((a, b) =>
+      a.createdAt === b.createdAt
+        ? a.id.localeCompare(b.id)
+        : a.createdAt.localeCompare(b.createdAt)
+    )
+  const activeOffer = activeOffers.at(-1)
+  const ownActiveOffer = activeOffers
+    .filter((item) => item.senderId === currentUserId)
+    .at(-1)
+  const otherActiveOffer = activeOffers
+    .filter((item) => item.recipientId === currentUserId)
+    .at(-1)
   // Public visibility gates new proposals, not an existing Active chain.
   // Future entitlement belongs in mutate_offer_revision after basis validation.
   const canStartNewOffer =
-    offerContextReady && listing.availability === 'available'
+    offerContextReady && listing?.availability === 'available'
   const canContinueExistingOffer = offerContextReady && Boolean(activeOffer)
   const offerReady = canStartNewOffer || canContinueExistingOffer
   const canEditOffer = (initial?: Offer) =>
@@ -246,6 +269,7 @@ export function MessagesChat({
   )
   const [attachments, setAttachments] = useState(false)
   const [addMenu, setAddMenu] = useState(false)
+  const reducedMenuMotion = useReducedMotion()
   const [orderEditor, setOrderEditor] = useState(false)
   const [payoutBlocked, setPayoutBlocked] = useState<
     'needs_attention' | 'unset' | null
@@ -279,11 +303,23 @@ export function MessagesChat({
       payoutChecking.current = false
     }
   }
-  const openOfferEditor = (initial?: Offer) => {
+  const openOfferEditor = (requestedOffer?: Offer) => {
     setPayoutArtifact('Offer')
     setAddMenu(false)
+    // One shared negotiation baseline: the newest active Offer from either party.
+    const initial = requestedOffer ?? activeOffer
     if (!canEditOffer(initial) || offers.isBlocked()) return
-    setOfferEditor({ initial })
+    const reference =
+      initial ??
+      (offers.history?.offers ?? [])
+        .slice()
+        .sort((a, b) =>
+          a.createdAt === b.createdAt
+            ? a.id.localeCompare(b.id)
+            : a.createdAt.localeCompare(b.createdAt)
+        )
+        .at(-1)
+    setOfferEditor({ initial, reference })
   }
   const offerEntryKey = `${currentUserId}:${conversationId}:${String(
     router.query.offerIntent || 'new'
@@ -292,25 +328,26 @@ export function MessagesChat({
     if (
       consumedOfferEntries.has(offerEntryKey) ||
       router.query.offer !== 'new' ||
+      router.query.conversation !== conversationId ||
+      !active ||
       !formal ||
       !requests.history ||
       !offers.history
     )
       return
+    if (!offerReady) return
     if (consumedOfferEntries.size > 100) consumedOfferEntries.clear()
     consumedOfferEntries.add(offerEntryKey)
-    if (offerReady)
-      openOfferEditor(
-        offers.history.offers.find(
-          (item) => item.status === 'Active' && item.senderId === currentUserId
-        )
-      )
+    if (offerReady) openOfferEditor()
     // Do not rewrite asPath here: the shared session provider reboots on route changes,
     // which would unmount this just-opened editor. The route intent is consumed once per mount.
     // The one-shot route intent uses current authoritative history and exact conversation.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     router.query.offer,
+    router.query.conversation,
+    conversationId,
+    active,
     offerEntryKey,
     formal,
     requests.history,
@@ -344,7 +381,6 @@ export function MessagesChat({
   const [attachmentMounted, setAttachmentMounted] = useState(false)
   const attachmentPanel = useRef<HTMLDivElement>(null)
   const normalChat = useRef<HTMLDivElement>(null)
-  const [sendState, setSendState] = useState('idle')
   const composer = useRef<HTMLDivElement>(null)
   const composing = useRef(false)
   useLayoutEffect(() => {
@@ -421,30 +457,48 @@ export function MessagesChat({
     if (!active) setShowListingPreview(false)
   }, [active])
   return (
-    <section className={styles.panel} aria-label="Chat panel">
+    <section className={styles.panel} data-chat-channel={shop ? 'shop' : listing?.provenance?.channel} aria-label="Chat panel">
       <header className={styles.header}>
         <div className={styles.identity}>
           <div className={styles.avatar}>
-            {listing.photoUrls.length ? (
-              <ListingMedia
-                images={listing.photoUrls.slice(0, 1)}
-                alt={listing.title}
-              />
+            {listing ? (
+              listing.photoUrls.length ? (
+                <ListingMedia
+                  images={listing.photoUrls.slice(0, 1)}
+                  alt={listing.title}
+                />
+              ) : (
+                <span className={styles.noPhoto}>No photo</span>
+              )
+            ) : shop?.logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element -- controlled Shop logo route.
+              <img src={shop.logoUrl} alt={`${shop.name} logo`} />
             ) : (
-              <span className={styles.noPhoto}>No photo</span>
+              <span className={styles.noPhoto}>Shop</span>
             )}
           </div>
           <div className={styles.identityText}>
-            <h3 title={listing.title}>{listing.title}</h3>
+            <h3 title={listing ? listing.title : shop?.name}>
+              {listing ? listing.title : shop?.name}
+            </h3>
             <span title={time}>{name}</span>
-            <ConversationListingProvenance provenance={listing.provenance} />
+            {listing ? (
+              <ConversationListingProvenance provenance={listing.provenance} />
+            ) : (
+              <small><ConversationChannelBadge channel="shop" /></small>
+            )}
           </div>
         </div>
-        <span className={styles.listingAction}>
-          <ShiningButton onClick={() => setShowListingPreview(true)}>
-            View listing
-          </ShiningButton>
-        </span>
+        {listing && (
+          <span className={styles.listingAction}>
+            <ShiningButton
+              variant={listing.provenance?.channel === 'shop' ? 'white' : 'purple'}
+              onClick={() => setShowListingPreview(true)}
+            >
+              View listing
+            </ShiningButton>
+          </span>
+        )}
       </header>
       <div className={styles.contentViewport} data-chat-content="true">
         <div
@@ -455,6 +509,7 @@ export function MessagesChat({
         >
           {orderVisuals.enabled && <OrderPreviewControls role={previewRole} />}
           <MessageHistory
+            currentUsername={currentUsername}
             offers={formal ? offers.history?.offers || [] : []}
             agreements={formal ? offers.history?.agreements || [] : []}
             renderAgreement={(agreement) => (
@@ -495,7 +550,7 @@ export function MessagesChat({
                     agreement.id === offer.linkedOrderId &&
                     agreement.offerId === offer.id
                 )}
-                listing={listing}
+                listing={listing!}
                 viewerId={currentUserId}
                 participantName={name}
                 blocked={offers.blocked || Boolean(offers.error)}
@@ -723,6 +778,7 @@ export function MessagesChat({
           )}
           <div ref={composer} className={styles.composer}>
             <textarea
+              className={darkInput.darkControl}
               rows={1}
               aria-label="Message"
               placeholder="Message..."
@@ -758,13 +814,12 @@ export function MessagesChat({
               className={styles.send}
               data-chat-send="true"
               aria-label="Send message"
-              disabled={!draft.trim() && sendState === 'idle'}
               minLoadingMs={300}
               resetAfter={800}
               onClick={send}
-              onStateChange={setSendState}
             >
-              <ArrowUp size={20} aria-hidden="true" />
+              <span className={styles.sendLabel}>Send</span>
+              <ArrowUp className={styles.sendArrow} size={20} aria-hidden="true" />
             </StatefulButton>
             <div ref={menu} className={styles.addMenu}>
               <StatefulButton
@@ -779,53 +834,88 @@ export function MessagesChat({
               >
                 <Plus size={20} aria-hidden="true" />
               </StatefulButton>
-              {addMenu && (
-                <div
-                  className={styles.addOptions}
-                  aria-label="Conversation actions"
+              <motion.div
+                className={styles.addOptions}
+                aria-label="Conversation actions"
+                aria-hidden={!addMenu}
+                inert={addMenu ? undefined : ''}
+                initial={false}
+                animate={{
+                  opacity: addMenu ? 1 : 0,
+                }}
+                transition={{
+                  duration: reducedMenuMotion ? 0 : 0.18,
+                  ease: 'easeOut',
+                }}
+                style={{
+                  pointerEvents: addMenu ? 'auto' : 'none',
+                }}
+              >
+                <motion.ul
+                  initial={false}
+                  animate={{ opacity: addMenu ? 1 : 0 }}
+                  transition={{
+                    duration: reducedMenuMotion ? 0 : 0.2,
+                    delay: addMenu && !reducedMenuMotion ? 0.08 : 0,
+                  }}
                 >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAddMenu(false)
-                      setDraft('')
-                      draftVersion.current += 1
-                      failed.current = null
-                      setSendError('')
-                      setAttachments(true)
-                      setAttachmentMounted(true)
-                    }}
-                  >
-                    Attachment
-                  </button>
+                  <SmoothDropdownAnimatedItem index={0} open={addMenu}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAddMenu(false)
+                        setDraft('')
+                        draftVersion.current += 1
+                        failed.current = null
+                        setSendError('')
+                        setAttachments(true)
+                        setAttachmentMounted(true)
+                      }}
+                    >
+                      <Paperclip size={18} aria-hidden="true" />
+                      Attachment
+                    </button>
+                  </SmoothDropdownAnimatedItem>
+
                   {offerReady && (
-                    <button
-                      type="button"
-                      onClick={() => openOfferEditor(activeOffer)}
-                    >
-                      {offerActionLabel}
-                    </button>
+                    <SmoothDropdownAnimatedItem index={1} open={addMenu}>
+                      <button
+                        type="button"
+                        onClick={() => openOfferEditor(activeOffer)}
+                      >
+                        <BadgeDollarSign size={18} aria-hidden="true" />
+                        {offerActionLabel}
+                      </button>
+                    </SmoothDropdownAnimatedItem>
                   )}
+
                   {offerReady && ownActiveOffer && otherActiveOffer && (
-                    <button
-                      type="button"
-                      onClick={() => openOfferEditor(otherActiveOffer)}
-                    >
-                      Counter Offer
-                    </button>
+                    <SmoothDropdownAnimatedItem index={2} open={addMenu}>
+                      <button
+                        type="button"
+                        onClick={() => openOfferEditor(otherActiveOffer)}
+                      >
+                        <Repeat2 size={18} aria-hidden="true" />
+                        Counter Offer
+                      </button>
+                    </SmoothDropdownAnimatedItem>
                   )}
+
                   {destination === 'selling' &&
                     (formal
                       ? realSeller && Boolean(legacyActive) && !requests.error
                       : orderVisuals.enabled) && (
-                      <button type="button" onClick={() => openOrderEditor()}>
-                        {formal
-                          ? 'Replace Order Request'
-                          : 'Send Order Request'}
-                      </button>
+                      <SmoothDropdownAnimatedItem index={3} open={addMenu}>
+                        <button type="button" onClick={() => openOrderEditor()}>
+                          <ClipboardList size={18} aria-hidden="true" />
+                          {formal
+                            ? 'Replace Order Request'
+                            : 'Send Order Request'}
+                        </button>
+                      </SmoothDropdownAnimatedItem>
                     )}
-                </div>
-              )}
+                </motion.ul>
+              </motion.div>
             </div>
           </div>
         </div>
@@ -849,14 +939,14 @@ export function MessagesChat({
       </div>
       {active && showListingPreview && (
         <MessagesListingOverlay
-          listing={listing}
+          listing={listing!}
           destination={destination}
           onClose={() => setShowListingPreview(false)}
         />
       )}
       {active && orderEditor && (
         <OrderRequestEditor
-          listing={listing}
+          listing={listing!}
           conversationId={conversationId}
           buyerId={otherParticipantId}
           sellerId={currentUserId}
@@ -896,7 +986,7 @@ export function MessagesChat({
               {
                 buyerId: otherParticipantId,
                 sellerId: currentUserId,
-                listing,
+                listing: listing!,
                 draft: value,
                 buyer: name,
                 seller: currentUsername,
@@ -911,8 +1001,9 @@ export function MessagesChat({
       {active && offerEditor && (
         <OfferEditor
           key={offerEditor.initial?.id || conversationId}
-          listing={listing}
+          listing={listing!}
           initial={offerEditor.initial}
+          reference={offerEditor.reference}
           viewerId={currentUserId}
           buyer={!realSeller}
           newRound={Boolean(offers.history?.offers.length)}

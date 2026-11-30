@@ -1,4 +1,5 @@
 import { ArrowRight } from 'lucide-react'
+import ShiningButton from '@/components/animata/button/shining-button'
 import { useId, useRef, useState } from 'react'
 
 import success from '@/components/listings/create-success.module.css'
@@ -94,11 +95,14 @@ export function DeliveryAddressForm({
 export function SellerHandoffForm({
   onVerify,
   disabled,
+  exchangeStyle = false,
 }: {
   onVerify: (code: string) => Promise<void>
   disabled?: boolean
+  exchangeStyle?: boolean
 }) {
   const [code, setCode] = useState('')
+  const [verifying, setVerifying] = useState(false)
   const codeId = useId()
   const form = useRef<HTMLFormElement>(null)
   return (
@@ -129,19 +133,37 @@ export function SellerHandoffForm({
           />
         </div>
         <span className={handoff.forwardAction}>
-          <StatefulButton
-            disabled={disabled}
-            className={success.createButton}
-            type="submit"
-            onClick={(event) => {
-              event.preventDefault()
-              return form.current?.reportValidity() ? onVerify(code) : undefined
-            }}
-          >
-            <span className={handoff.forwardLabel}>
-              Verify handoff <ArrowRight size={16} aria-hidden={true} />
-            </span>
-          </StatefulButton>
+          {exchangeStyle ? (
+            <ShiningButton
+              variant="purple"
+              showArrow={false}
+              loading={verifying}
+              disabled={disabled || verifying}
+              onClick={() => {
+                if (!form.current?.reportValidity() || verifying) return
+                setVerifying(true)
+                void onVerify(code)
+                  .catch(() => {})
+                  .finally(() => setVerifying(false))
+              }}
+            >
+              {verifying ? 'Verifying…' : 'Verify handoff'}
+            </ShiningButton>
+          ) : (
+            <StatefulButton
+              disabled={disabled}
+              className={success.createButton}
+              type="submit"
+              onClick={(event) => {
+                event.preventDefault()
+                return form.current?.reportValidity() ? onVerify(code) : undefined
+              }}
+            >
+              <span className={handoff.forwardLabel}>
+                Verify handoff <ArrowRight size={16} aria-hidden={true} />
+              </span>
+            </StatefulButton>
+          )}
         </span>
       </div>
       <p className={workspace.hint}>

@@ -75,6 +75,10 @@ function load(file) {
         return { requireMarketplaceUser: async () => ({ id: 'seller' }) }
       if (n === '@/lib/listing-fulfillment')
         return { listingFulfillmentEnabled: () => true }
+      if (n === '@/lib/server/places-service')
+        return { assertMeetingPlaceSelection: async () => undefined }
+      if (n === './western-campus.json')
+        return require('../lib/geo/western-campus.json')
       return n.startsWith('@/') ? load(n.slice(2) + '.ts') : require(n)
     },
     m,
@@ -91,11 +95,16 @@ async function run() {
   assert.equal(legacy.estimatedDeliveryFeeCents, 0)
   await assert.rejects(
     repo.updateListing(id, { title: 'Missing Meeting' }),
-    /Meeting location is required/
+    /Choose an on-campus or other meeting area/
   )
   const updated = await repo.updateListing(id, {
-    meetingLocation: { label: 'User entrance' },
-    preferredFulfillment: 'DELIVERY',
+    meetingArea: 'ON_CAMPUS',
+    meetingLocation: {
+      label: 'User entrance',
+      provider: 'google',
+      placeId: 'ChIJfixture02',
+    },
+    preferredFulfillment: 'ON_CAMPUS',
     estimatedDeliveryFeeCents: 1050,
   })
   assert.equal(updated.estimatedDeliveryFeeCents, 1050)
@@ -113,8 +122,13 @@ async function run() {
     category: 'Electronics',
     subcategory: 'Cameras',
     condition: 'good',
-    meetingLocation: { label: 'Another entrance' },
-    preferredFulfillment: 'DELIVERY',
+    meetingArea: 'ON_CAMPUS',
+    meetingLocation: {
+      label: 'Another entrance',
+      provider: 'google',
+      placeId: 'ChIJfixture03',
+    },
+    preferredFulfillment: 'ON_CAMPUS',
     photoUrls: [],
     expectedImageCount: 1,
   }

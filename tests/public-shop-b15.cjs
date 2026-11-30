@@ -12,6 +12,8 @@ const shop = {
   shopName: 'Real Shop',
   category: 'Electronics',
   description: 'Actual profile',
+  about: null,
+  tags: [],
   badgeTier: 'plus',
   imageUrl: '/api/listing-media/' + image,
 }
@@ -27,10 +29,13 @@ const listing = {
   condition: 'good',
   preferredPaymentMode: 'external',
   preferredFulfillment: 'ON_CAMPUS',
+  meetingArea: null,
   meetingLocation: { label: 'Campus' },
+  meetingLocationDetail: null,
   estimatedDeliveryFeeCents: 0,
   status: 'available',
   seller: { id, displayName: 'real_seller' },
+  shop: { id, username: 'real_seller', shopName: 'Real Shop' },
   photoUrls: ['/api/listing-media/' + image],
   createdAt: '2026-10-19T00:00Z',
   updatedAt: '2026-10-19T00:00Z',
@@ -197,13 +202,13 @@ async function main() {
         res,
       })
     ).redirect.destination,
-    '/shop/real_seller'
+    '/listings?shop=real_seller'
   )
   const loaded = await route.getServerSideProps({
     params: { username: 'real_seller' },
     res,
   })
-  assert.equal(loaded.props.result.shop.id, id)
+  assert.equal(loaded.redirect.destination, '/listings?shop=real_seller')
   error = { code: 'XX000' }
   assert.equal(
     (

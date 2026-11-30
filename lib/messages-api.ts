@@ -20,6 +20,11 @@ export const findConversation = (listingId: string, contactSeller = false) =>
     listingId,
     ...(contactSeller ? { intent: 'contact-seller' } : {}),
   })
+export const findShopConversation = (shopId: string) =>
+  marketplaceRequest<Conversation>(base, 'POST', {
+    shopId,
+    intent: 'contact-shop',
+  })
 export const getMessageHistory = (id: string, before?: number) =>
   marketplaceRequest<{ messages: Message[]; nextBefore: number | null }>(
     `${base}/${encodeURIComponent(id)}/messages${

@@ -38,12 +38,38 @@
   gap: 8px;
   height: var(--market-control-height, 60px);
   padding: 0 16px;
-  border: 1px solid #554761;
+  border: 1px solid var(--color-light-purple-border, #76509266);
   border-radius: 999px;
-  background: #fff;
-  color: #18181b;
+  background: transparent;
+  color: #f4eafa;
   font-size: 13px;
   white-space: nowrap;
+  transition: transform 160ms cubic-bezier(0.215, 0.61, 0.355, 1);
+}
+
+.trigger:not(:disabled):hover {
+  background: #fff;
+  color: #18181b;
+}
+
+.control:not(.select):not(.inbox) .trigger:is([aria-label='Sort'], [aria-label='Filter']) {
+  background: #fff;
+  color: #18181b;
+  border-color: transparent;
+}
+
+.trigger:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trigger {
+    transition: none;
+  }
+
+  .trigger:not(:disabled):active {
+    transform: none;
+  }
 }
 
 .chevron,
@@ -56,6 +82,51 @@
 .trigger[aria-expanded='true'] .chevron,
 .trigger[aria-expanded='true'][data-has-chevron='true'] > svg:last-child {
   transform: rotate(0deg);
+}
+
+/* The market filter trigger is re-mounted inside a portal on open.
+   A transition cannot run on its first frame, so animate that new
+   chevron from the same closed angle to the existing open angle.
+   Sort keeps its original in-place CSS transition. */
+.active .trigger[aria-expanded='true'] .chevron,
+.active .trigger[aria-expanded='true'][data-has-chevron='true'] > svg:last-child {
+  animation: uu-filter-chevron-open var(--dropdown-chevron-duration, 160ms)
+    var(--dropdown-chevron-ease, ease) both;
+}
+
+@keyframes uu-filter-chevron-open {
+  from {
+    transform: rotate(-90deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+/* On close the portaled trigger remains mounted for the exit interval.
+   Animate its chevron back to the same closed angle before it unmounts. */
+.active .trigger[aria-expanded='false'] .chevron,
+.active .trigger[aria-expanded='false'][data-has-chevron='true'] > svg:last-child {
+  animation: uu-filter-chevron-close var(--dropdown-chevron-duration, 160ms)
+    var(--dropdown-chevron-ease, ease) both;
+}
+
+@keyframes uu-filter-chevron-close {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-90deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .active .trigger[aria-expanded='true'] .chevron,
+  .active .trigger[aria-expanded='false'] .chevron,
+  .active .trigger[aria-expanded='true'][data-has-chevron='true'] > svg:last-child,
+  .active .trigger[aria-expanded='false'][data-has-chevron='true'] > svg:last-child {
+    animation: none;
+  }
 }
 
 .panel {
@@ -247,14 +318,15 @@
 
 /* Opt-in notification filters retain Sort's panel, option and fade behavior. */
 .inbox .trigger {
-  background: #201a29;
-  color: #f5f5f5;
+  background: transparent;
+  color: #f4eafa;
   padding: 0 14px;
   width: auto;
   font-size: 13px;
 }
 .inbox .trigger:hover:not(:disabled) {
-  background: #30263c;
+  background: #fff;
+  color: #18181b;
 }
 .inbox .selection {
   display: inline;
@@ -287,3 +359,48 @@
     animation-delay: 0ms;
   }
 }
+
+/* Opt-in Market controls keep their horizontal trigger and existing motion. */
+.trigger[data-market-chevron='true'] > svg {
+  flex-shrink: 0;
+}
+@media (max-width: 1023px) {
+  .trigger[data-market-chevron='true'] {
+    gap: 3px;
+  }
+  .trigger[data-market-chevron='true'] .chevron {
+    width: 12px;
+    height: 12px;
+  }
+}
+/* The light theme is scoped to the portaled Shop panel, not its trigger. */
+.panel.lightPanel {
+  background: #fff;
+  color: #18181b;
+  border-color: var(--color-light-purple-border, #76509266);
+}
+.lightPanel .heading { color: #52525b; }
+.lightPanel .option { color: #18181b; }
+.lightPanel .option:hover,
+.lightPanel .option:focus-visible { background: #f0f0f2; }
+.lightPanel .check { border-color: #18181b; }
+.lightPanel .option[aria-pressed='true'] .check {
+  background: #18181b;
+  color: #fff;
+  border-color: #18181b;
+}
+.lightPanel .scrolling { scrollbar-color: #aaa transparent; }
+.lightPanel .scrolling::-webkit-scrollbar-thumb { background: #aaa; }
+
+/* Shared dropdown minimum: trigger width, limited only by viewport. */
+.panel, .sortPanel, .inbox .sortPanel {
+  box-sizing: border-box;
+  --panel-preferred: max(var(--panel-trigger-width, 0px), 320px);
+  width: min(var(--panel-preferred), var(--panel-width));
+  min-width: 0;
+  max-width: var(--panel-width);
+  right: auto;
+  left: min(0px, calc(var(--panel-left-room) - min(var(--panel-preferred), var(--panel-width))));
+}
+.sortPanel, .inbox .sortPanel { --panel-preferred: max(var(--panel-trigger-width, 0px), 224px); }
+@media (min-width: 768px) { .panel:not(.sortPanel) { --panel-preferred: max(var(--panel-trigger-width, 0px), 340px); width: min(var(--panel-preferred), var(--panel-width)); } }

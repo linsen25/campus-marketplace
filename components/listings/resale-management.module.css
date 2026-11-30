@@ -203,16 +203,17 @@
   height: 44px;
   min-height: 44px;
   padding: 0 16px;
-  border: 1px solid #554761;
+  border: 1px solid var(--color-light-purple-border, #76509266);
   border-radius: 999px;
-  background: #fff;
-  color: #18181b;
+  background: transparent;
+  color: #f4eafa;
   font-size: 13px;
   cursor: pointer;
 }
 
 .darkControl.darkControl:hover {
-  background: #eee;
+  background: #fff;
+  color: #18181b;
 }
 
 .createButton {
@@ -461,14 +462,15 @@
     padding: 0 5px;
     gap: 3px;
     border-radius: 999px;
-    background: #fff;
-    color: #18181b;
+    background: transparent;
+    color: #f4eafa;
     font-size: 11px;
     white-space: nowrap;
   }
   .shopFilterPill.shopFilterPill.shopFilterPill.shopFilterPill:hover:not(:disabled) {
-    background: #eee;
-  }
+    background: #fff;
+  color: #18181b;
+}
   .shopFilterPill.shopFilterPill.shopFilterPill.shopFilterPill > span {
     display: inline;
     flex: 0 1 auto;
@@ -609,15 +611,16 @@
     gap: 8px;
     padding: 0 14px;
     border-radius: 999px;
-    background: #fff;
-    color: #18181b;
+    background: transparent;
+    color: #f4eafa;
     font-size: 13px;
     line-height: 20px;
     white-space: nowrap;
   }
   .shopFilterPill.shopFilterPill.shopFilterPill.shopFilterPill:hover:not(:disabled) {
-    background: #eee;
-  }
+    background: #fff;
+  color: #18181b;
+}
   /* The Category label was hidden by the shared <=1023px icon-only rule.
      Force visible for normal trigger AND the portal-rendered open trigger. */
   .shopFilterPill.shopFilterPill.shopFilterPill.shopFilterPill > span {
@@ -727,10 +730,10 @@
     min-height: 44px;
     padding: 0 14px;
     gap: 8px;
-    border: 1px solid #554761;
+    border: 1px solid var(--color-light-purple-border, #76509266);
     border-radius: 999px;
-    background: #fff;
-    color: #18181b;
+    background: transparent;
+    color: #f4eafa;
     font-size: 13px;
     line-height: 20px;
     white-space: nowrap;
@@ -836,10 +839,10 @@
     min-height: 44px;
     padding: 0;
     gap: 0;
-    border: 1px solid #554761;
+    border: 1px solid var(--color-light-purple-border, #76509266);
     border-radius: 50%;
-    background: #fff;
-    color: #18181b;
+    background: transparent;
+    color: #f4eafa;
     line-height: 20px;
   }
   .shopFilterPill.shopFilterPill.shopFilterPill.shopFilterPill > span,
@@ -908,3 +911,5 @@
     flex-shrink: 0;
   }
 }
+
+.shopFilterPill.shopFilterPill.shopFilterPill.shopFilterPill:hover:not(:disabled) { background: #fff; color: #18181b; }

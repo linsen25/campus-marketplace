@@ -31,17 +31,34 @@ let rows = [
   seed('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'resale'),
   seed('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'shop'),
 ]
-let last = [],
-  writes = [],
+let writes = [],
   authenticated = true
 const client = {
   from(table) {
+    if (table === 'shops')
+      return {
+        select() {
+          return this
+        },
+        eq() {
+          return this
+        },
+        async maybeSingle() {
+          return {
+            data: {
+              id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+              name: 'Fixture Shop',
+              profiles: { username: 'fixture_shop' },
+            },
+            error: null,
+          }
+        },
+      }
     assert.equal(table, 'listings')
     const operations = []
     let value
     let insert = false
     const run = () => {
-      last = operations
       let data = rows.filter((row) =>
         operations.every(([op, key, val]) =>
           op === 'eq'
@@ -152,12 +169,16 @@ function load(file) {
         }
       if (name === '@/lib/listing-fulfillment')
         return { listingFulfillmentEnabled: () => true }
+      if (name === '@/lib/server/places-service')
+        return { assertMeetingPlaceSelection: async () => undefined }
+      if (name === './western-campus.json')
+        return require('../lib/geo/western-campus.json')
       if (name === 'next/head') return () => null
       if (name === 'react/jsx-runtime') return require(name)
       if (name === '@/components/listings/market-layout')
         return { MarketLayout: () => null }
       if (name === '@/lib/server/public-shop')
-        return { getPublicShops: () => [] }
+        return { ...load('lib/server/public-shop.ts'), getPublicShops: () => [] }
       return name.startsWith('@/')
         ? load(
             name.slice(2) + '.ts' + (name.includes('listing-form') ? 'x' : '')
@@ -169,10 +190,9 @@ function load(file) {
   )
   return m.exports
 }
-const api = load('lib/listings-api.ts'),
-  repo = load(
-    'lib/server/supabase-listings-repository.ts'
-  ).createSupabaseListingsRepository({})
+const repository = load(
+  'lib/server/supabase-listings-repository.ts'
+).createSupabaseListingsRepository({})
 const handler = load('pages/api/listings/[[...segments]].ts').default
 async function request(query = {}, method = 'GET', body, headers = {}) {
   const res = {
@@ -208,6 +228,18 @@ const calls = []
 client.rpc = async (name, params) => {
   calls.push({ name, params })
   if (fault) return { data: null, error: fault }
+  if (name === 'marketplace_shop_inventory')
+    return {
+      data: {
+        onHandQuantity: 1,
+        reservedQuantity: 0,
+        availableQuantity: 1,
+        lowStockThreshold: 0,
+        revision: 1,
+        updatedAt: '2026-11-24T00:00:00.000Z',
+      },
+      error: null,
+    }
   assert.equal(name, 'marketplace_create_shop_listing')
   const id = params.p_client_action_id
   let row = rows.find((r) => r.id === id)
@@ -230,10 +262,21 @@ async function main() {
     photoUrls: [],
     preferredFulfillment: 'ON_CAMPUS',
     preferredPaymentMode: 'external',
-    meetingLocation: { label: 'Campus', provider: null, placeId: null },
+    meetingArea: 'ON_CAMPUS',
+    meetingLocation: {
+      label: 'Campus',
+      provider: 'google',
+      placeId: 'ChIJfixture01',
+    },
     estimatedDeliveryFeeCents: 0,
   }
   const actionId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
+  const repositoryListing = await repository.createShopListing(
+    input,
+    'cccccccc-cccc-4ccc-8ccc-cccccccccccf'
+  )
+  assert.equal(repositoryListing.listingChannel, 'shop')
+  calls.length = 0
   assert.equal(
     (
       await request(

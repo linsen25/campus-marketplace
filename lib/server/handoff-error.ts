@@ -14,8 +14,16 @@ export class HandoffApiError extends ListingApiError {
 
 /** Only map known RPC rejections; never forward SQL messages or credential inputs. */
 export function handoffRpcError(error: { code?: string; message?: string }) {
-  if (error.code === '42501')
+  if (error.code === '42501') {
+    if (error.message === 'Actual Seller required.')
+      return new HandoffApiError('handoff_seller_mismatch', 403)
+    if (error.message === 'Verified Seller required.')
+      return new HandoffApiError('handoff_seller_unverified', 403)
+    // A generic 42501 may originate inside another protected RPC/helper.
+    // The caller emits the local-only, redacted diagnostic for the handoff
+    // operation; never log database messages, request data, or identities here.
     return new HandoffApiError('handoff_unauthorized', 403)
+  }
   if (error.message === 'Cancellation or Case holds this transaction.')
     return new HandoffApiError('handoff_held', 409)
   if (error.message === 'Valid verification channel and command required.')

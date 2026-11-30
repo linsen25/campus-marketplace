@@ -54,7 +54,7 @@ export function mapListing(
     category: row.category,
     ...(row.subcategory ? { subcategory: row.subcategory } : {}),
     ...(row.condition ? { condition: row.condition } : {}),
-    pickupArea: row.pickup_area ?? undefined,
+    ...(row.pickup_area ? { pickupArea: row.pickup_area } : {}),
     estimatedDeliveryFeeCents: row.estimated_delivery_fee_cents ?? 0,
     preferredPaymentMode: row.preferred_payment_mode ?? 'uu_pay',
     preferredFulfillment: row.preferred_fulfillment ?? 'ON_CAMPUS',
@@ -83,6 +83,8 @@ export function mapListing(
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     publishedAt: row.published_at,
-    expectedImageCount: row.expected_image_count,
+    ...(typeof row.expected_image_count === 'number'
+      ? { expectedImageCount: row.expected_image_count }
+      : {}),
   }
 }

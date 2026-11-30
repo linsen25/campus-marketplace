@@ -2,14 +2,14 @@
   position: relative;
   overflow: hidden;
   border-radius: 6px;
-  background: #b88cfa12;
+  background: var(--uu-skeleton-base, #b88cfa12);
 }
 
 .skeleton::after {
   position: absolute;
   inset: 0;
   content: "";
-  background: linear-gradient(90deg, transparent, #cbb5e91a, transparent);
+  background: linear-gradient(90deg, transparent, var(--uu-skeleton-shimmer, #cbb5e91a), transparent);
   transform: translateX(-100%);
   animation: skeleton-shimmer 1.8s ease-in-out infinite;
 }

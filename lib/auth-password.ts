@@ -9,7 +9,11 @@ export const passwordRules = [
     test: (value: string) => /[A-Z]/.test(value),
   },
   { label: '1 number', test: (value: string) => /\d/.test(value) },
-  { label: '1 symbol', test: (value: string) => /[^A-Za-z0-9]/.test(value) },
+  {
+    label: '1 symbol',
+    test: (value: string) =>
+      new RegExp('[\\p{P}\\p{S}]', 'u').test(value),
+  },
 ]
 
 export function validSignupPassword(value: unknown): value is string {

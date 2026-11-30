@@ -86,6 +86,7 @@ export default function DiscoverButton({
   const [draftQuery, setDraftQuery] = useState(query)
   const [highlighted, setHighlighted] = useState(-1)
   const anchor = useRef<HTMLDivElement>(null)
+  const composing = useRef(false)
   const restoreFocus = useRef(false)
   const wasSearching = useRef(false)
   const selection = useRef<number | null>(null)
@@ -176,11 +177,12 @@ export default function DiscoverButton({
   const expanded = isSearchExpanded || focusActive
   const control = (
     <motion.div
-      layout={true}
+      layout="size"
       transition={spring}
       className={`${styles.root} ${expanded ? styles.expandedRoot : ''}`}
       data-discover="true"
       onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
+        if (composing.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
         if (event.key === 'Tab' && focusActive) {
           const nodes = Array.from(
             event.currentTarget.querySelectorAll<HTMLElement>(
@@ -202,7 +204,7 @@ export default function DiscoverButton({
       }}
     >
       <motion.div
-        layout={true}
+        layout="size"
         transition={spring}
         className={`${styles.search} ${expanded ? styles.expanded : ''}`}
       >
@@ -213,8 +215,8 @@ export default function DiscoverButton({
           className={styles.searchButton}
           onClick={() => {
             setIsSearchExpanded(true)
-            if (normalizeSearchQuery(draftQuery)) startFocus()
-            input.current?.focus()
+            if (!focusActive) startFocus()
+            else input.current?.focus()
           }}
         >
           <HugeiconsIcon icon={Search01Icon} size={24} />
@@ -247,25 +249,31 @@ export default function DiscoverButton({
             onFocus={() => {
               if (
                 !restoreFocus.current &&
-                normalizeSearchQuery(draftQuery) &&
                 !focusActive
               )
                 startFocus()
             }}
             onClick={() => {
-              if (normalizeSearchQuery(draftQuery) && !focusActive) startFocus()
+              if (!focusActive) startFocus()
+            }}
+            onCompositionStart={() => { composing.current = true }}
+            onCompositionEnd={(event) => {
+              composing.current = false
+              const value = event.currentTarget.value
+              selection.current = event.currentTarget.selectionStart
+              setDraftQuery(value)
+              setHighlighted(-1)
+              onDraftChange(value)
             }}
             onChange={(event) => {
               const value = event.target.value
               selection.current = event.target.selectionStart
               setDraftQuery(value)
               setHighlighted(-1)
-              onDraftChange(value)
-              if (normalizeSearchQuery(value)) startFocus()
-              else if (focusActive) onFocusChange(false)
+              if (!composing.current && !((event.nativeEvent as InputEvent).isComposing)) onDraftChange(value)
             }}
             onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing) return
+              if (composing.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
               if (
                 (event.key === 'ArrowDown' || event.key === 'ArrowUp') &&
                 suggestions.length
@@ -290,7 +298,7 @@ export default function DiscoverButton({
         </motion.div>
       </motion.div>
       <motion.div
-        layout={true}
+        layout="size"
         transition={spring}
         className={`${styles.tabShell} ${expanded ? styles.collapsedTabs : ''}`}
       >
@@ -320,6 +328,7 @@ export default function DiscoverButton({
               >
                 {activeTab === tab.id && (
                   <motion.span
+                    initial={false}
                     layoutId={`bubble-${id}`}
                     className={`${styles.bubble} ${styles[tab.id]}`}
                     transition={{ type: 'spring', bounce: 0.19, duration: 0.4 }}
@@ -365,7 +374,7 @@ export default function DiscoverButton({
         >
           {visibleSuggestions.map((suggestion, index) => (
             <button
-              key={`${suggestion.kind}-${suggestion.label}`}
+              key={suggestion.kind === 'listing' ? `listing-${suggestion.id}` : `${suggestion.kind}-${suggestion.label}`}
               id={`${id}-suggestion-${index}`}
               type="button"
               role="option"

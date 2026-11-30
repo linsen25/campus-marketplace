@@ -11,6 +11,8 @@ let environment = true,
   rpcData = { notifications: [], unreadCount: 0 },
   trustedCalls = [],
   sameOrigin = true
+let lastResponseBody = null
+let snapshotCalls = [], snapshotAllowed = true
 const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 function load(file) {
   const full = path.resolve(file)
@@ -63,6 +65,15 @@ function load(file) {
             }
           },
         }
+      if (name === '@/lib/server/order-snapshot-media')
+        return {
+          async signOrderSnapshotMedia(client, orderId) {
+            if (!authenticated) throw new (ApiError())('Sign in.', 401)
+            snapshotCalls.push({ clientPresent: Boolean(client), orderId })
+            if (!snapshotAllowed) throw new (ApiError())('Order media not accessible.', 404)
+            return [{ id, position: 0, previewUrl: 'https://fixture.invalid/photo', expiresAt: '2030-01-01T00:00:00Z' }]
+          },
+        }
       if (name === '@/lib/server/messages-environment')
         return {
           messageUuid(value) {
@@ -92,6 +103,7 @@ async function request(method, query = {}, body = {}) {
     },
     json(v) {
       this.body = v
+      lastResponseBody = v
       return this
     },
   }
@@ -123,6 +135,46 @@ async function main() {
     )
     assert.equal(calls.length, 0)
   }
+  for (const [operation, name, body, params] of [
+    [
+      'report-interac-payment',
+      'marketplace_report_interac_payment',
+      { reference: 'e-Transfer fixture' },
+      { p_order_id: id, p_reference: 'e-Transfer fixture' },
+    ],
+    [
+      'confirm-interac-receipt',
+      'marketplace_confirm_interac_receipt',
+      {},
+      { p_order_id: id },
+    ],
+  ]) {
+    assert.equal(await request('POST', { id, operation }, body), 200)
+    assert.deepEqual(calls[0], { name, params })
+    assert.equal(
+      await request('POST', { id, operation }, { ...body, clientActionId: id }),
+      400
+    )
+    assert.equal(calls.length, 0)
+  }
+  assert.equal(await request('GET', { id, operation: 'interac-email' }), 200)
+  assert.deepEqual(calls[0], {
+    name: 'marketplace_get_order_interac_email',
+    params: { p_order_id: id },
+  })
+  const snapshotQuery = { id, operation: 'snapshot-media' }
+  assert.equal(await request('GET', snapshotQuery), 200)
+  assert.deepEqual(snapshotCalls, [{ clientPresent: true, orderId: id }])
+  assert.equal(lastResponseBody[0].previewUrl, 'https://fixture.invalid/photo')
+  assert.equal(calls.length, 0)
+  snapshotAllowed = false
+  assert.equal(await request('GET', snapshotQuery), 404)
+  snapshotAllowed = true
+  authenticated = false
+  assert.equal(await request('GET', snapshotQuery), 401)
+  authenticated = true
+  assert.equal(await request('GET', { ...snapshotQuery, id: 'invalid' }), 400)
+  assert.equal(await request('POST', snapshotQuery), 404)
   const query = { id, operation: 'economics' }
   assert.equal(await request('GET', query), 200)
   assert.deepEqual(calls[0], {
@@ -220,6 +272,16 @@ async function main() {
   authenticated = false
   assert.equal(await request('GET', query), 401)
   assert.equal(calls.length, 0)
+  assert.equal(
+    await request(
+      'POST',
+      { id, operation: 'handoff' },
+      { channel: 'code', credential: '123456', clientActionId: id }
+    ),
+    401
+  )
+  assert.equal(lastResponseBody.errorCode, undefined)
+  assert.equal(lastResponseBody.error, 'Sign in.')
   authenticated = true
   environment = false
   assert.equal(await request('GET', query), 503)

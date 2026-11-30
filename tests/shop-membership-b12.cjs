@@ -7,6 +7,8 @@ let actor = 'owner-a',
   confirmed = true,
   error = null
 let invalid = false
+let providerCoverageEnded = false
+let noShop = false
 const calls = []
 const projection = {
   evaluatedAt: '2027-01-01T17:00:00Z',
@@ -22,6 +24,7 @@ const projection = {
   trialEligible: false,
   maxActiveProducts: 100,
   canOperateShop: true,
+  canProvisionInitialShop: false,
   canUseShopAnalytics: true,
   proPromotionEligible: true,
   accessCycleId: 'cycle-a',
@@ -51,14 +54,48 @@ const client = {
       )
     )
     calls.push({ actor, name, value })
-    // The public RPCs are SECURITY DEFINER but retain the database's own
-    // verified-Western predicate. Model that SQL boundary here rather than
-    // treating the broader open-registration API session guard as authority.
-    if (!confirmed || !/^[^\s@]+@uwo\.ca$/i.test(email))
+    // The deployed verified-only projection uses auth.users.email_confirmed_at.
+    // UWO verification and Shop-operation eligibility remain separate gates.
+    if (!confirmed)
       return { data: null, error: { code: '42501' } }
     const p = invalid
       ? null
-      : { ...projection, providerSecret: 'PRIVATE_DETAIL' }
+      : {
+          ...projection,
+          ...(providerCoverageEnded
+            ? {
+                status: 'suspended',
+                reason: 'provider_coverage_ended',
+                effectiveTier: null,
+                canOperateShop: false,
+                canProvisionInitialShop: false,
+                canUseShopAnalytics: false,
+                proPromotionEligible: false,
+              }
+            : {}),
+          ...(noShop
+            ? {
+                status: null,
+                reason: 'no_shop',
+                effectiveTier: null,
+                currentTermStart: null,
+                currentTermEnd: null,
+                graceEndsAt: null,
+                nextBoundaryAt: null,
+                trialEligible: false,
+                maxActiveProducts: 0,
+                canOperateShop: false,
+                canProvisionInitialShop: true,
+                canUseShopAnalytics: false,
+                proPromotionEligible: false,
+                accessCycleId: null,
+                scheduledTier: null,
+                scheduledAt: null,
+                purchaseMode: null,
+              }
+            : {}),
+          providerSecret: 'PRIVATE_DETAIL',
+        }
     return {
       data:
         name === 'marketplace_shop_membership'
@@ -180,7 +217,11 @@ async function main() {
   assert.equal((await request(membership, 'GET')).code, 403)
   confirmed = true
   email = 'outsider@example.com'
-  assert.equal((await request(trialModule.default, 'POST', input)).code, 403)
+  assert.equal(
+    (await request(membership, 'GET')).code,
+    200,
+    'a confirmed non-UWO account can read its own no-Shop projection'
+  )
   email = 'b12@uwo.ca'
   await request(membership, 'GET')
   assert.equal(
@@ -202,6 +243,22 @@ async function main() {
     assert(!JSON.stringify(res.body).includes('PRIVATE_'))
   }
   error = null
+  noShop = true
+  res = await request(membership, 'GET')
+  assert.equal(res.code, 200, 'no Shop is a normal Membership projection')
+  assert.equal(res.body.reason, 'no_shop')
+  assert.equal(res.body.canOperateShop, false)
+  noShop = false
+  providerCoverageEnded = true
+  res = await request(membership, 'GET')
+  assert.equal(res.code, 200)
+  assert.equal(
+    res.body.reason,
+    'provider_coverage_ended',
+    'a safe expired Provider Term projection is not a 503'
+  )
+  assert.equal(res.body.canOperateShop, false)
+  providerCoverageEnded = false
   invalid = true
   assert.equal((await request(membership, 'GET')).code, 503)
   assert.equal((await request(trialModule.default, 'POST', input)).code, 503)
@@ -213,6 +270,7 @@ async function main() {
     'utf8'
   )
   assert(!source.includes('SERVICE_ROLE') && !source.includes('stripe'))
+  assert.match(source, /provider_coverage_ended/)
   console.log(
     'PASS B12 actual API/repository: fixed DTO, current Auth, strict inputs, same-origin, safe errors, no paid endpoint/provider'
   )

@@ -6,9 +6,9 @@
 }
 .card {
   padding: 16px;
-  border: 1px solid #b995dc29;
+  border: 1px solid var(--uu-skeleton-card-border, #b995dc29);
   border-radius: 16px;
-  background: #221a2c;
+  background: var(--uu-skeleton-card-surface, #221a2c);
   min-width: 0;
 }
 .media {

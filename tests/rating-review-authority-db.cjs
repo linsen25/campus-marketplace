@@ -96,6 +96,13 @@ async function main() {
       ),
       'utf8'
     )
+    const commentLimitMigration = fs.readFileSync(
+      path.join(
+        root,
+        'supabase/migrations/20261127010426_rating_review_comment_200_limit.sql'
+      ),
+      'utf8'
+    )
     const buyer = '10000000-0000-4000-8000-000000000001'
     const seller = '20000000-0000-4000-8000-000000000002'
     const other = '30000000-0000-4000-8000-000000000003'
@@ -148,6 +155,7 @@ async function main() {
         ('${selfOrder}','order_completed',clock_timestamp()-interval '1 day');
     `)
     sql(migration)
+    sql(commentLimitMigration)
     const asBuyer = `perform set_config('request.jwt.claim.sub','${buyer}',false); set role authenticated;`
     const call = (order, subject, action, rating = 10) =>
       `select public.marketplace_submit_order_review('${order}'::uuid,'${subject}',${rating},'good experience','["reliable"]'::jsonb,'${action}'::uuid);`
@@ -167,6 +175,7 @@ async function main() {
       begin perform public.marketplace_submit_order_review('${refunded}'::uuid,'resale_seller',10,null,'[]'::jsonb,'80000000-0000-4000-8000-000000000007'); raise exception 'refunded should reject'; exception when sqlstate '23514' then null; end;
       begin perform public.marketplace_submit_order_review('${noEvent}'::uuid,'resale_seller',10,null,'[]'::jsonb,'80000000-0000-4000-8000-000000000008'); raise exception 'missing event should reject'; exception when sqlstate '23514' then null; end;
       begin perform public.marketplace_submit_order_review('${selfOrder}'::uuid,'resale_seller',10,null,'[]'::jsonb,'80000000-0000-4000-8000-000000000012'); raise exception 'self purchase should reject'; exception when sqlstate '23514' then null; end;
+      begin perform public.marketplace_submit_order_review('${concurrent}'::uuid,'resale_seller',10,repeat('x',201),'[]'::jsonb,'80000000-0000-4000-8000-000000000016'); raise exception '201 character review should reject'; exception when sqlstate '23514' then null; end;
       reset role;
     end $$;`)
     assert.equal(

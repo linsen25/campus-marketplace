@@ -10,6 +10,7 @@ import styles from './file-drop.module.css'
 interface FileDropProps {
   inputId?: string
   inputLabel?: string
+  prompt?: string
   showFiles?: boolean
   children?: ReactNode
   onFiles?: (files: File[]) => void
@@ -31,6 +32,7 @@ const formatSize = (bytes: number) => {
 export function FileDrop({
   inputId = 'listing-photos',
   inputLabel = 'Photos',
+  prompt = 'Drag files here, or click to browse',
   showFiles = true,
   children,
   onFiles,
@@ -91,7 +93,7 @@ export function FileDrop({
           <path d="M3 15v4a2 2 0 002 2h14a2 2 0 002-2v-4" />
         </svg>
         <span className={styles.title}>
-          {over ? 'Drop to upload' : 'Drag files here, or click to browse'}
+          {over ? 'Drop to upload' : prompt}
         </span>
         <span className={styles.hint}>
           {accept ? accept.replace(/,/g, ', ') : 'Any file type'}

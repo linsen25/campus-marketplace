@@ -1,6 +1,7 @@
 import { AnimatePresence, m, useReducedMotion } from 'framer-motion'
 import {
   Bell,
+  ChevronDown,
   ChevronRight,
   Clock3,
   Filter,
@@ -75,15 +76,18 @@ function NotificationsFilter({
     <FilterInteraction
       label="Filter"
       appearance="market"
+      panelTheme="light"
       topLayer={true}
       isOpen={open}
       disabled={disabled}
       triggerClassName={styles.filterTrigger}
+      hasChevron={true}
       panelClassName={styles.filterPanel}
       triggerContent={
         <>
           <Filter size={16} aria-hidden={true} />
           Filter
+          <ChevronDown size={14} aria-hidden={true} />
         </>
       }
       onOpenChange={(nextOpen) => {
@@ -168,6 +172,7 @@ function NotificationsFilter({
           <ShiningButton
             type="submit"
             variant="purple"
+            widthMode="full"
             showArrow={false}
             size="compact"
             disabled={disabled}
@@ -379,6 +384,7 @@ function NotificationContent() {
                 Done
               </m.span>
             </span>
+            <ChevronDown size={14} aria-hidden={true} className={styles.selectionChevron} />
           </button>
         </div>
         <p
