@@ -1,3 +1,4 @@
+import { LoadingLine } from '@/components/ui/data-loading-skeletons'
 import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
@@ -71,7 +72,7 @@ export function ProductCostDialog({
         </button>
       </header>
       <p className={styles.muted}>{listing.title}</p>
-      {!cost && !error && <p role="status">Loading cost...</p>}
+      {!cost && !error && <LoadingLine label="Loading cost" width="100%" height={20} />}
       {error && <p role="alert">{error}</p>}
       <form
         onSubmit={async (event) => {

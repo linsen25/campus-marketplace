@@ -1,3 +1,5 @@
+import ShiningButton from '@/components/animata/button/shining-button'
+import { ShopProductReviewEntry } from '@/components/reviews/product-reviews'
 import { listingConditions } from '@/lib/listing-metadata'
 import { isMarketPair } from '@/lib/market-taxonomy'
 import type { Listing } from '@/types/listing'
@@ -9,17 +11,22 @@ import styles from './published-listing-card.module.css'
 export function PublishedListingDetails({
   listing,
   showPrice = false,
+  onViewSeller,
+  marketLayout = false,
 }: {
   listing: Listing
   /** Cards already render price in their heading; owner previews do not. */
   showPrice?: boolean
+  onViewSeller?: () => void
+  marketLayout?: boolean
 }) {
+  const shopProduct = marketLayout && listing.listingChannel === 'shop'
   const condition = listingConditions.find(
     (item) => item.value === listing.condition
   )?.label
   const meeting = listing.preferredFulfillment === 'ON_CAMPUS'
   const delivery = listing.preferredFulfillment === 'DELIVERY'
-  const payment = listing.preferredPaymentMode
+  const payment = delivery ? 'UU Pay' : listing.preferredPaymentMode
     ? {
         in_person: 'Cash / In-Person',
         interac_etransfer: 'Interac e-Transfer',
@@ -37,7 +44,11 @@ export function PublishedListingDetails({
           </p>
         </section>
       )}
-      <section aria-label="Seller">
+      {shopProduct && <ShopProductReviewEntry listing={listing} />}
+      {shopProduct && listing.inventoryStatus && <section aria-label="Product availability" className={styles.productRatingInventory}>
+        <span className={styles.inventoryStatus} data-inventory-status={listing.inventoryStatus}>{{ in_stock: 'In stock', low_stock: 'Low stock', out_of_stock: 'Out of stock' }[listing.inventoryStatus]}</span>
+      </section>}
+      {!marketLayout && <section aria-label="Seller">
         <h4>Seller</h4>
         <p>
           {listing.seller.displayName}
@@ -45,12 +56,17 @@ export function PublishedListingDetails({
             <small aria-label="UWO Email Verified"> · UWO verified</small>
           )}
         </p>
+        {listing.listingChannel === 'resale' && onViewSeller && (
+          <ShiningButton variant="purple" size="compact" widthMode="intrinsic" onClick={onViewSeller}>
+            View Seller
+          </ShiningButton>
+        )}
         {listing.listingChannel === 'shop' && listing.shop?.shopName && (
           <p>
             <small>Shop</small> {listing.shop.shopName}
           </p>
         )}
-      </section>
+      </section>}
       <section aria-label="Item details">
         <h4>Item details</h4>
         <dl>
@@ -116,6 +132,12 @@ export function PublishedListingDetails({
                 <dd>{listing.meetingLocationDetail}</dd>
               </>
             )}
+            {delivery && listing.preferredDeliveryMethod && (
+              <><dt>Preferred delivery method</dt><dd>{listing.preferredDeliveryMethod === 'courier' ? 'Courier' : 'Seller delivery'}</dd></>
+            )}
+            {delivery && listing.preferredPaymentMode !== 'uu_pay' && (
+              <><dt>Payment preference</dt><dd>Legacy preference; new Delivery offers require UU Pay.</dd></>
+            )}
             {delivery && listing.estimatedDeliveryFeeCents !== undefined && (
               <>
                 <dt>Delivery estimate</dt>
@@ -125,6 +147,7 @@ export function PublishedListingDetails({
           </dl>
         </section>
       )}
+
     </div>
   )
 }

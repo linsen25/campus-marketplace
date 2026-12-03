@@ -110,3 +110,14 @@ for (const invalid of [
 console.log(
   'PASS safe deep navigation: exact Conversation/Offer, both Order roles, Agreement/current/terminal context; invalid IDs/URL injection rejected, no secret or stale-stage forwarding'
 )
+
+const { notificationWorkspace: workspace, notificationPath: displayPath } = load('lib/notification-navigation.ts')
+assert.equal(workspace({section:'messages',destination:'selling',conversationId}), 'messages:selling')
+assert.equal(workspace({section:'orders',destination:'sales',orderId}), 'orders:sales')
+assert.equal(workspace({section:'messages',destination:'selling',conversationId:'bad'}), null)
+assert.equal(displayPath({section:'messages',destination:'buying',conversationId},'incoming_offer'),'Messages › Buying')
+assert.equal(displayPath({section:'orders',destination:'sales',orderId},'payment_paid'),'Orders › Selling')
+assert.equal(displayPath({section:'listing',listingId:orderId},'price_drop'),'Favorites › Saved listing')
+assert.equal(displayPath({section:'settings',panel:'payments-payouts'},'payout_needs_attention'),'Settings › Payments & payouts')
+assert.equal(displayPath({section:'unknown'},'new_message'),null)
+console.log('PASS notification workspace and read-only display path')

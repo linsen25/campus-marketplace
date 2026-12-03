@@ -51,7 +51,25 @@ const build = (aliases = {}) =>
         output: { path: root, filename: 'bundle.js', hashFunction: 'sha256' },
         resolve: {
           extensions: ['.tsx', '.ts', '.jsx', '.js'],
-          modules: [path.resolve('node_modules'), 'node_modules'],
+          // Keep browser-only polyfills in ignored test artifacts. The fixture
+          // imports current Next internals through webpack4, which no longer
+          // provides these Node core modules implicitly.
+          modules: [
+            path.resolve('tests/artifacts/browser-tools/node_modules'),
+            path.resolve('node_modules'),
+            'node_modules',
+          ],
+          fallback: {
+            path: require.resolve('path-browserify', {
+              paths: [path.resolve('tests/artifacts/browser-tools/node_modules')],
+            }),
+            util: require.resolve('util/', {
+              paths: [path.resolve('tests/artifacts/browser-tools/node_modules')],
+            }),
+            process: require.resolve('process/browser', {
+              paths: [path.resolve('tests/artifacts/browser-tools/node_modules')],
+            }),
+          },
           alias: {
             // The app's legacy root tslib is v1, while the checked-in
             // framer-motion v6 package compiles against tslib v2 helpers.

@@ -73,15 +73,25 @@ async function withBinding<T>(
     r: Awaited<ReturnType<typeof stripeRuntime>>,
     b: Binding,
     patch: (value: Record<string, unknown>) => Promise<Binding>
-  ) => Promise<T>
+  ) => Promise<T>,
+  waitForLease = false
 ) {
   const r = await stripeRuntime()
-  const claimed = await store<Binding | null>(
+  let claimed = await store<Binding | null>(
     'claim',
     user,
     kind,
     r.config.platform
   )
+  // A concurrent authenticated status read may overlap a setup operation.
+  // Retry only a refused claim, never a partially executed provider operation.
+  if (waitForLease) {
+    for (const delay of [250, 500, 1000, 1500]) {
+      if (claimed) break
+      await new Promise<void>((resolve) => setTimeout(resolve, delay))
+      claimed = await store<Binding | null>('claim', user, kind, r.config.platform)
+    }
+  }
   if (!claimed)
     throw new ListingApiError(
       'This setup is already being updated. Please retry shortly.',
@@ -145,7 +155,8 @@ async function ensureOwner(
   const owner = await r.stripe.v2.core.accounts.create(
     {
       contact_email: data.user.email,
-      identity: { country: 'ca' },
+      // UU starts new sellers as individuals; never rewrite an existing account.
+      identity: { country: 'ca', entity_type: 'individual' },
       dashboard: 'express',
       defaults: {
         currency: 'cad',
@@ -286,7 +297,7 @@ async function sellerProjection(
   b: Binding,
   patch: (v: Record<string, unknown>) => Promise<Binding>
 ) {
-  if (!b.owner_ref) return
+  if (!b.owner_ref) return 'unset' as const
   const account = await r.stripe.v2.core.accounts.retrieve(b.owner_ref, {
     include: ['configuration.recipient', 'requirements', 'identity'],
   })
@@ -303,6 +314,13 @@ async function sellerProjection(
     last4: result.destination?.last4 || null,
     project: true,
   })
+  if (result.ready) return 'ready' as const
+  const due = account.requirements?.summary?.minimum_deadline?.status
+  if (due !== 'currently_due' && due !== 'past_due' &&
+      (bank.requirements?.pending_verification?.length || 0) > 0 &&
+      !bank.requirements?.currently_due?.length && !bank.requirements?.past_due?.length)
+    return 'under_review' as const
+  return 'action_required' as const
 }
 export async function stripeCapabilities(user: string) {
   const config = stripeConfiguration()
@@ -352,7 +370,41 @@ export function startCardSetup(user: string) {
       publishableKey: r.config.publishableKey,
       returnUrl: `${r.config.origin}/home?section=settings&focus=payments-payouts&stripe_return=card`,
     }
-  })
+  }, true)
+}
+// The browser cannot choose an account or grant money-movement permissions.
+export function startPayoutSession(user: string) {
+  return withBinding(user, 'payout_account', async (r, initial, patch) => {
+    const b = await ensureOwner(r, initial, patch)
+    const account = await r.stripe.v2.core.accounts.retrieve(b.owner_ref!, {
+      include: ['defaults'],
+    })
+    owned(account, b)
+    // Only prefill a newly-created account. Existing Express data can be redacted.
+    if (!initial.owner_ref) {
+      const proposed = await sellerOnboardingProfile(b.user_id)
+      const profile: { product_description?: string; business_url?: string } = {}
+      if (!account.defaults?.profile?.product_description)
+        profile.product_description = proposed.product_description
+      if (!account.defaults?.profile?.business_url && proposed.business_url)
+        profile.business_url = proposed.business_url
+      if (Object.keys(profile).length) {
+        await patch({})
+        await r.stripe.v2.core.accounts.update(b.owner_ref!, { defaults: { profile } })
+      }
+    }
+    await patch({})
+    const session = await r.stripe.accountSessions.create({
+      account: b.owner_ref!,
+      components: {
+        account_onboarding: { enabled: true, features: { external_account_collection: true } },
+        account_management: { enabled: true, features: { external_account_collection: true } },
+      },
+    })
+    if (session.account !== b.owner_ref || session.livemode !== false || !session.client_secret)
+      throw new Error('Invalid embedded session scope')
+    return { clientSecret: session.client_secret, publishableKey: r.config.publishableKey }
+  }, true)
 }
 const digest = (s: string) => createHash('sha256').update(s).digest('hex')
 export function trustedConnectUrl(value: string) {
@@ -366,7 +418,7 @@ export function trustedConnectUrl(value: string) {
     throw new Error('Invalid onboarding URL')
   return value
 }
-export function startPayoutSetup(user: string, refreshToken?: string) {
+export function startPayoutSetup(user: string, refreshToken?: string, embeddedFallback = false) {
   return withBinding(user, 'payout_account', async (r, initial, patch) => {
     if (
       refreshToken &&
@@ -387,7 +439,10 @@ export function startPayoutSetup(user: string, refreshToken?: string) {
     // After hosted onboarding starts, Stripe redacts Express profile fields.
     // A redacted null is not proof of a missing value. Prefill only before the
     // first hosted-link attempt, using the existing persisted refresh marker.
-    if (!initial.refresh_hash) {
+    if (embeddedFallback && initial.owner_ref) {
+      owned(await r.stripe.v2.core.accounts.retrieve(b.owner_ref!), b)
+    }
+    if (!initial.refresh_hash && (!embeddedFallback || !initial.owner_ref)) {
       const account = await r.stripe.v2.core.accounts.retrieve(b.owner_ref!, {
         include: ['defaults'],
       })
@@ -426,9 +481,11 @@ export function startPayoutSetup(user: string, refreshToken?: string) {
 }
 export async function reconcileStripe(
   user: string,
-  kinds: SetupKind[] = ['payment_method', 'payout_account']
+  kinds: SetupKind[] = ['payment_method', 'payout_account'],
+  waitForLease = false
 ) {
   let setupStatus = 'unset'
+  let payoutStatus: 'unset' | 'ready' | 'under_review' | 'action_required' = 'unset'
   const config = stripeConfiguration()
   for (const kind of kinds) {
     if (await store('read', user, kind, config.platform)) {
@@ -438,14 +495,15 @@ export async function reconcileStripe(
         async (r, binding, patch) => {
           if (kind === 'payment_method')
             return buyerProjection(r, binding, patch)
-          await sellerProjection(r, binding, patch)
+          payoutStatus = await sellerProjection(r, binding, patch)
           return 'unset'
-        }
+        },
+        waitForLease
       )
       if (kind === 'payment_method') setupStatus = status
     }
   }
-  return { capabilities: await stripeCapabilities(user), setupStatus }
+  return { capabilities: await stripeCapabilities(user), setupStatus, payoutStatus }
 }
 export const platformSetupEvents = [
   'setup_intent.succeeded',

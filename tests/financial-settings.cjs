@@ -29,6 +29,10 @@ new Function(
           throw Error('Unexpected server request')
         },
       }
+    if (name === './stripe-payout-setup')
+      return { StripePayoutSetup: () => null, clearPayoutInstance: () => {} }
+    if (name === '@/components/multi-step-form')
+      return { __esModule: true, default: () => null }
     if (name === './stripe-card-setup')
       return { StripeCardSetup: () => null, stripeSetupAvailable: () => false }
     if (name === '@/components/animata/button/shining-button')
@@ -44,6 +48,11 @@ new Function(
     if (name === '@/components/ui/action-row')
       return {
         ActionRow: ({ children }) => React.createElement('div', null, children),
+      }
+    if (name === '@/components/ui/dialog-actions')
+      return {
+        DialogActions: ({ children }) =>
+          React.createElement('div', null, children),
       }
     if (name === '@/components/ui/fading-dialog')
       return { FadingDialog: () => null }
@@ -80,6 +89,7 @@ state = {
 }
 assert.equal((render().match(/>Not set up</g) || []).length, 2)
 assert.equal((render(false).match(/>Not set up</g) || []).length, 2)
+assert.equal((render(false).match(/>Set up</g) || []).length, 0)
 assert.equal((render().match(/>Set up</g) || []).length, 2)
 assert(render().includes('Interac e-Transfer email'))
 assert(!render().includes('Simulate'))
@@ -94,8 +104,13 @@ state.data = {
 assert(render().includes('Visa •••• 4242'))
 assert.equal((render().match(/>Configured</g) || []).length, 2)
 assert.equal((render(false).match(/>Configured</g) || []).length, 2)
-assert.equal((render(false).match(/>Manage</g) || []).length, 2)
+assert.equal((render().match(/>Manage</g) || []).length, 2)
+// Profile is a read-only overview. Financial management stays in Settings.
+assert.equal((render(false).match(/>Manage</g) || []).length, 0)
+assert.equal((render(false).match(/>Set up</g) || []).length, 0)
+assert.equal((render(false).match(/>Retry</g) || []).length, 0)
 assert(!render(false).includes('4242'))
+assert(!render(false).includes('1234'))
 state.data.paymentMethod.status = 'needs_attention'
 state.data.payoutAccount.status = 'needs_attention'
 assert.equal((render().match(/>Action required</g) || []).length, 2)
@@ -103,6 +118,10 @@ assert.equal((render(false).match(/>Action required</g) || []).length, 2)
 state.error = 'Unable to load'
 assert.equal((render().match(/>Unable to load</g) || []).length, 2)
 assert.equal((render().match(/>Retry</g) || []).length, 2)
+assert.equal((render(false).match(/>Unable to load</g) || []).length, 2)
+assert.equal((render(false).match(/>Retry</g) || []).length, 0)
+assert.equal((render().match(/<button[^>]*variant="purple"[^>]*>Retry<\/button>/g) || []).length, 2)
+assert(!source.includes("variant={error ? 'outline' : 'purple'}"))
 assert(!source.includes('/api/financial-capabilities/test-state'))
 console.log(
   'PASS financial Settings states, safe summaries, Profile regression, no simulator calls'

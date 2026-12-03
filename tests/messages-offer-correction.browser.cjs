@@ -671,7 +671,7 @@ async function run() {
           .click()
         await page.getByLabel('Delivery city', { exact: true }).fill('London')
         await page
-          .getByLabel('Postal prefix (first 3 characters)', { exact: true })
+          .getByLabel('Destination postal code', { exact: true })
           .fill('N6A')
         await page
           .getByRole('button', { name: 'Review Offer', exact: true })

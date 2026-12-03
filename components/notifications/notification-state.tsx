@@ -11,6 +11,8 @@ import type { ReactNode } from 'react'
 import { useMarketplaceSession } from '@/components/listings/marketplace-session'
 import { marketplaceRequest } from '@/lib/listings-api'
 import { connectMessagesRealtime } from '@/lib/messages-realtime'
+import { emptyNotificationWorkspaceCounts } from '@/lib/notification-navigation'
+import type { NotificationWorkspace, NotificationWorkspaceCounts } from '@/lib/notification-navigation'
 import type {
   NotificationCategory,
   NotificationItem,
@@ -53,6 +55,8 @@ function useNotificationState(userId: string | undefined) {
   ownerRef.current = userId
   const [owner, setOwner] = useState(userId)
   const [feed, setFeed] = useState<Feed>({ notifications: [], unreadCount: 0 })
+  const [workspaceCounts, setWorkspaceCounts] = useState(emptyNotificationWorkspaceCounts)
+  const [workspaceError, setWorkspaceError] = useState('')
   const demoFeed = useRef<Feed | null>(null)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -108,8 +112,15 @@ function useNotificationState(userId: string | undefined) {
         params.set('beforeId', data.nextCursor?.beforeId || last.id)
       }
       data = { ...data, notifications }
+      const counts = await marketplaceRequest<{ counts: NotificationWorkspaceCounts }>(
+        '/api/notifications?workspaceSummary=1', 'GET'
+      ).then((data) => data.counts, () => null)
       if (mounted.current && request === version.current) {
         hydrate(data.notifications)
+        if (counts) {
+          setWorkspaceCounts(counts)
+          setWorkspaceError('')
+        } else setWorkspaceError('Unable to refresh unread counts. Please retry.')
         setFeed(data)
         setMore(hasMore)
         setError('')
@@ -191,6 +202,8 @@ function useNotificationState(userId: string | undefined) {
     pagesLoaded.current = 1
     setFeed({ notifications: [], unreadCount: 0 })
     demoFeed.current = null
+    setWorkspaceCounts(emptyNotificationWorkspaceCounts())
+    setWorkspaceError('')
     setLoading(true)
     setError('')
     setRefreshing(false)
@@ -202,6 +215,8 @@ function useNotificationState(userId: string | undefined) {
       mounted.current = false
       invalidate()
       setOwner(undefined)
+      setWorkspaceCounts(emptyNotificationWorkspaceCounts())
+      setWorkspaceError('')
       setFeed({ notifications: [], unreadCount: 0 })
       setMore(false)
     }
@@ -237,6 +252,21 @@ function useNotificationState(userId: string | undefined) {
     clearPopups,
     preferenceRefresh,
   ])
+
+  const markWorkspaceRead = useCallback(async (workspace: NotificationWorkspace) => {
+    const actor = ownerRef.current
+    if (!actor || !mounted.current || notificationDemoEnabledFor(actor)) return false
+    try {
+      await marketplaceRequest('/api/notifications', 'POST', { action: 'markWorkspaceRead', workspace })
+      if (!mounted.current || ownerRef.current !== actor) return false
+      await refresh()
+      return mounted.current && ownerRef.current === actor
+    } catch {
+      if (mounted.current && ownerRef.current === actor)
+        setWorkspaceError('Unable to mark this workspace read. Please retry.')
+      return false
+    }
+  }, [refresh])
 
   async function markRead(item: NotificationItem) {
     if (notificationDemoEnabledFor(ownerRef.current)) {
@@ -288,6 +318,9 @@ function useNotificationState(userId: string | undefined) {
     preferences,
     popups,
     markRead,
+    markWorkspaceRead,
+    workspaceCounts,
+    workspaceError,
     owner,
     ownerRef,
     feed,

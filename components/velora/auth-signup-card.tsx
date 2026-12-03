@@ -100,6 +100,51 @@ const signupPasswordErrors = new Set([
   'Password must meet all requirements.',
 ])
 
+type SignupField = 'email' | 'username' | 'password' | 'agreement' | 'code'
+type SignupIssue = { field: SignupField; message: string }
+
+function getSignupIssues({
+  email,
+  username,
+  password,
+  agreement,
+  sent,
+  code,
+  availability,
+}: {
+  email: string
+  username: string
+  password: string
+  agreement: boolean
+  sent: boolean
+  code: string
+  availability: { state: string; message?: string }
+}): SignupIssue[] {
+  const issues: SignupIssue[] = []
+  if (!isValidEmail(email))
+    issues.push({ field: 'email', message: 'Use a valid email address.' })
+  if (!validUsername(username))
+    issues.push({
+      field: 'username',
+      message: username ? usernameInvalidMessage : 'Choose a username.',
+    })
+  else if (reservedUsername(username))
+    issues.push({ field: 'username', message: usernameReservedMessage })
+  else if (!sent && availability.state !== 'available')
+    issues.push({
+      field: 'username',
+      message: availability.message || 'Check that your username is available.',
+    })
+  if (!validSignupPassword(password))
+    issues.push({ field: 'password', message: 'Password must meet all requirements.' })
+  // Agreement is required by sendCode, so resolve it before asking for a code.
+  if (!agreement)
+    issues.push({ field: 'agreement', message: 'Agree to the Marketplace rules.' })
+  if (!sent || !/^\d{6,10}$/.test(code.trim()))
+    issues.push({ field: 'code', message: 'Send a verification code and enter it.' })
+  return issues
+}
+
 function getPasswordFeedback(
   mode: keyof typeof modeCopy,
   password: string,
@@ -204,6 +249,8 @@ function UsernameField({
   active,
   onChange,
   availability,
+  error,
+  suppressErrors,
 }: {
   visible: boolean
   id: string
@@ -212,6 +259,8 @@ function UsernameField({
   active: boolean
   onChange: (value: string) => void
   availability: { state: string; message?: string }
+  error?: string
+  suppressErrors: boolean
 }) {
   if (!visible) return null
   return (
@@ -225,17 +274,18 @@ function UsernameField({
           autoComplete="section-signup username"
           value={value}
           disabled={disabled}
-          aria-describedby={`${id}-username-help`}
+          aria-describedby={`${id}-username-help${error ? ` ${id}-username-error` : ''}`}
+          aria-invalid={Boolean(error) || undefined}
           onChange={(event) => onChange(event.target.value)}
         />
         <UserRoundIcon className={styles.inputIcon} aria-hidden={true} />
       </div>
       <FieldHelp id={`${id}-username-help`} active={active}>
         <UsernameHelp value={value} />
-        {value && !validUsername(value) && (
+        {!suppressErrors && value && !validUsername(value) && (
           <p className={styles.error}>{usernameInvalidMessage}</p>
         )}
-        {availability.message && (
+        {availability.message && !error && (!suppressErrors || availability.state === 'available') && (
           <p
             role="status"
             className={
@@ -246,6 +296,11 @@ function UsernameField({
           </p>
         )}
       </FieldHelp>
+      {error && (
+        <p id={`${id}-username-error`} role="alert" data-signup-error="username" className={styles.error}>
+          {error}
+        </p>
+      )}
     </div>
   )
 }
@@ -503,26 +558,34 @@ export function AuthSignupCard({
   const [status, setStatus] = useState('')
   const [showStandards, setShowStandards] = useState(false)
   const [passwordError, setPasswordError] = useState(false)
-  const [attempted, setAttempted] = useState(false)
+  const [signupErrorField, setSignupErrorField] = useState<SignupField | null>(null)
   const pending = useRef(false)
   const passed = RULES.filter((rule) => rule.test(password)).length
-  const { invalid: showPasswordError, describedBy: passwordDescription } =
-    getPasswordFeedback(mode, password, passwordError, id)
   const normalizedEmail = email.trim().toLowerCase()
   const sent = sentEmail === normalizedEmail && Boolean(sentEmail)
-  const missing = [
-    !isValidEmail(email) && 'Use a valid email address.',
-    (!validUsername(username) || reservedUsername(username)) &&
-      'Choose a valid, non-reserved username.',
-    !sent &&
-      availability.state !== 'available' &&
-      'Check that your username is available.',
-    !validSignupPassword(password) && 'Password must meet all requirements.',
-    (!sent || !/^\d{6,10}$/.test(code.trim())) &&
-      'Send a verification code and enter it.',
-    !agreement && 'Agree to the Marketplace rules.',
-  ].filter(Boolean) as string[]
-  const signupReady = missing.length === 0
+  const issues = getSignupIssues({ email, username, password, agreement, sent, code, availability })
+  const signupReady = issues.length === 0
+  const activeIssue = mode === 'signup'
+    ? issues.find((issue) => issue.field === signupErrorField)
+    : undefined
+  const activeIssueField = activeIssue?.field
+  const { invalid: showPasswordError, describedBy: passwordDescription } =
+    getPasswordFeedback(mode, password, passwordError || activeIssueField === 'password', id)
+  useEffect(() => {
+    if (signupErrorField && !activeIssueField) setSignupErrorField(null)
+  }, [signupErrorField, activeIssueField])
+  useEffect(() => {
+    if (activeIssueField)
+      formRef.current?.querySelector('[data-signup-error]')?.scrollIntoView({ block: 'nearest' })
+  }, [activeIssueField])
+  function reportFirstSignupIssue() {
+    setError('')
+    setSendError('')
+    setPasswordError(false)
+    const field = issues[0]?.field ?? null
+    setSignupErrorField(field)
+    setActiveHelpField(field === 'password' || field === 'username' ? field : null)
+  }
   useEffect(() => {
     if (!cooldown) return undefined
     const timer = setTimeout(() => setCooldown((value) => value - 1), 1000)
@@ -541,6 +604,7 @@ export function AuthSignupCard({
     setPassword('')
     setShowPassword(false)
     setPasswordError(false)
+    setSignupErrorField(null)
     registration.current = undefined
   }
   function validateEmail() {
@@ -567,6 +631,8 @@ export function AuthSignupCard({
     if (pending.current) return
     pending.current = true
     setBusy(action)
+    setSignupErrorField(null)
+    setPasswordError(false)
     setError('')
     setStatus('')
     setSendError('')
@@ -677,13 +743,7 @@ export function AuthSignupCard({
   }
   const submitForm = async (propagate = false) => {
     if (mode === 'signup' && !signupReady) {
-      setAttempted(true)
-      setPasswordError(!validSignupPassword(password))
-      return
-    }
-    if (mode === 'signup' && !validSignupPassword(password)) {
-      setPasswordError(true)
-      setError('')
+      reportFirstSignupIssue()
       return
     }
     await run(
@@ -727,7 +787,8 @@ export function AuthSignupCard({
     setStatus(
       'Edit your details, then request a new code. Use only the latest code.'
     )
-    setAttempted(false)
+    setSignupErrorField(null)
+    setPasswordError(false)
     setShowPassword(false)
   }
   const { title, subtitle, submit } = modeCopy[mode]
@@ -814,7 +875,8 @@ export function AuthSignupCard({
                 placeholder="you@example.com"
                 value={email}
                 disabled={formDisabled || (mode === 'signup' && sent)}
-                aria-describedby={`${id}-access`}
+                aria-describedby={`${id}-access${activeIssueField === 'email' ? ` ${id}-email-error` : ''}`}
+                aria-invalid={activeIssueField === 'email' || undefined}
                 onChange={(event) => {
                   setEmail(event.target.value)
                   setCode('')
@@ -825,8 +887,8 @@ export function AuthSignupCard({
             <p id={`${id}-access`} className={styles.helper}>
               Verify your email before using protected UU features.
             </p>
-            {mode === 'signup' && attempted && !isValidEmail(email) && (
-              <p className={styles.error}>Use a valid email address.</p>
+            {activeIssueField === 'email' && (
+              <p id={`${id}-email-error`} role="alert" data-signup-error="email" className={styles.error}>{activeIssue?.message}</p>
             )}
           </div>
           <UsernameField
@@ -836,11 +898,10 @@ export function AuthSignupCard({
             disabled={formDisabled || sent}
             active={activeHelpField === 'username'}
             availability={availability}
+            error={activeIssueField === 'username' ? activeIssue?.message : undefined}
+            suppressErrors={Boolean(activeIssueField)}
             onChange={setUsername}
           />
-          {mode === 'signup' && attempted && !username && (
-            <p className={styles.error}>Choose a username.</p>
-          )}
           {mode === 'signup' &&
             !sent &&
             registration.current?.email === normalizedEmail && (
@@ -874,6 +935,7 @@ export function AuthSignupCard({
                 onChange={(event) => {
                   const value = event.target.value
                   setPassword(value)
+                  if (validSignupPassword(value)) setPasswordError(false)
                   if (mode === 'signup' && value !== password) {
                     setSendError((current) =>
                       signupPasswordErrors.has(current) ? '' : current
@@ -942,6 +1004,7 @@ export function AuthSignupCard({
                 {showPasswordError && (
                   <p
                     id={`${id}-password-error`}
+                    data-signup-error={activeIssueField === 'password' ? 'password' : undefined}
                     role="alert"
                     className={styles.error}
                   >
@@ -981,6 +1044,8 @@ export function AuthSignupCard({
                   maxLength={10}
                   value={code}
                   disabled={formDisabled}
+                  aria-invalid={activeIssueField === 'code' || undefined}
+                  aria-describedby={activeIssueField === 'code' ? `${id}-code-error` : undefined}
                   onChange={(event) => setCode(event.target.value)}
                 />
                 <StatefulButton
@@ -1006,13 +1071,11 @@ export function AuthSignupCard({
                   {sendError}
                 </p>
               )}
-              {mode === 'signup' &&
-                attempted &&
-                (!sent || !/^\d{6,10}$/.test(code.trim())) && (
-                  <p className={styles.error}>
-                    Send a verification code and enter it.
-                  </p>
-                )}
+              {activeIssueField === 'code' && (
+                <p id={`${id}-code-error`} role="alert" data-signup-error="code" className={styles.error}>
+                  {activeIssue?.message}
+                </p>
+              )}
             </div>
           )}
           {mode === 'signup' && sent && (
@@ -1037,6 +1100,8 @@ export function AuthSignupCard({
                 type="checkbox"
                 required={true}
                 checked={agreement}
+                aria-invalid={activeIssueField === 'agreement' || undefined}
+                aria-describedby={activeIssueField === 'agreement' ? `${id}-agreement-error` : undefined}
                 disabled={formDisabled || sent}
                 onChange={(event) => setAgreement(event.target.checked)}
               />
@@ -1055,8 +1120,8 @@ export function AuthSignupCard({
               </div>
             </div>
           )}
-          {mode === 'signup' && attempted && !agreement && (
-            <p className={styles.error}>Agree to the Marketplace rules.</p>
+          {activeIssueField === 'agreement' && (
+            <p id={`${id}-agreement-error`} role="alert" data-signup-error="agreement" className={styles.error}>{activeIssue?.message}</p>
           )}
           {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- The focusable requirements group exposes feedback when its native Hold button is disabled. */}
           <div
@@ -1075,14 +1140,12 @@ export function AuthSignupCard({
                 (event.key === 'Enter' || event.key === ' ')
               ) {
                 event.preventDefault()
-                setAttempted(true)
-                setPasswordError(!validSignupPassword(password))
+                reportFirstSignupIssue()
               }
             }}
             onPointerDownCapture={() => {
               if (mode === 'signup' && !signupReady) {
-                setAttempted(true)
-                setPasswordError(!validSignupPassword(password))
+                reportFirstSignupIssue()
               }
             }}
           >
@@ -1108,7 +1171,6 @@ export function AuthSignupCard({
               {sent
                 ? 'Enter the latest verification code to continue.'
                 : 'Complete all required fields to begin verification.'}
-              <span className={styles.srOnly}> {missing.join(' ')}</span>
             </p>
           )}
           {mode === 'signin' && (

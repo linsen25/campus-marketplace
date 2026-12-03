@@ -27,12 +27,18 @@ export function OrderScheduleField({
   now,
   timePickerVariant,
   offerTheme,
+  dateOnly = false,
+  dateLabel = 'Date',
+  minimumDate,
 }: {
   value: ScheduleDraft
   onChange: (value: ScheduleDraft) => void
   now: Date
   timePickerVariant?: 'default' | 'offer'
   offerTheme?: 'shop' | 'resale'
+  dateOnly?: boolean
+  dateLabel?: string
+  minimumDate?: Date
 }) {
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -95,12 +101,13 @@ export function OrderScheduleField({
   }, [open])
   useEffect(() => setOpen(false), [value.mode])
   const today = startOfLocalDay(now)
+  const minimum = minimumDate && minimumDate > today ? minimumDate : today
   const latest = addLocalDays(today, ORDER_SCHEDULE_MAX_DAYS)
   const earliest = getEarliestOrderSchedule(now)
   return (
     <div className={`${workspace.field}${timePickerVariant === 'offer' ? ` ${light.field}` : ''}`}>
       <div className={`${workspace.field}${timePickerVariant === 'offer' ? ` ${light.field}` : ''}`}>
-        <span id={`${id}-label`}>Date</span>
+        <span id={`${id}-label`}>{dateLabel}</span>
         <button
           ref={trigger}
           type="button"
@@ -131,7 +138,7 @@ export function OrderScheduleField({
               selected={value.date}
               defaultMonth={value.date || today}
               today={today}
-              disabled={[
+              disabled={dateOnly ? { before: minimum } : [
                 { before: today },
                 { after: latest },
                 (date) =>
@@ -147,13 +154,13 @@ export function OrderScheduleField({
           </div>
         )}
       </div>
-      <OrderTimeWheelPicker
+      {!dateOnly && <OrderTimeWheelPicker
         value={value.time}
         selectedDate={value.date}
         variant={timePickerVariant}
         offerTheme={offerTheme}
         onChange={(time) => onChange({ ...value, time })}
-      />
+      />}
     </div>
   )
 }

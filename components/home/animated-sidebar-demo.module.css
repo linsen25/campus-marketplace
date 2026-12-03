@@ -463,3 +463,10 @@
   width: 20px;
   height: 20px;
 }
+
+/* Align recipient-scoped unread notifications at the trailing edge. */
+.child { display: flex; align-items: center; }
+.childBadge { margin-left: auto; }
+.messageUnreadBadge { background: #c33d53; }
+.workspaceNotice { color: #f2b6c2; font-size: 13px; padding: 8px 0; }
+.workspaceNotice button { color: inherit; text-decoration: underline; cursor: pointer; }

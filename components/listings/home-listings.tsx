@@ -725,6 +725,8 @@ function OwnerListings({
         {loading && <ListingSkeletonGrid className={gridClass} />}
         {!loading && error && !confirmation && (
           <ContentStateError
+            title="Unable to load your listings"
+            variant={channel === 'shop' ? 'green' : 'purple'}
             className={reveal}
             onRetry={() => {
               setLoading(!items.length)

@@ -10,6 +10,7 @@ import {
   reconcileStripe,
   startCardSetup,
   startPayoutSetup,
+  startPayoutSession,
 } from '@/lib/server/stripe-setup'
 import { createMarketplaceClient } from '@/lib/supabase/server'
 
@@ -26,7 +27,7 @@ export default async function handler(
     if (
       Object.keys(req.query).some((key) => key !== 'action') ||
       typeof action !== 'string' ||
-      !['card-setup', 'payout-setup', 'reconcile'].includes(action)
+      !['card-setup', 'payout-setup', 'payout-session', 'payout-hosted-fallback', 'reconcile'].includes(action)
     )
       throw new ListingApiError('Not found.', 404)
     if (req.method !== 'POST') {
@@ -34,13 +35,17 @@ export default async function handler(
       return res.status(405).json({ error: 'Method not allowed.' })
     }
     requireSameOriginWrite(req)
+    const embedded = action === 'payout-session' || action === 'payout-hosted-fallback'
     if (
       !req.body ||
       Array.isArray(req.body) ||
       typeof req.body !== 'object' ||
       Object.keys(req.body).some(
-        (k) => action !== 'reconcile' || k !== 'kind'
+        (k) => !((action === 'reconcile' && k === 'kind') ||
+          ((embedded || action === 'reconcile') && k === 'expectedUserId'))
       ) ||
+      ((embedded || req.body.expectedUserId !== undefined) &&
+        (typeof req.body.expectedUserId !== 'string' || !req.body.expectedUserId)) ||
       (req.body.kind !== undefined &&
         !['payment_method', 'payout_account'].includes(req.body.kind))
     )
@@ -48,6 +53,12 @@ export default async function handler(
     const user = await requireMarketplaceUser(
       createMarketplaceClient({ req, res })
     )
+    if (req.body.expectedUserId !== undefined && req.body.expectedUserId !== user.id)
+      throw new ListingApiError('Your session changed. Open Settings again.', 403)
+    if (action === 'payout-session')
+      return res.status(200).json(await startPayoutSession(user.id))
+    if (action === 'payout-hosted-fallback')
+      return res.status(200).json(await startPayoutSetup(user.id, undefined, true))
     if (action === 'card-setup')
       return res.status(200).json(await startCardSetup(user.id))
     if (action === 'payout-setup')
@@ -57,7 +68,8 @@ export default async function handler(
       .json(
         await reconcileStripe(
           user.id,
-          req.body.kind ? [req.body.kind] : undefined
+          req.body.kind ? [req.body.kind] : undefined,
+          true
         )
       )
   } catch (error) {

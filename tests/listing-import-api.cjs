@@ -57,6 +57,7 @@ new Function('exports', 'require', 'module', compiled)(
           condition: input.condition,
           pickupArea: input.pickupArea,
           preferredPaymentMode: input.preferredPaymentMode,
+          preferredDeliveryMethod: input.preferredDeliveryMethod,
           estimatedDeliveryFeeCents: input.estimatedDeliveryFeeCents,
         }),
       }
@@ -88,7 +89,8 @@ const row = {
   category: 'Textbooks & School',
   condition: 'good',
   fulfillment: 'DELIVERY',
-  paymentMethod: 'interac_etransfer',
+  paymentMethod: 'uu_pay',
+  deliveryMethod: 'courier',
   estimatedDeliveryFeeCents: 0,
   imageUrls: ['https://images.example.com/product.jpg'],
 }
@@ -106,6 +108,8 @@ const row = {
   assert.equal(calls.length, 1)
   assert.equal(calls[0].name, 'marketplace_create_listing_import_batch')
   assert.deepEqual(calls[0].input.p_rows[0].imageUrls, row.imageUrls)
+  assert.equal(calls[0].input.p_rows[0].deliveryMethod, 'courier')
+  assert.equal(calls[0].input.p_rows[0].paymentMethod, 'uu_pay')
 
   await createListingImportBatch(
     {

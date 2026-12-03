@@ -344,7 +344,7 @@ async function main() {
           window.reopen()
         })
         await shop
-          .getByText('Loading Shop settings…', { exact: true })
+          .getByLabel('Loading Shop settings', { exact: true })
           .waitFor()
         await p.waitForFunction(() => window.pending.length === 1)
         // Switching owner invalidates delayed GET and resets authoritative username.

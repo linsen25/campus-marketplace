@@ -4,6 +4,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs'),
   path = require('node:path')
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE)
+const base = process.env.BASE_URL || process.env.HOME_TEST_URL || 'http://localhost:3100'
 ;(async () => {
   const browser = await chromium.launch({
     executablePath: process.env.BROWSER_EXECUTABLE,
@@ -95,7 +96,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE)
           json: { pageProps: { listings: [], error: null }, __N_SSP: true },
         })
       )
-      await page.goto('http://localhost:3100/home', {
+      await page.goto(base + '/home', {
         waitUntil: 'domcontentloaded',
         timeout: 120000,
       })

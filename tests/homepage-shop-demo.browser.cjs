@@ -25,10 +25,10 @@ fs.writeFileSync(
 const scene = fs.readFileSync('components/listings/homepage-scene.tsx', 'utf8')
 assert(
   scene.indexOf('<HomepageListingDemo />') <
-    scene.indexOf('<HomepageShopDemo />')
+    scene.indexOf('<HomepageShopDemo ')
 )
 assert(
-  scene.indexOf('<HomepageShopDemo />') < scene.indexOf('<HomepageFooter />')
+  scene.indexOf('<HomepageShopDemo ') < scene.indexOf('<HomepageFooter />')
 )
 ;(async () => {
   await build(aliases)
@@ -55,6 +55,8 @@ assert(
         await p.route('**/*', (r) => {
           const u = new URL(r.request().url())
           if (u.origin === 'http://localhost:4177') {
+            if (/^\/static\/images\/uu-welcome-(campus|maker|crafts|market|books|flea|friends)-\d+\.jpg$/.test(u.pathname)) return r.fulfill({path: 'public' + u.pathname, contentType: 'image/jpeg'})
+            if (u.pathname === '/static/images/default-avatar.png') return r.fulfill({path: 'public' + u.pathname, contentType:'image/png'})
             if (u.pathname === '/bundle.js')
               return r.fulfill({
                 path: path.join(root, 'bundle.js'),
@@ -81,15 +83,15 @@ assert(
         await p.waitForTimeout(850)
         assert.equal(
           await listing.locator('h2').textContent(),
-          'Take a closer look. Then connect with the seller.'
+          'Give good things a second life.'
         )
         assert.equal(
           await shop.locator('h2').textContent(),
-          'Build your business. Then grow your own shop.'
+          'Small ideas. Your own business.'
         )
         assert.equal(
           await shop.locator('header p').textContent(),
-          'Create a storefront, organize your listings, and show how Shop helps sellers grow beyond everyday resale.'
+          'Turn your creativity into something of your own. Build a storefront, showcase your products, and grow with your campus community.'
         )
         assert(
           await shop.evaluate(
@@ -107,11 +109,10 @@ assert(
           )
         )
         assert.equal(await shop.locator('video,iframe,a').count(), 0)
-        assert.equal(
-          await shop.getByRole('button').count(),
-          1,
-          'one real Shop card, no subscription/playback CTA'
-        )
+        assert.equal(await shop.getByRole('group', { name: 'Independent market stall photography' }).getByRole('button').count(), 3)
+        await shop.getByRole('button', { name: 'Showcase', exact: true }).click()
+        await p.waitForTimeout(700)
+        assert.equal(await shop.getByRole('button', { name: 'Showcase', exact: true }).getAttribute('aria-pressed'), 'true')
         assert(
           !/CA\$|Subscribe|Continue|9\.90/.test(await shop.textContent()),
           'no resale price or pricing'
@@ -125,11 +126,12 @@ assert(
             video: rect(el.querySelector('[data-demo-enter="video"]')),
             slot: rect(
               el.querySelector(
-                '[aria-label="Create Shop Demo video placeholder"]'
+                '[aria-label="Independent market stall photography"]'
               )
             ),
             heading: rect(el.querySelector('header')),
-            caption: el.querySelector('[data-demo-enter="video"]').textContent,
+            copy: rect(el.querySelector('[data-demo-enter="copy"]')),
+            caption: el.querySelector('[data-demo-enter="copy"]').textContent,
             opacity: [...el.querySelectorAll('[data-demo-enter]')].map(
               (e) => getComputedStyle(e).opacity
             ),
@@ -139,27 +141,12 @@ assert(
         assert.equal(geometry.section.x, geometry.previous.x)
         assert.equal(geometry.section.width, geometry.previous.width)
         assert(!geometry.overflow)
-        assert(
-          Math.abs(geometry.slot.width / geometry.slot.height - 16 / 9) < 0.01
-        )
-        assert(geometry.caption.includes('Tutorial video coming soon.'))
-        if (width < 768)
-          assert(
-            geometry.video.y >= geometry.card.bottom + 35,
-            'mobile card first, placeholder second'
-          )
-        else {
-          assert(geometry.video.x > geometry.card.right, 'desktop columns')
-          assert(
-            Math.abs(
-              geometry.video.y +
-                geometry.video.height / 2 -
-                geometry.card.y -
-                geometry.card.height / 2
-            ) < 1,
-            'placeholder vertically aligned with card'
-          )
-        }
+        assert(Math.abs(geometry.slot.width / geometry.slot.height - (width <= 520 ? 4/3 : 5/2)) < .03)
+        assert(geometry.caption.includes('automated subscription billing is not yet available.'))
+        assert(Math.abs(geometry.video.width - geometry.section.width) < 1)
+        assert(geometry.video.bottom <= geometry.card.top)
+        if (width < 768) assert(geometry.copy.top >= geometry.card.bottom)
+        else assert(geometry.copy.left > geometry.card.right)
         if (reducedMotion === 'reduce')
           assert(
             geometry.opacity.every((v) => +v === 1),

@@ -19,7 +19,13 @@ assert.match(
 assert.match(reviews, /useProductReviews\(subjectType, listing\.id\)/)
 assert.match(reviews, /<RatingStars/)
 assert.match(reviews, /<ReviewCard key=\{review\.reviewId\} review=\{review\}/)
-assert.match(reviews, /Loading reviews\.\.\./)
+assert.match(reviews, /<ReviewListSkeleton\s*\/>/)
+assert.match(reviews, /useProductReviews\('shop_product', listing\.id\)/)
+assert.match(reviews, /<FadingDialog/)
+assert.match(reviews, /<ProductReviewContent data=\{data\}/)
+assert.match(hook, /before: result\.nextCursor/)
+assert.match(hook, /result\.summary\.subjectId !== listingId/)
+assert.match(read('components/listings/published-listing-details.tsx'), /shopProduct && <ShopProductReviewEntry listing=\{listing\}/)
 assert.match(hook, /Unable to load product reviews\./)
 assert.match(
   hook,

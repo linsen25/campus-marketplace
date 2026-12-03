@@ -1,9 +1,11 @@
 import { ArrowRight } from 'lucide-react'
 import ShiningButton from '@/components/animata/button/shining-button'
 import { useId, useRef, useState } from 'react'
+import { MeetingLocationInput } from '@/components/listings/meeting-location-input'
 
 import success from '@/components/listings/create-success.module.css'
 import { StatefulButton } from '@/components/velora/stateful-button'
+import { deliveryContactError } from '@/lib/delivery-destination'
 import type { DeliveryAddress } from '@/lib/order-flow-api'
 
 import workspace from '../listings/listing-workspace.module.css'
@@ -26,7 +28,7 @@ export function DeliveryAddressForm({
     postalPrefix: string
   }
   onDirty: (value: boolean) => void
-  onSave: (address: DeliveryAddress) => Promise<void>
+  onSave: (address: DeliveryAddress, placeId: string) => Promise<void>
   disabled?: boolean
 }) {
   const form = useRef<HTMLFormElement>(null)
@@ -40,13 +42,15 @@ export function DeliveryAddressForm({
       postal_code: '',
     }
   )
+  const [placeId, setPlaceId] = useState('')
   const fields: Array<[keyof DeliveryAddress, string, number, boolean]> = [
-    ['recipient_name', 'Recipient name (optional)', 120, false],
-    ['street', 'Street address', 250, true],
+    ['recipient_name', 'Recipient name', 120, true],
+    ['phone', 'Phone (optional)', 40, false],
     ['unit', 'Unit (optional)', 80, false],
     ['city', 'City', 120, true],
     ['province_code', 'Province / territory', 2, true],
     ['postal_code', 'Postal code', 7, true],
+    ['instructions', 'Delivery instructions (optional)', 1000, false],
   ]
   return (
     <form
@@ -61,12 +65,16 @@ export function DeliveryAddressForm({
         confirmed.
       </p>
       <fieldset className={detail.formGrid} disabled={disabled}>
+        <MeetingLocationInput purpose="delivery" label="Street address" value={address.street} selected={placeId ? {provider:'google',placeId} : null} disabled={disabled} required={true}
+          onChange={value=>{setPlaceId('');setAddress(prev=>({...prev,street:value}));onDirty(true)}}
+          onSelect={place=>{if(!place?.deliveryAddress){setPlaceId('');return}const a=place.deliveryAddress;setPlaceId(place.placeId);setAddress(prev=>({...prev,street:a.street,city:a.city,province_code:a.provinceCode,postal_code:a.postalCode,country_code:a.countryCode}));onDirty(true)}} />
         {fields.map(([key, label, maxLength, required]) => (
           <label key={key} className={workspace.field}>
             {label}
             <input
               required={required}
               maxLength={maxLength}
+              readOnly={['city', 'province_code', 'postal_code'].includes(key)}
               value={address[key] || ''}
               onChange={(e) => {
                 setAddress({ ...address, [key]: e.target.value })
@@ -77,13 +85,13 @@ export function DeliveryAddressForm({
         ))}
       </fieldset>
       <StatefulButton
-        disabled={disabled}
+        disabled={disabled || !placeId || !!deliveryContactError(address.recipient_name ?? '', address.phone ?? '', address.instructions ?? '')}
         className={success.createButton}
         type="submit"
         onClick={(event) => {
           event.preventDefault()
-          if (!form.current?.reportValidity()) return undefined
-          return onSave(address).then(() => onDirty(false))
+          if (!form.current?.reportValidity() || !placeId || deliveryContactError(address.recipient_name ?? '', address.phone ?? '', address.instructions ?? '')) return undefined
+          return onSave(address, placeId).then(() => onDirty(false))
         }}
       >
         Save address

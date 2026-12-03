@@ -96,13 +96,23 @@ export function useFormalOffers(
     const recover = () => refresh().catch(() => {})
     window.addEventListener('marketplace-request-invalidated', changed)
     window.addEventListener('focus', recover)
-    return () => {
+    window.addEventListener('marketplace-financial-changed', recover)
+      return () => {
       // eslint-disable-next-line react-hooks/exhaustive-deps -- This is an async generation counter, not a DOM ref.
       serial.current++
       window.removeEventListener('marketplace-request-invalidated', changed)
       window.removeEventListener('focus', recover)
+      window.removeEventListener('marketplace-financial-changed', recover)
     }
   }, [conversationId, enabled, refresh, userId])
+  const hasPendingAgreement = Boolean(history?.offers.some(o => o.status === 'Active' && o.sharedAgreement))
+  useEffect(() => {
+    if (!enabled || !hasPendingAgreement) return undefined
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void refresh()
+    }, 15000)
+    return () => window.clearInterval(timer)
+  }, [enabled, hasPendingAgreement, refresh])
   return {
     history,
     error,

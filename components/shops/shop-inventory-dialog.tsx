@@ -1,3 +1,4 @@
+import { LoadingLine } from '@/components/ui/data-loading-skeletons'
 import { Minus, Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
@@ -69,7 +70,7 @@ export function ProductInventoryDialog({
         </button>
       </header>
       <p className={styles.muted}>{listing.title}</p>
-      {!inventory && !error && <p role="status">Loading inventory...</p>}
+      {!inventory && !error && <LoadingLine label="Loading inventory" width="100%" height={20} />}
       {inventory && (
         <p className={styles.muted}>
           {inventory.availableQuantity} available / {inventory.reservedQuantity}{' '}

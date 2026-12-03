@@ -1,16 +1,18 @@
+import { ContentReadError } from '@/components/listings/content-state-error'
 import { AnimatePresence, m, useReducedMotion } from 'framer-motion'
 import {
   Bell,
+  CheckCheck,
   ChevronDown,
   ChevronRight,
   Clock3,
   Filter,
+  Handshake,
   MessageCircle,
   Package,
   Tag,
   X,
 } from 'lucide-react'
-import { useRouter } from 'next/router'
 import { useEffect, useRef, useState } from 'react'
 
 import FilterInteraction from '@/components/filter-interaction'
@@ -23,34 +25,33 @@ import { StatefulButton } from '@/components/velora/stateful-button'
 import ShiningButton from '@/components/animata/button/shining-button'
 import { marketplaceRequest } from '@/lib/listings-api'
 import {
-  notificationCategory,
   notificationTime,
 } from '@/lib/notification-category'
 import type {
   NotificationCategory,
   NotificationItem,
 } from '@/lib/notification-category'
-import { notificationUiTarget } from '@/lib/notification-navigation'
-import { notificationCopy } from '@/lib/notification-presentation'
+import { inboxGroups, inboxPresentation } from '@/lib/notification-inbox-presentation'
 
 import { NotificationListingProvenance } from './notification-listing-provenance'
 import { useNotifications } from './notification-state'
 import type { Feed } from './notification-state'
 import styles from './notifications-view.module.css'
 
-const categories = {
-  message: { label: 'MESSAGE', icon: MessageCircle },
-  order: { label: 'ORDER', icon: Package },
-  listing: { label: 'LISTING', icon: Tag },
-  system: { label: 'SYSTEM', icon: Bell },
+const inboxIcons = {
+  message: { label: 'Message', icon: MessageCircle },
+  offer: { label: 'Offer', icon: Handshake },
+  order: { label: 'Order', icon: Package },
+  listing: { label: 'Listing', icon: Tag },
+  system: { label: 'System', icon: Bell },
 }
 function NotificationType({ item }: { item: NotificationItem }) {
-  const type = notificationCategory(item)
-  const { label, icon: Icon } = categories[type]
+  const type = inboxPresentation(item).icon
+  const { label, icon: Icon } = inboxIcons[type]
   return (
-    <span className={`${styles.category} ${styles[type]}`}>
-      <Icon size={16} aria-hidden={true} />
-      <span>{label}</span>
+    <span className={`${styles.category} ${styles[type]}`} title={label}>
+      <Icon size={22} aria-hidden={true} />
+      <span className={styles.visuallyHidden}>{label}</span>
     </span>
   )
 }
@@ -193,7 +194,6 @@ export function NotificationsView() {
 // eslint-disable-next-line complexity -- Existing inbox actions, filters and selection share one authoritative feed.
 function NotificationContent() {
   const state = useNotifications()!
-  const router = useRouter()
   const reducedMotion = useReducedMotion()
   const busy = useRef(false)
   const [opening, setOpening] = useState(false)
@@ -201,6 +201,8 @@ function NotificationContent() {
   const [selectionMode, setSelectionMode] = useState(false)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [confirmAllRead, setConfirmAllRead] = useState(false)
+  const [reportError, setReportError] = useState('')
   const [managing, setManaging] = useState(false)
   const managementBusy = useRef(false)
   const selectionSummary = useRef<HTMLParagraphElement>(null)
@@ -230,6 +232,7 @@ function NotificationContent() {
     pagesLoaded,
     ownerRef,
     isDemo,
+    workspaceError,
   } = state
   const segmentedStatus = status === 'unread' ? 'unread' : 'all'
   // The remote endpoint is paged and intentionally has no total-count field.
@@ -247,6 +250,7 @@ function NotificationContent() {
   const resetSelection = () => {
     setSelectedIds([])
     setConfirmDelete(false)
+    setConfirmAllRead(false)
     setNotice('')
   }
   async function batch(action: 'delete' | 'markRead') {
@@ -298,43 +302,58 @@ function NotificationContent() {
   const report =
     selected &&
     (feed.notifications.find((n) => n.id === selected.id) || selected)
-  async function open(item: NotificationItem, navigate: boolean) {
+  function open(item: NotificationItem) {
+    if (busy.current || managementBusy.current) return
+    setConfirmAllRead(false)
+    setReportError('')
+    setSelected(item)
+  }
+  function closeReport() {
     if (busy.current) return
-    const target = notificationUiTarget(item.destination, item.event_type)
-    if (navigate && !target) return
+    setReportError('')
+    setSelected(null)
+  }
+  async function completeReport(item: NotificationItem) {
+    if (busy.current || managementBusy.current) return
     const actor = ownerRef.current
     busy.current = true
     setOpening(true)
+    setReportError('')
     try {
-      if (!navigate) {
-        const readItem = await markRead(item)
-        if (mounted.current && ownerRef.current === actor) setSelected(readItem)
-        return
-      }
-      // Keep the destination action's existing mark-before-navigation behavior.
-      try {
-        await marketplaceRequest('/api/notifications', 'POST', { id: item.id })
-        await refresh()
-      } catch {
-        setError('Unable to mark this notification read. Please retry.')
-      }
-      if (target) await router.push(target)
+      if (!item.read_at) await markRead(item)
+      if (mounted.current && ownerRef.current === actor) setSelected(null)
     } catch {
       if (mounted.current && ownerRef.current === actor)
-        setError(
-          navigate
-            ? 'Unable to open notification. Please retry.'
-            : 'Unable to mark this notification read. Please retry.'
-        )
+        setReportError('Unable to mark this notification read. Please retry.')
     } finally {
       busy.current = false
       setOpening(false)
+    }
+  }
+  async function confirmMarkAllRead() {
+    if (!selectionMode || !confirmAllRead || managementBusy.current || busy.current || isDemo || loading || feed.unreadCount === 0) return
+    const actor = ownerRef.current
+    managementBusy.current = true
+    setManaging(true)
+    try {
+      await marketplaceRequest('/api/notifications', 'POST', { action: 'markAllRead' })
+      if (!mounted.current || ownerRef.current !== actor) return
+      setConfirmAllRead(false)
+      setNotice('All notifications marked as read.')
+      await refresh()
+    } catch {
+      if (mounted.current && ownerRef.current === actor)
+        setError('Unable to mark notifications read. Please retry.')
+    } finally {
+      managementBusy.current = false
+      setManaging(false)
     }
   }
   return (
     <section className={styles.center} aria-label="Notifications feed">
       <div className={styles.toolbar}>
         <SegmentedControl
+          className={styles.statusTabs}
           ariaLabel="Notification status"
           value={segmentedStatus}
           disabled={managing}
@@ -348,6 +367,29 @@ function NotificationContent() {
           }}
         />
         <div className={styles.toolbarRight}>
+          {selectionMode && (
+            <ShiningButton
+              type="button"
+              variant="purple"
+              widthMode="intrinsic"
+              showArrow={false}
+              size="compact"
+              disabled={loading || managing || opening || isDemo || (selectionMode && chosen.length > 0 ? !chosen.some((n) => !n.read_at) : feed.unreadCount === 0)}
+              loading={managing}
+              onClick={() => {
+                if (selectionMode && chosen.length > 0) {
+                  void batch('markRead').catch(() => {})
+                } else if (!managementBusy.current && !busy.current) {
+                  setConfirmAllRead(true)
+                  setConfirmDelete(false)
+                  setNotice('')
+                }
+              }}
+            >
+              <CheckCheck size={16} aria-hidden={true} />
+              {selectionMode && chosen.length > 0 ? 'Mark as read' : 'Mark all as read'}
+            </ShiningButton>
+          )}
           <NotificationsFilter
             category={category}
             status={status}
@@ -395,45 +437,34 @@ function NotificationContent() {
         >
           {chosen.length > 0 && `${chosen.length} selected`}
         </p>
-        <div className={styles.selectionTools}>
-          {selectionMode &&
-            (chosen.length ? (
-              <div className={styles.batchActions}>
-                <StatefulButton
-                  disabled={managing || !chosen.some((n) => !n.read_at)}
-                  onClick={() => batch('markRead')}
-                >
-                  Mark as read
-                </StatefulButton>
-                <button
-                  type="button"
-                  className={styles.delete}
-                  disabled={managing}
-                  onClick={() => setConfirmDelete(true)}
-                >
-                  Delete
-                </button>
-              </div>
-            ) : (
-              <StatefulButton
-                disabled={loading || managing || feed.unreadCount === 0}
-                onClick={async () => {
-                  try {
-                    await marketplaceRequest('/api/notifications', 'POST', {
-                      action: 'markAllRead',
-                    })
-                    await refresh()
-                  } catch (e) {
-                    setError('Unable to mark notifications read. Please retry.')
-                    throw e
-                  }
+        {selectionMode && chosen.length > 0 && (
+          <div className={styles.selectionTools}>
+            <div className={styles.batchActions}>
+              <button
+                type="button"
+                className={styles.delete}
+                disabled={managing}
+                onClick={() => {
+                  setConfirmAllRead(false)
+                  setConfirmDelete(true)
                 }}
               >
-                Mark all as read
-              </StatefulButton>
-            ))}
-        </div>
+                Delete
+              </button>
+            </div>
+          </div>
+        )}
       </div>
+      {confirmAllRead && (
+        <div className={styles.confirmation} role="group" aria-label="Confirm mark all as read">
+          <p>Mark all notifications as read? This also includes notifications outside the current filter.</p>
+          <button type="button" disabled={managing} onClick={() => setConfirmAllRead(false)}>Cancel</button>
+          <ShiningButton type="button" variant="purple" size="compact" widthMode="intrinsic" showArrow={false}
+            disabled={managing || loading || feed.unreadCount === 0}
+            loading={managing}
+            onClick={() => void confirmMarkAllRead()}>Confirm mark all as read</ShiningButton>
+        </div>
+      )}
       {confirmDelete && chosen.length > 0 && (
         <div
           className={styles.confirmation}
@@ -463,6 +494,12 @@ function NotificationContent() {
           </StatefulButton>
         </div>
       )}
+      {workspaceError && (
+        <p className={styles.notice} role="status">
+          {workspaceError}{' '}
+          <button type="button" onClick={() => void refresh()}>Retry unread counts</button>
+        </p>
+      )}
       {notice && (
         <p className={styles.notice} role="status">
           {notice}
@@ -473,30 +510,28 @@ function NotificationContent() {
         value={segmentedStatus}
         index={segmentedStatus === 'unread' ? 1 : 0}
       >
-        {loading && (
+        {(loading || (refreshing && !feed.notifications.length)) && !error && (
           <div role="status" aria-label="Loading notifications">
             <Skeleton style={{ height: 56, marginBottom: 8 }} />
             <Skeleton style={{ height: 56 }} />
           </div>
         )}
         {error && (
-          <div role="alert">
-            <p>{error}</p>
-            <button type="button" onClick={refresh}>
-              Retry
-            </button>
-          </div>
+          <ContentReadError title="Notifications unavailable" message={error} compact={feed.notifications.length > 0} disabled={refreshing} onRetry={() => { if (error === 'Unable to load notifications. Please retry.') setError(''); void refresh() }} />
         )}
-        {!loading && !error && !feed.notifications.length && (
+        {!loading && !refreshing && !error && !feed.notifications.length && (
           <WorkspaceEmpty>
             {category || status
               ? 'No notifications match these filters.'
               : 'No notifications yet. Important updates about offers, messages, and orders will appear here.'}
           </WorkspaceEmpty>
         )}
-        <ul className={styles.list} data-selection={selectionMode || undefined}>
-          {feed.notifications.map((item) => {
-            const { title, body } = notificationCopy(item.event_type)
+        {inboxGroups(feed.notifications, now).map((group) => (
+          <div className={styles.dateGroup} key={group.key}>
+            <h3 className={styles.groupHeading}>{group.label}</h3>
+            <ul className={styles.list} aria-label={group.label} data-selection={selectionMode || undefined}>
+          {group.items.map((item) => {
+            const { title, subject, path, accessibleTitle } = inboxPresentation(item)
             return (
               <li
                 key={item.id}
@@ -507,7 +542,7 @@ function NotificationContent() {
                   <input
                     className={styles.checkbox}
                     type="checkbox"
-                    aria-label={`Select ${title}`}
+                    aria-label={`Select ${accessibleTitle}`}
                     checked={selectedIds.includes(item.id)}
                     disabled={
                       managing ||
@@ -515,6 +550,7 @@ function NotificationContent() {
                     }
                     onChange={(e) => {
                       setConfirmDelete(false)
+                      setConfirmAllRead(false)
                       setSelectedIds((current) =>
                         e.target.checked
                           ? [...current, item.id]
@@ -528,25 +564,24 @@ function NotificationContent() {
                   className={styles.rowOpen}
                   disabled={managing}
                   aria-disabled={opening || managing}
-                  aria-label={`Open notification: ${title}`}
-                  onClick={() => open(item, false)}
+                  aria-label={`Open notification: ${accessibleTitle}`}
+                  onClick={() => open(item)}
                 >
                   <NotificationType item={item} />
-                  <strong className={styles.summary}>
-                    {title}
-                    <NotificationListingProvenance
-                      provenance={item.listingProvenance}
-                    />
-                  </strong>
-                  <span className={styles.bodySummary}>{body}</span>
-                  <time
-                    dateTime={item.created_at}
-                    title={new Date(item.created_at).toLocaleString()}
-                  >
-                    {notificationTime(item.created_at, now) === 'now'
-                      ? 'now'
-                      : `${notificationTime(item.created_at, now)} ago`}
-                  </time>
+                  <span className={styles.rowText}>
+                    <strong className={styles.summary}>{title}</strong>
+                    <span className={styles.bodySummary}>{subject}</span>
+                    <NotificationListingProvenance provenance={item.listingProvenance} />
+                    {path && <span className={styles.rowPath}>{path}</span>}
+                  </span>
+                  <span className={styles.rowMeta}>
+                    <time dateTime={item.created_at} title={new Date(item.created_at).toLocaleString()}>
+                      {notificationTime(item.created_at, now) === 'now'
+                        ? 'now'
+                        : `${notificationTime(item.created_at, now)} ago`}
+                    </time>
+                    <span className={styles.unreadDot} data-read={Boolean(item.read_at) || undefined} aria-label={!item.read_at ? "Unread" : undefined} aria-hidden={Boolean(item.read_at) || undefined} />
+                  </span>
                   <ChevronRight
                     className={styles.chevron}
                     size={18}
@@ -556,7 +591,9 @@ function NotificationContent() {
               </li>
             )
           })}
-        </ul>
+            </ul>
+          </div>
+        ))}
         {more && (
           <StatefulButton
             disabled={refreshing || managing}
@@ -606,26 +643,38 @@ function NotificationContent() {
           <FadingDialog
             className={styles.report}
             aria-labelledby="notification-report-title"
-            onRequestClose={() => setSelected(null)}
+            focusAtTop={true}
+            onRequestClose={closeReport}
           >
             <header className={styles.reportHeader}>
               <NotificationType item={report} />
               <button
                 type="button"
                 aria-label="Close notification detail"
-                onClick={() => setSelected(null)}
+                disabled={opening}
+                onClick={closeReport}
               >
                 <X size={20} aria-hidden={true} />
               </button>
             </header>
             <div className={styles.reportContent}>
               <h3 id="notification-report-title">
-                {notificationCopy(report.event_type).title}
+                {inboxPresentation(report).title}
               </h3>
               <NotificationListingProvenance
                 provenance={report.listingProvenance}
               />
-              <p>{notificationCopy(report.event_type).body}</p>
+              <p>{inboxPresentation(report).body}</p>
+              {report.subjectTitle && !inboxPresentation(report).path && (
+                <p>{report.subjectTitle}</p>
+              )}
+              {inboxPresentation(report).path && (
+                <div className={styles.destinationPath}>
+                  <span>Where to find it</span>
+                  <strong>{inboxPresentation(report).path}</strong>
+                  {report.subjectTitle && <p>{report.subjectTitle}</p>}
+                </div>
+              )}
               <div className={styles.received}>
                 <Clock3 size={17} aria-hidden={true} />
                 <dl>
@@ -649,37 +698,12 @@ function NotificationContent() {
                   )}
                 </dl>
               </div>
-              {error && (
-                <p role="alert">
-                  {error}
-                  <button
-                    type="button"
-                    disabled={opening || managing}
-                    onClick={() => open(report, false)}
-                  >
-                    Retry
-                  </button>
-                </p>
-              )}
+              {reportError && <p role="alert">{reportError}</p>}
             </div>
             <footer className={styles.reportActions}>
-              {notificationUiTarget(report.destination, report.event_type) && (
-                <button
-                  type="button"
-                  className={styles.openInApp}
-                  disabled={opening || managing}
-                  onClick={() => open(report, true)}
-                >
-                  Open in app
-                </button>
-              )}
-              <button
-                type="button"
-                className={styles.close}
-                onClick={() => setSelected(null)}
-              >
-                Close
-              </button>
+              <ShiningButton variant="purple" widthMode="full" showArrow={false}
+                disabled={opening || managing} loading={opening}
+                onClick={() => void completeReport(report)}>{opening ? 'Saving…' : 'Done'}</ShiningButton>
             </footer>
           </FadingDialog>
         )}

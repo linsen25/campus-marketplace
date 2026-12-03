@@ -1,0 +1,48 @@
+.iconTrigger { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 44px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #fafafa; cursor: pointer; }
+.iconTrigger[data-report-trigger="labeled"] { flex: 0 0 auto; width: auto; min-width: 44px; max-width: 100%; min-height: 44px; height: auto; padding: 7px 12px; gap: 6px; border-radius: 999px; background: #492631; color: #ff8294; white-space: normal; text-align: center; font-size: 12px; font-weight: 600; line-height: 1.2; }
+.iconTrigger[data-report-trigger="labeled"] svg { flex: 0 0 18px; width: 18px; height: 18px; }
+.iconTrigger:disabled { opacity: .45; cursor: not-allowed; }
+@media (hover: hover) and (pointer: fine) { .iconTrigger:hover:not(:disabled) { background: var(--color-action-danger, #772d40); color: #fff; } }
+.iconTrigger:focus-visible { outline: 2px solid #fff; outline-offset: 2px; background: var(--color-action-danger, #772d40); }
+.iconTrigger:active:not(:disabled) { background: var(--color-action-danger, #772d40); transform: scale(.97); }
+
+.dialog {
+  width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 0;
+  border: 1px solid #e4e4e7; border-radius: 20px; background: #fff; color: #18181b;
+  color-scheme: light; overflow: auto; overscroll-behavior: contain;
+}
+.header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px; border-bottom: 1px solid #e4e4e7; }
+.header h2 { margin: 0; font-size: 20px; }
+.target { display: flex; align-items: center; gap: 12px; margin: 16px 20px 0; padding: 12px; background: #f5f5f7; border-radius: 12px; overflow-wrap: anywhere; }
+.targetImage { width: 56px; height: 56px; border-radius: 10px; overflow: hidden; flex: none; display: grid; place-items: center; background: #eae1f4; color: #633894; font-weight: 700; }
+.target[data-kind="seller"] .targetImage, .target[data-kind="review"] .targetImage { border-radius: 50%; }
+.targetImage img { width: 100%; height: 100%; object-fit: cover; }
+.target p { margin: 4px 0 0; font-size: 13px; color: #52525b; }
+.targetContent { max-height: 110px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: #f5f5f7; padding: 10px; border-radius: 8px; font-size: 13px; }
+.photoGrid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+.reasons .photoOption { display: grid; gap: 4px; min-width: 0; padding: 5px; }
+.photoOption img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; }
+.body { display: grid; gap: 14px; padding: 20px; }
+.body p, .body h3 { margin: 0; }
+.reasons { display: grid; gap: 9px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.reasons legend { margin-bottom: 8px; font-weight: 650; }
+.reasons label { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 9px 12px; border: 1px solid #dedde2; border-radius: 10px; cursor: pointer; }
+.reasons input { flex: none; accent-color: #7542a5; }
+.field { display: grid; gap: 8px; font-weight: 600; }
+.field textarea { width: 100%; box-sizing: border-box; border: 1px solid #75528f; border-radius: 10px; padding: 10px; background: #2a2134; color: #f7f2fb; font: inherit; font-weight: 400; resize: vertical; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.actions > :global(.shining-button) { flex: 1 1 120px; min-width: 0; }
+.error { color: #ffb2bb; overflow-wrap: anywhere; }
+.moderation { max-width: 960px; margin: 0 auto; padding: 24px 16px; color: #f7f2fb; }
+.reportCard { margin: 16px 0; padding: 20px; border: 1px solid #75528f; border-radius: 16px; background: #1d1526; overflow-wrap: anywhere; }
+.details { white-space: pre-wrap; overflow-wrap: anywhere; }
+.queueSkeleton { height: 120px; width: 100%; margin: 12px 0; border-radius: 16px; }
+
+.dialog .field textarea { background: #fff; border-color: #d4d4d8; color: #18181b; }
+.dialog .muted { color: #52525b; font-size: 12px; line-height: 1.5; }
+.dialog .error { color: #b91c1c; }
+
+.evidencePhoto { max-width: 220px; max-height: 220px; object-fit: contain; }
+
+.moderation .muted { color: #c2b2d0; font-size: 12px; line-height: 1.5; }
+.moderation pre { white-space: pre-wrap; overflow-wrap: anywhere; }

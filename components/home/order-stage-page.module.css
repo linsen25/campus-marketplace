@@ -1964,3 +1964,7 @@
   }
 }
 
+
+/* Public Welcome example is embedded inside the narrower workbench. */
+.detail[data-order-example][data-order-page='completed'] .completedColumns { grid-template-columns: minmax(0, 1fr); }
+.detail[data-order-example] { min-width: 0; width: 100%; }

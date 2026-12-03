@@ -36,6 +36,9 @@ export type ShopPreview = {
   tags?: string[]
   memberSince?: string
   emailVerified?: boolean
+  /** Canonical public seller identity only; never inferred for Shop. */
+  uwoVerified?: boolean
+  sellerDetailsUnavailable?: boolean
   imageUrl?: string
   avatarUrl?: string
 }

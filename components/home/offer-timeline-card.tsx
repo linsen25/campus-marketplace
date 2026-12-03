@@ -30,6 +30,7 @@ export function OfferTimelineCard({
   onOpen?: () => void
   children?: ReactNode
 }) {
+  const changed = Array.from(new Set(fields))
   return (
     <div
       className={styles.timelineCard}
@@ -49,10 +50,10 @@ export function OfferTimelineCard({
               {direction} · {counter ? 'Counter Offer' : 'Offer'}
             </small>
             <strong>{offerAmount(amountCents)}</strong>
-            {fields.length > 0 && (
+            {changed.length > 0 && (
               <small>
-                Changed: {fields.slice(0, 3).join(' · ')}
-                {fields.length > 3 ? ` · +${fields.length - 3} more` : ''}
+                Changed: {changed.slice(0, 2).join(' · ')}
+                {changed.length > 2 ? ` · +${changed.length - 2} more` : ''}
               </small>
             )}
           </span>

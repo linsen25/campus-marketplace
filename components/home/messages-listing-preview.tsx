@@ -39,6 +39,7 @@ export function MessagesListingPreview({
     >
       {!listing.live && <ConversationListingProvenance provenance={listing.provenance} />}
       {listing.availability === 'pending' && <p>Pending transaction</p>}
+      {listing.availability === 'moderated' && <p>This listing was removed by UU. New transactions are unavailable.</p>}
       {listing.live ? (
         <>
           <PublishedListingDetails listing={listing.live} />

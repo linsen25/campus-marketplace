@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { ArrowDownWideNarrow, ChevronDown, ListFilter, Search } from 'lucide-react'
+import FilterInteraction from '@/components/filter-interaction'
+import toolbarStyles from '@/components/shops/shop-favorites.module.css'
+import { listingCategories, listingSorts } from '@/lib/listing-metadata'
+import type { ListingCategory, ListingSort } from '@/types/listing'
+
 import { useContentReveal } from '@/components/ui/content-reveal'
 import { ListingSkeletonGrid } from '@/components/ui/workspace-skeletons'
 import ShiningButton from '@/components/animata/button/shining-button'
@@ -14,6 +20,34 @@ import { PublishedListingCard } from './published-listing-card'
 import { WorkspaceEmpty } from './workspace-empty'
 
 export function Favorites({ channel }: { channel?: ListingChannel }) {
+  const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [category, setCategory] = useState<ListingCategory | ''>('')
+  const [sort, setSort] = useState<ListingSort>('newest')
+  const [menu, setMenu] = useState<'category' | 'sort' | null>(null)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 250)
+    return () => window.clearTimeout(timer)
+  }, [search])
+  if (channel !== 'resale') return <FavoriteResults channel={channel} />
+  return <section aria-label="Resale Favorites" className={styles.workspace}>
+    <div className={`${toolbarStyles.favoritesToolbar} ${favoritesStyles.resaleToolbar}`}>
+      <div className={toolbarStyles.searchWrap}>
+        <label className={toolbarStyles.favoritesSearch} data-favorites-search={true}>
+          <Search size={18} aria-hidden="true" />
+          <input type="search" maxLength={200} value={search} onChange={e => setSearch(e.target.value)} placeholder="Search favorites..." aria-label="Search saved resale listings" />
+        </label>
+      </div>
+      <div className={toolbarStyles.controlRow}>
+        <FilterInteraction label="Category" mobileLabel="" options={[{value:'',label:'All Categories'},...listingCategories]} value={category} isOpen={menu === 'category'} onOpenChange={open => setMenu(open ? 'category' : null)} onChange={value => setCategory(value as ListingCategory | '')} triggerClassName={toolbarStyles.favoriteDropdown} hasChevron={true} triggerContent={<><ListFilter size={18} aria-hidden="true" /><span>{category || 'Category'}</span><ChevronDown size={14} aria-hidden="true" /></>} />
+        <FilterInteraction label="Sort" options={listingSorts} value={sort} isOpen={menu === 'sort'} onOpenChange={open => setMenu(open ? 'sort' : null)} onChange={value => setSort(value as ListingSort)} triggerClassName={toolbarStyles.favoriteDropdown} hasChevron={true} triggerContent={<><ArrowDownWideNarrow size={18} aria-hidden="true" /><span>{listingSorts.find(option => option.value === sort)?.label || 'Newest'}</span><ChevronDown size={14} aria-hidden="true" /></>} />
+      </div>
+    </div>
+    <FavoriteResults key={JSON.stringify([debouncedSearch,category,sort])} channel={channel} search={debouncedSearch} category={category || undefined} sort={sort} />
+  </section>
+}
+
+function FavoriteResults({ channel, search, category, sort = 'newest' }: { channel?: ListingChannel; search?: string; category?: ListingCategory; sort?: ListingSort }) {
   const [items, setItems] = useState<Listing[]>([])
   const [page, setPage] = useState(1)
   const [hasNext, setHasNext] = useState(false)
@@ -29,7 +63,9 @@ export function Favorites({ channel }: { channel?: ListingChannel }) {
     try {
       const result = await getFavoriteListings({
         channel,
-        sort: 'newest',
+        ...(search ? { search } : {}),
+        ...(category ? { category } : {}),
+        sort,
         page,
         pageSize: 20,
       })
@@ -60,7 +96,7 @@ export function Favorites({ channel }: { channel?: ListingChannel }) {
     } finally {
       if (request === version.current) setLoading(false)
     }
-  }, [page, channel])
+  }, [page, channel, search, category, sort])
   useEffect(() => {
     unfavoritedInView.current.clear()
     setLoading(true)
@@ -98,6 +134,8 @@ export function Favorites({ channel }: { channel?: ListingChannel }) {
       )}
       {!loading && error && (
         <ContentStateError
+          title="Unable to load favorites"
+          variant={channel === 'shop' ? 'green' : 'purple'}
           className={reveal}
           onRetry={() => {
             setLoading(!items.length)
@@ -108,7 +146,7 @@ export function Favorites({ channel }: { channel?: ListingChannel }) {
         </ContentStateError>
       )}
       {!loading && !error && !items.length && (
-        <WorkspaceEmpty className={reveal}>No favorites yet.</WorkspaceEmpty>
+        <WorkspaceEmpty className={reveal}>{search || category ? 'No favorites match your filters.' : 'No favorites yet.'}</WorkspaceEmpty>
       )}
       <div
         className={`${styles.grid} ${favoritesStyles.grid} ${reveal}`}

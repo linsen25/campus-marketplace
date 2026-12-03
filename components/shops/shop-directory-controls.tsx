@@ -106,6 +106,7 @@ export function ShopDirectoryControls({
       <FilterInteraction
         label="Sort"
         hasChevron
+        hideCompactChevron
         panelTheme="light"
         value={query.sort}
         options={[...shopDirectorySorts]}
@@ -119,6 +120,7 @@ export function ShopDirectoryControls({
       <FilterInteraction
         label="Filter"
         hasChevron
+        hideCompactChevron
         panelTheme="light"
         isOpen={panel === 'filter'}
         isClosing={closing}

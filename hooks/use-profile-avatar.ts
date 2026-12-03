@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { marketplaceRequest } from '@/lib/listings-api'
 import type { ProfileAvatar } from '@/lib/profile-avatar'
 import { uploadProfileAvatar } from '@/lib/profile-avatar-api'
+import { invalidatePublicShopRead } from './use-public-shop-read'
 
 export function useProfileAvatar(owner: string | undefined) {
   const [state, setState] = useState<ProfileAvatar & { owner?: string }>({
@@ -86,6 +87,7 @@ export function useProfileAvatar(owner: string | undefined) {
         version.current = data.avatarVersion
         request.current = undefined
         setState({ ...data, owner })
+        invalidatePublicShopRead(`resale:${owner}`)
       } catch (error) {
         if (
           (error as { status?: number }).status === 409 &&

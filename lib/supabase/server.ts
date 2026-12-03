@@ -7,13 +7,20 @@ import {
 } from '@supabase/ssr'
 
 import { ListingApiError } from '@/lib/listing-validation'
+import { configuredUuProjectRef } from '@/lib/marketplace-test-environment'
 
 export type MarketplaceContext = { req: IncomingMessage; res: ServerResponse }
 
-export function createMarketplaceClient(
+const adminCookieName = 'uu-admin-auth-v1'
+const isAdminCookie = (name: string) => name === adminCookieName || /^uu-admin-auth-v1\.\d+$/.test(name) || name === `${adminCookieName}-code-verifier`
+
+function createSessionClient(
   { req, res }: MarketplaceContext,
-  requestFetch?: typeof fetch
+  requestFetch: typeof fetch | undefined,
+  admin: boolean
 ) {
+  if (admin && !configuredUuProjectRef())
+    throw new ListingApiError('UU admin configuration is unavailable.', 503)
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   if (!url || !key)
@@ -22,7 +29,7 @@ export function createMarketplaceClient(
       503
     )
   const cookies = new Map(
-    parseCookieHeader(req.headers.cookie || '').map(({ name, value }) => [
+    parseCookieHeader(req.headers.cookie || '').filter(({ name }) => admin === isAdminCookie(name)).map(({ name, value }) => [
       name,
       value,
     ])
@@ -31,6 +38,7 @@ export function createMarketplaceClient(
   return createServerClient(url, key, {
     ...(requestFetch ? { global: { fetch: requestFetch } } : {}),
     cookieOptions: {
+      ...(admin ? { name: adminCookieName } : {}),
       httpOnly: true,
       sameSite: 'lax',
       secure:
@@ -49,6 +57,7 @@ export function createMarketplaceClient(
           ? previous.map(String)
           : [String(previous)]
         for (const { name, value, options } of updates) {
+          if (admin !== isAdminCookie(name)) throw new ListingApiError('Invalid session cookie scope.', 503)
           cookies.set(name, value)
           headers.push(
             serializeCookieHeader(name, value, {
@@ -63,6 +72,14 @@ export function createMarketplaceClient(
       },
     },
   })
+}
+
+export function createMarketplaceClient(context: MarketplaceContext, requestFetch?: typeof fetch) {
+  return createSessionClient(context, requestFetch, false)
+}
+
+export function createAdminClient(context: MarketplaceContext, requestFetch?: typeof fetch) {
+  return createSessionClient(context, requestFetch, true)
 }
 
 export type MarketplaceClient = ReturnType<typeof createMarketplaceClient>

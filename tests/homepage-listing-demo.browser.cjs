@@ -19,13 +19,7 @@ const assert = require('assert/strict')
       const section = p.locator('[data-home-section=listing-demo]')
       await section.waitFor({ state: 'attached' })
       await p.waitForTimeout(700)
-      const before = await section
-        .locator('[data-demo-enter]')
-        .evaluateAll((es) => es.map((e) => +getComputedStyle(e).opacity))
-      assert(
-        before.every((v) => v === 0),
-        'initial fade state'
-      )
+      assert.equal(await section.locator('[data-demo-enter]').count(), 4)
       const placement = await section.evaluate((e) => ({
         parallax: document
           .querySelector('[data-slot=hero-parallax]')
@@ -40,15 +34,32 @@ const assert = require('assert/strict')
       assert(placement.footer & 4)
       await section.scrollIntoViewIfNeeded()
       await p.waitForTimeout(1200)
-      const trigger = p.locator('[data-slot=expandable-card]')
-      assert.equal((await trigger.innerText()).trim(), 'CA$45')
+      const trigger = section.locator('[data-slot=expandable-card]')
+      assert((await trigger.innerText()).includes('CA$45'))
+      assert((await section.innerText()).includes('Alex'))
       const square = await trigger.locator('img').boundingBox()
       assert(Math.abs(square.width / square.height - 1) < 0.01)
-      const video = p.getByLabel('Create Listing Demo video placeholder')
+      const video = p.getByLabel('Campus life photography')
       const v = await video.boundingBox()
-      assert(Math.abs(v.width / v.height - 16 / 9) < 0.01)
-      if (width < 768) assert(v.y > square.y + square.height)
-      else assert(v.x > square.x + square.width)
+      assert.equal(await video.getByRole('button').count(),4)
+      assert.equal(await section.getByRole('button',{name:'Pause slideshow'}).count(),0)
+      await video.getByRole('button',{name:'Second life',exact:true}).click()
+      await p.waitForTimeout(800)
+      assert.equal(await video.getByRole('button',{name:'Second life'}).getAttribute('aria-pressed'),'true')
+      assert(await section.locator('[data-welcome-resale-gallery]').getByText('Give good things a second life.',{exact:true}).isVisible())
+      await video.getByRole('button',{name:'Community',exact:true}).click()
+      assert.equal(await video.getByRole('button',{name:'Community'}).getAttribute('aria-pressed'),'true')
+      assert(Math.abs(v.width / v.height - (width <= 520 ? 4 / 3 : 5 / 2)) < 0.03)
+      const geo = await section.evaluate(el => {
+        const r = x => x.getBoundingClientRect()
+        return { section: r(el).width, gallery: r(el.querySelector('[data-demo-enter="video"]')).width,
+          above: r(el.querySelector('[data-demo-enter="video"]')).bottom <= r(el.querySelector('[data-demo-enter="card"]')).top,
+          card: r(el.querySelector('[data-demo-enter="card"]')).toJSON(), copy: r(el.querySelector('[data-demo-enter="copy"]')).toJSON() }
+      })
+      assert(Math.abs(geo.section - geo.gallery) < 1)
+      assert(geo.above)
+      if (width < 768) assert(geo.copy.top >= geo.card.bottom)
+      else assert(geo.copy.left > geo.card.right)
       await p.screenshot({
         path:
           (process.env.SCREENSHOT_DIR || require('node:os').tmpdir()) +
@@ -59,7 +70,7 @@ const assert = require('assert/strict')
       await trigger.scrollIntoViewIfNeeded()
       const y = await p.evaluate(() => scrollY)
       await trigger.click()
-      const dialog = p.getByRole('dialog')
+      const dialog = p.getByRole('dialog',{name:'Wooden accent chair',exact:true})
       await dialog.waitFor()
       await p.waitForTimeout(1000)
       assert(
@@ -69,12 +80,8 @@ const assert = require('assert/strict')
             document.getElementById('__next').hasAttribute('inert')
         )
       )
-      const d = await dialog.boundingBox(),
-        media = await dialog.locator('img').boundingBox()
-      assert(
-        Math.abs(media.width / media.height - (width < 768 ? 4 / 3 : 4 / 5)) <
-          0.01
-      )
+      const d = await dialog.boundingBox()
+      assert(await dialog.locator('[data-listing-thumbnails]').count() >= 1)
       assert(width < 768 ? d.width > width * 0.9 : d.width > square.width * 1.8)
       await p.screenshot({
         path:
@@ -84,15 +91,17 @@ const assert = require('assert/strict')
           '.png',
       })
       await dialog
-        .getByRole('button', { name: 'Favorite example listing' })
+        .getByRole('button', { name: 'Add to favorites' })
         .click()
       assert.equal(
         await dialog
-          .getByRole('button', { name: 'Favorite example listing' })
+          .getByRole('button', { name: 'Remove from favorites' })
           .getAttribute('aria-pressed'),
         'true'
       )
-      await dialog.getByRole('button', { name: 'Contact seller' }).click()
+      await dialog.getByRole('button', { name: 'Make New Offer' }).click()
+      assert(await dialog.getByRole('status').getByText(/No offer has been sent/).isVisible())
+      await dialog.getByRole('button', { name: 'Contact Seller' }).click()
       assert(
         await dialog
           .getByText(
@@ -112,7 +121,7 @@ const assert = require('assert/strict')
       await p.waitForTimeout(700)
       await p
         .getByRole('dialog')
-        .getByRole('button', { name: 'Close', exact: true })
+        .getByRole('button', { name: 'Close product details', exact: true })
         .click()
       await p.getByRole('dialog').waitFor({ state: 'detached' })
       await p.waitForTimeout(200)
@@ -123,6 +132,8 @@ const assert = require('assert/strict')
         await p.mouse.click(3, 3)
         await p.getByRole('dialog').waitFor({ state: 'detached' })
       }
+      await section.locator('[data-demo-enter="copy"]').scrollIntoViewIfNeeded()
+      await p.waitForTimeout(900)
       await p.evaluate(() => scrollTo(0, 0))
       await p.waitForTimeout(150)
       assert(

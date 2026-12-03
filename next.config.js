@@ -53,6 +53,7 @@ module.exports = withNextPlugins([withBundleAnalyzer, withPWA], {
             'hooks.stripe.com',
             'api.stripe.com',
             'connect.stripe.com',
+            'connect-js.stripe.com',
           ].includes(url.hostname),
         handler: 'NetworkOnly',
         options: {},
@@ -83,13 +84,13 @@ module.exports = withNextPlugins([withBundleAnalyzer, withPWA], {
         options: {},
       },
       {
-        // Private signed media must precede extension-based default image caching.
+        // Private chat and order snapshot media must never use persistent app caches.
         urlPattern: ({ url }) =>
-          /\/storage\/v1\/object\/(?:sign|authenticated)\/chat-images\//.test(
+          /\/storage\/v1\/object\/(?:sign|authenticated)\/(?:chat-images|order-snapshot-media)\//.test(
             url.pathname
           ),
         handler: 'NetworkOnly',
-        options: {},
+        options: { fetchOptions: { cache: 'no-store' } },
       },
       {
         urlPattern: ({ url }) =>
@@ -102,6 +103,20 @@ module.exports = withNextPlugins([withBundleAnalyzer, withPWA], {
               url.pathname
             )),
         handler: 'NetworkOnly',
+        options: {},
+      },
+      {
+        // Live marketplace data must not fall through to generic Workbox caches.
+        // Keep the explicit boundaries above (including order-domain POST).
+        urlPattern: ({ url }) =>
+          url.origin === self.location.origin &&
+          (/^\/api(?:\/|$)/.test(url.pathname) ||
+            /^\/(seller|moderation|admin)(?:\/|$)/.test(url.pathname) ||
+            /^\/_next\/data\/[^/]+\/(seller|moderation|admin)(?:\/|\.json$)/.test(
+              url.pathname
+            )),
+        handler: 'NetworkOnly',
+        method: 'GET',
         options: {},
       },
       ...defaultRuntimeCaching,

@@ -1,4 +1,5 @@
-import type { ListingChannel, ListingPaymentMode } from './listing'
+import type { ProductDestination } from '@/lib/product-destination'
+import type { ListingChannel } from './listing'
 
 export type ListingImportRowInput = {
   line: number
@@ -9,8 +10,10 @@ export type ListingImportRowInput = {
   subcategory?: string
   condition: string
   fulfillment: 'DELIVERY'
-  paymentMethod: Extract<ListingPaymentMode, 'interac_etransfer' | 'uu_pay'>
+  paymentMethod: 'uu_pay'
+  deliveryMethod: 'courier' | 'seller_delivery'
   pickupArea?: string
+  destination?: ProductDestination
   estimatedDeliveryFeeCents: number
   imageUrls: string[]
   /** Shop-only initial on-hand quantity. Resale imports must omit this field. */

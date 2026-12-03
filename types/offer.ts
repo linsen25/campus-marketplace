@@ -21,6 +21,9 @@ export type OfferTerms = {
       fulfillment: 'delivery'
       deliveryFeeCents: number
       deliveryMethod: 'courier' | 'seller_delivery'
+      /** Optional only for historical records. New Delivery Offers require both. */
+      dispatchDate?: string
+      estimatedArrivalDate?: string
       // Optional only for historical DTO compatibility; new Delivery writes require it.
       deliveryArea?: {
         countryCode: 'CA'
@@ -38,6 +41,14 @@ export type OfferTerms = {
       meetupPlaceId?: string
     }
 )
+export type SharedAgreement = {
+  buyerConfirmedAt: string | null
+  sellerConfirmedAt: string | null
+  buyerReady: boolean
+  sellerReady: boolean
+  deliveryAddressReady?: boolean
+  blockReason: string | null
+}
 export type Offer = {
   id: string
   protocolVersion: 2
@@ -63,6 +74,7 @@ export type Offer = {
   withdrawnBy: string | null
   withdrawalNote: string | null
   canWithdraw: boolean
+  sharedAgreement?: SharedAgreement
   changedFields?: string[]
   mutationKind?: 'counter' | 'create' | 'revise'
 }
@@ -72,6 +84,8 @@ export type Agreement = {
   createdAt: string
   status: 'cancelled' | 'completed' | 'expired' | 'open'
   listingTitle: string
+  buyerConfirmedAt?: string | null
+  sellerConfirmedAt?: string | null
   buyerId: string
   sellerId: string
   terms: OfferTerms

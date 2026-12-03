@@ -1,3 +1,4 @@
+import { LoadingFields } from '@/components/ui/data-loading-skeletons'
 import {
   Elements,
   PaymentElement,
@@ -122,9 +123,7 @@ export function StripeOrderPayment({
     )
   if (!confirmation)
     return (
-      <p role="status" aria-busy="true">
-        Preparing secure payment...
-      </p>
+      <LoadingFields label="Preparing secure payment" count={3} action />
     )
   const stripe = getStripeClient()
   if (!stripe) return <p role="alert">Secure payment is unavailable.</p>

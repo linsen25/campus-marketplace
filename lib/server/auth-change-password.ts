@@ -1,7 +1,12 @@
 import { createClient } from '@supabase/supabase-js'
 
 import type { PasswordChangeResult } from '@/lib/auth-change-password'
-import { validSignupPassword } from '@/lib/auth-password'
+import {
+  canonicalPassword,
+  passwordsMatch,
+  validSignupPassword,
+  verifyPasswordWidth,
+} from '@/lib/auth-password'
 import { ListingApiError, listingInputRecord } from '@/lib/listing-validation'
 import { requireMarketplaceUser } from '@/lib/server/marketplace-auth'
 import type { MarketplaceContext } from '@/lib/supabase/server'
@@ -64,9 +69,9 @@ function passwordInput(input: unknown) {
     throw new ListingApiError(
       'Password does not meet the required security rules.'
     )
-  if (body.confirmation !== body.password)
+  if (typeof body.confirmation !== 'string' || !passwordsMatch(body.confirmation, body.password))
     throw new ListingApiError('Passwords do not match.')
-  return { currentPassword: body.currentPassword, password: body.password }
+  return { currentPassword: body.currentPassword, password: canonicalPassword(body.password) }
 }
 
 export async function changeAuthenticatedPassword(
@@ -94,11 +99,10 @@ export async function changeAuthenticatedPassword(
       global: { fetch: proofTransport.request },
     }
   )
-  const { data: verified, error: proofError } =
-    await proof.auth.signInWithPassword({
-      email: user.email!,
-      password: body.currentPassword,
-    })
+  const { result: { data: verified, error: proofError }, verifiedPassword } =
+    await verifyPasswordWidth(body.currentPassword, (password) =>
+      proof.auth.signInWithPassword({ email: user.email!, password })
+    )
   if (proofError || !verified.session) {
     throw new ListingApiError(
       proofError?.status === 429
@@ -119,7 +123,7 @@ export async function changeAuthenticatedPassword(
   let updated
   try {
     updated = await client.auth.updateUser({
-      current_password: body.currentPassword,
+      current_password: verifiedPassword,
       password: body.password,
     })
   } catch {

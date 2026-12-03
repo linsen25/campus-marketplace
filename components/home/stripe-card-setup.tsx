@@ -5,6 +5,7 @@ import {
   useStripe,
 } from '@stripe/react-stripe-js'
 import type { ReactNode } from 'react'
+import type { FinancialCapabilities } from '@/types/financial-capabilities'
 import { useEffect, useRef, useState } from 'react'
 
 import FilterInteraction from '@/components/filter-interaction'
@@ -16,7 +17,6 @@ import { marketplaceRequest } from '@/lib/listings-api'
 import { getStripeClient, stripeClientAvailable } from '@/lib/stripe-client'
 
 import css from './financial-settings.module.css'
-import profile from './profile.module.css'
 
 export const stripeSetupAvailable = stripeClientAvailable
 type Prepared = {
@@ -74,7 +74,7 @@ function CardElement({
   mode: PaymentMode
   prepared: Prepared
   onCancel: () => void
-  onComplete: () => Promise<void>
+  onComplete: (method: FinancialCapabilities['paymentMethod']) => Promise<void>
 }) {
   const stripe = useStripe()
   const elements = useElements()
@@ -130,14 +130,14 @@ function CardElement({
       }
       const result = await marketplaceRequest<{
         setupStatus: string
-        capabilities: { paymentMethod: { status: string } }
+        capabilities: FinancialCapabilities
       }>('/api/stripe/reconcile', 'POST', { kind: 'payment_method' })
       if (!mounted.current) return
       if (
         result.setupStatus === 'succeeded' &&
         result.capabilities.paymentMethod.status === 'set'
       )
-        await onComplete()
+        await onComplete(result.capabilities.paymentMethod)
       else {
         setChecking(['processing', 'succeeded'].includes(result.setupStatus))
         setError(
@@ -185,6 +185,8 @@ function CardElement({
             <FilterInteraction
               label="Country or region"
               appearance="select"
+              panelTheme="light"
+              triggerClassName={css.paymentCountryTrigger}
               options={billingCountryOptions}
               value={country}
               isOpen={countryOpen}
@@ -195,11 +197,11 @@ function CardElement({
             />
           </div>
         </div>
-        <p className={profile.caption}>
+        <p className={css.paymentCaption}>
           Save this card for future UU purchases.
         </p>
         {error && (
-          <p className={profile.error} role="alert">
+          <p className={css.paymentError} role="alert">
             {error}
           </p>
         )}
@@ -207,7 +209,7 @@ function CardElement({
       <ActionRow align="between" compactBetween>
         <span>
           <ShiningButton
-            variant="red"
+            variant="outline"
             size="compact"
             showArrow={false}
             disabled={busy}
@@ -218,7 +220,7 @@ function CardElement({
         </span>
         <span>
           <ShiningButton
-            variant="green"
+            variant="purple"
             size="compact"
             showArrow={false}
             disabled={busy || !stripe || !ready || (!complete && !checking)}
@@ -241,7 +243,7 @@ export function StripeCardSetup({
   mode?: PaymentMode
   preview: ReactNode
   onCancel: () => void
-  onComplete: () => Promise<void>
+  onComplete: (method: FinancialCapabilities['paymentMethod']) => Promise<void>
 }) {
   const [prepared, setPrepared] = useState<Prepared | null>(null)
   const [error, setError] = useState('')
@@ -270,14 +272,20 @@ export function StripeCardSetup({
         options={{
           clientSecret: prepared.clientSecret,
           appearance: {
-            theme: 'night',
+            theme: 'stripe',
             variables: {
-              colorPrimary: '#b995dc',
-              colorBackground: '#1a1222',
-              colorText: '#f3edf8',
-              colorDanger: '#f2a0ad',
+              colorPrimary: '#7c3aed',
+              colorBackground: '#ffffff',
+              colorText: '#18181b',
+              colorDanger: '#b91c1c',
               borderRadius: '12px',
               spacingUnit: '4px',
+            },
+            rules: {
+              '.Input': { borderRadius: '999px', border: '1px solid #d4d4d8', boxShadow: 'none' },
+              '.Input:focus': { borderColor: '#18181b', boxShadow: '0 0 0 1px #18181b' },
+              '.Input--invalid': { borderColor: '#b91c1c', boxShadow: 'none' },
+              '.Input--invalid:focus': { borderColor: '#b91c1c', boxShadow: '0 0 0 1px #b91c1c' },
             },
           },
         }}
@@ -301,12 +309,12 @@ export function StripeCardSetup({
           {stripeSetupAvailable() ? <PaymentLoading error={error} /> : preview}
         </div>
         {stripeSetupAvailable() && (
-          <p className={profile.caption}>
+          <p className={css.paymentCaption}>
             Save this card for future UU purchases.
           </p>
         )}
         {error && (
-          <p className={profile.error} role="alert">
+          <p className={css.paymentError} role="alert">
             {error}
           </p>
         )}
@@ -314,7 +322,7 @@ export function StripeCardSetup({
       <ActionRow align="between" compactBetween>
         <span>
           <ShiningButton
-            variant="red"
+            variant="outline"
             size="compact"
             showArrow={false}
             onClick={onCancel}
@@ -324,7 +332,7 @@ export function StripeCardSetup({
         </span>
         <span>
           <ShiningButton
-            variant="green"
+            variant="purple"
             size="compact"
             showArrow={false}
             disabled={!error}

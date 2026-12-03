@@ -20,6 +20,7 @@ export type ChatListing = {
     | 'pending'
     | 'reserved'
     | 'sold'
+    | 'moderated'
     | 'unavailable'
   live?: Listing
 }

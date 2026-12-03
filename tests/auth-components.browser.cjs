@@ -381,7 +381,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright-core')
           )
         )
       assert.deepEqual(labels, [
-        '8+ characters',
+        '8+ characters, no spaces',
         '1 uppercase letter',
         '1 number',
         '1 symbol',

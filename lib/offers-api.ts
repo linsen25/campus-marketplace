@@ -1,5 +1,6 @@
 import { marketplaceRequest } from '@/lib/listings-api'
 import type { Agreement, Offer, OfferEvent, OfferTerms } from '@/types/offer'
+import type { DeliverySelection, StoredDeliverySelection } from '@/lib/delivery-destination'
 
 export type OfferHistory = {
   offers: Offer[]
@@ -43,6 +44,8 @@ export function offerPayload(terms: OfferTerms) {
         fulfillment: 'delivery',
         delivery_fee_cents: terms.deliveryFeeCents,
         delivery_method: terms.deliveryMethod,
+        ...(terms.dispatchDate && { dispatch_date: terms.dispatchDate }),
+        ...(terms.estimatedArrivalDate && { estimated_arrival_date: terms.estimatedArrivalDate }),
         ...(terms.deliveryArea && {
           delivery_area: {
             country_code: terms.deliveryArea.countryCode,
@@ -57,11 +60,13 @@ export const sendOffer = (
   conversationId: string,
   terms: OfferTerms,
   clientActionId: string,
-  comparison?: { id: string; kind: 'counter' | 'revise' }
+  comparison?: { id: string; kind: 'counter' | 'revise' },
+  deliverySelection?: DeliverySelection
 ) =>
   marketplaceRequest<Offer>('/api/offers', 'POST', {
     conversationId,
     terms: offerPayload(terms),
+    ...(deliverySelection && { deliverySelection }),
     clientActionId,
     ...(comparison && {
       comparisonOfferId: comparison.id,
@@ -87,3 +92,13 @@ export const denyOffer = (id: string, clientActionId: string) =>
     'POST',
     { clientActionId }
   )
+
+export const confirmOfferAgreement = (id: string, clientActionId: string) =>
+  marketplaceRequest<{ orderId: string | null }>(
+    `/api/offers/${encodeURIComponent(id)}/confirm`, 'POST', { clientActionId }
+  )
+
+export const getOwnOfferDeliveryAddress = (id: string) =>
+  marketplaceRequest<StoredDeliverySelection | null>(`/api/offers/${encodeURIComponent(id)}/address`, 'GET')
+export const saveOfferDeliveryAddress = (id: string, deliverySelection: DeliverySelection) =>
+  marketplaceRequest<{ saved: boolean }>(`/api/offers/${encodeURIComponent(id)}/address`, 'POST', { deliverySelection })

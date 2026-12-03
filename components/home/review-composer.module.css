@@ -409,3 +409,18 @@
 .composer .closeLight.closeLight:is(:hover,:focus-visible):not(:disabled) { background:var(--review-accent); color:#fff; }
 .composer .field textarea:focus { outline:2px solid #18181b; outline-offset:-2px; border-color:#18181b; caret-color:#18181b; }
 .composer .photoLarge button { color:var(--review-accent); }
+
+/* The public example shares the exact composer DOM but is not a modal. */
+.composer[data-review-example='true'] {
+  position: relative;
+  inset: auto;
+  width: min(100%, 560px);
+  height: auto;
+  max-height: none;
+  margin: 0 auto;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  animation: none;
+}
+.composer[data-review-example='true'] .body { height: auto; max-height: none; overflow: visible; }
+.composer[data-review-example='true'] .photoLayout { min-width: 0; }

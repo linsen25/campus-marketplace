@@ -1,0 +1,14 @@
+alter table public.shops add column category text default 'fixture', add column description text default 'fixture', add column about text, add column logo_path text;
+create table public.profiles(id uuid primary key, display_name text, username text, avatar_path text);
+insert into public.profiles select id,'Fixture seller','fixture_'||right(id::text,3),null from auth.users;
+create table public.resale_seller_profiles(user_id uuid primary key,about text);
+create table public.listings(id uuid primary key,seller_id uuid,title text,description text,price_cents bigint,currency text,condition text,listing_channel text,published_at timestamptz,status text,archived_at timestamptz);
+create table public.listing_images(id uuid primary key,listing_id uuid,ready boolean);
+create table marketplace_private.reviews(id uuid primary key,buyer_id uuid,seller_id uuid,subject_type text,rating_units smallint,comment text,quick_tags jsonb,reviewed_at timestamptz,moderation_status text);
+create table marketplace_private.review_photo_sets(order_id uuid primary key,service_review_id uuid,product_review_id uuid);
+create table marketplace_private.review_photos(id uuid primary key,order_id uuid);
+insert into public.listings values ('30000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','Fixture listing','Original description',1000,'CAD','good','resale',now(),'available',null),('30000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000003','Other listing','Other description',1000,'CAD','good','shop',now(),'available',null);
+insert into public.listing_images values ('40000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001',true),('40000000-0000-4000-8000-000000000002','30000000-0000-4000-8000-000000000002',true);
+insert into marketplace_private.reviews values ('50000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000002','resale_product',9,'Original comment','[]',now(),'visible'),('50000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000002','resale_product',9,'Hidden','[]',now(),'hidden');
+insert into marketplace_private.review_photo_sets values ('60000000-0000-4000-8000-000000000001',null,'50000000-0000-4000-8000-000000000001');
+insert into marketplace_private.review_photos values ('70000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000001');

@@ -99,13 +99,15 @@ export function buildOrderPaymentIntentParams(row: ProviderAttemptRow) {
     capture_method: 'automatic',
     confirmation_method: 'automatic',
     confirm: false,
-    on_behalf_of: row.provider_seller_account_ref,
+    // UU is the settlement merchant; seller receives a later independent transfer.
     transfer_group: row.provider_transfer_group,
     metadata: {
       uu_order: row.order_id,
       uu_attempt: row.id,
       uu_kind: 'marketplace_order',
       uu_environment: 'staging',
+      uu_seller_account: row.provider_seller_account_ref,
+      uu_funds_flow: 'platform_charge_separate_transfer_v1',
     },
   }
   return params
@@ -126,7 +128,11 @@ function validateIntent(
     intent.currency !== 'cad' ||
     id(intent.customer) !== row.provider_customer_ref ||
     id(intent.payment_method) !== row.provider_instrument_ref ||
-    id(intent.on_behalf_of) !== row.provider_seller_account_ref ||
+    intent.on_behalf_of !== null ||
+    intent.transfer_data !== null ||
+    intent.application_fee_amount !== null ||
+    intent.metadata.uu_seller_account !== row.provider_seller_account_ref ||
+    intent.metadata.uu_funds_flow !== 'platform_charge_separate_transfer_v1' ||
     intent.transfer_group !== row.provider_transfer_group ||
     intent.metadata.uu_order !== row.order_id ||
     intent.metadata.uu_attempt !== row.id ||
@@ -139,19 +145,42 @@ function validateIntent(
     )
 }
 
-async function assertSellerChargeReady(
+async function assertSellerRecipientReady(
   stripe: Stripe,
   sellerAccountId: string,
-  platformCountry: string | null | undefined
+  platformAccount: Stripe.Account
 ) {
-  const seller = await stripe.accounts.retrieve(sellerAccountId)
-  if (
-    !seller.charges_enabled ||
-    seller.capabilities?.card_payments !== 'active' ||
-    !seller.country ||
-    seller.country !== platformCountry
+  // The trusted provider RPC freezes the ready seller binding. Recheck the
+  // same Recipient and external-account conditions used by account setup.
+  const seller = await stripe.v2.core.accounts.retrieve(sellerAccountId, {
+    include: ['configuration.recipient', 'requirements', 'identity'],
+  })
+  const bank = await stripe.accounts.retrieve(sellerAccountId)
+  const capabilities =
+    seller.configuration?.recipient?.capabilities?.stripe_balance
+  const due = seller.requirements?.summary?.minimum_deadline?.status
+  const destination = bank.external_accounts?.data.find(
+    (a) =>
+      a.object === 'bank_account' &&
+      a.currency === 'cad' &&
+      a.default_for_currency &&
+      !['errored', 'verification_failed'].includes(a.status)
   )
-    throw new ListingApiError('Seller payment account is not ready.', 409)
+  if (
+    seller.id !== sellerAccountId ||
+    seller.livemode !== false ||
+    bank.id !== sellerAccountId ||
+    sellerAccountId === platformAccount.id ||
+    seller.identity?.country?.toUpperCase() !== platformAccount.country ||
+    bank.country !== platformAccount.country ||
+    capabilities?.stripe_transfers?.status !== 'active' ||
+    capabilities?.payouts?.status !== 'active' ||
+    !bank.payouts_enabled ||
+    due === 'currently_due' ||
+    due === 'past_due' ||
+    !destination
+  )
+    throw new ListingApiError('Seller payout account is not ready.', 409)
 }
 
 async function assertBuyerPaymentMethodReady(
@@ -181,6 +210,12 @@ export async function prepareOrderPaymentConfirmation(
   assertStripeOrderPaymentsEnabled()
   const { config, stripe } = await stripeRuntime()
   const platformAccount = await stripe.accounts.retrieve(null)
+  if (
+    platformAccount.id !== config.platform ||
+    platformAccount.country !== 'CA' ||
+    !platformAccount.charges_enabled
+  )
+    throw new ListingApiError('Platform payment account is not ready.', 503)
   const claimed = await providerRpc({
     action: 'claim',
     attemptId,
@@ -208,10 +243,10 @@ export async function prepareOrderPaymentConfirmation(
       claimed.provider_customer_ref,
       claimed.provider_instrument_ref
     )
-    await assertSellerChargeReady(
+    await assertSellerRecipientReady(
       stripe,
       claimed.provider_seller_account_ref,
-      platformAccount.country
+      platformAccount
     )
     // This is the only B21 money-provider call. No transfer/refund/payout occurs.
     intent = await stripe.paymentIntents.create(params, {

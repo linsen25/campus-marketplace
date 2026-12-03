@@ -118,6 +118,7 @@ export function ResaleManagementCard({
     pending: 'Pending',
     reserved: 'Reserved',
     sold: 'Sold',
+    moderated: 'Removed by UU',
   }[listing.status]
   return (
     <article
@@ -189,7 +190,7 @@ export function ResaleManagementCard({
           disabled={!available}
           onDelete={onDelete}
           onMarkSold={channel === 'shop' ? onMarkSold : undefined}
-          onCost={channel === 'shop' && !demo ? onCost : undefined}
+          onCost={channel === 'shop' && !demo && listing.status !== 'moderated' ? onCost : undefined}
         />
       </div>
     </article>

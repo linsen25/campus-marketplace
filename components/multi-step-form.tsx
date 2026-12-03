@@ -28,6 +28,11 @@ export default function MultiStepForm({
   embedded = false,
   contentSizedDesktop = false,
   offerTheme,
+  buttonVariant,
+  controlledStep,
+  hideFooter = false,
+  progressLabel,
+  naturalHeight = false,
 }: {
   steps: WizardStep[]
   onContinue: (step: number) => Promise<boolean>
@@ -37,8 +42,14 @@ export default function MultiStepForm({
   embedded?: boolean
   contentSizedDesktop?: boolean
   offerTheme?: 'shop' | 'resale'
+  buttonVariant?: 'green' | 'purple'
+  controlledStep?: number
+  hideFooter?: boolean
+  progressLabel?: string
+  naturalHeight?: boolean
 }) {
-  const [currentStep, setCurrentStep] = useState(0)
+  const [internalStep, setCurrentStep] = useState(0)
+  const currentStep = controlledStep ?? internalStep
   const [continuing, setContinuing] = useState(false)
   const [direction, setDirection] = useState(1)
   const [ref, bounds] = useMeasure()
@@ -53,7 +64,9 @@ export default function MultiStepForm({
     previous.current = currentStep
     onStepChange?.()
     const node = root.current
-    if (embedded)
+    if (controlledStep !== undefined)
+      node?.closest('dialog')?.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
+    else if (embedded)
       scrollRegion.current?.scrollTo({
         top: 0,
         behavior: 'instant' as ScrollBehavior,
@@ -72,9 +85,9 @@ export default function MultiStepForm({
         })
     }
     heading.current?.focus({ preventScroll: true })
-  }, [currentStep, onStepChange, embedded])
+  }, [currentStep, onStepChange, embedded, controlledStep])
   const nextStep = async () => {
-    if (disabled || advancing.current || currentStep === steps.length - 1)
+    if (controlledStep !== undefined || disabled || advancing.current || currentStep === steps.length - 1)
       return
 
     advancing.current = true
@@ -90,6 +103,7 @@ export default function MultiStepForm({
       setContinuing(false)
     }
   }
+  const travel = controlledStep === undefined ? direction : currentStep < previous.current ? -1 : 1
   const variants = {
     initial: (travel: number) => ({
       x: reduced ? '0%' : `${110 * travel}%`,
@@ -116,7 +130,7 @@ export default function MultiStepForm({
         <div className={styles.card}>
           {/* The measured viewport already animates size. Projecting a second
               scale onto its ancestors would distort the measured content. */}
-          <motion.div className={styles.frame} layout={!contentSizedDesktop}>
+          <motion.div className={styles.frame} layout={!contentSizedDesktop && !naturalHeight}>
             <header className={styles.header}>
               <div>
                 <h2 ref={heading} tabIndex={-1}>
@@ -127,7 +141,7 @@ export default function MultiStepForm({
               <div
                 className={styles.progress}
                 role="progressbar"
-                aria-label={offerTheme ? "Offer progress" : "Listing creation progress"}
+                aria-label={progressLabel || (offerTheme ? "Offer progress" : "Listing creation progress")}
                 aria-valuemin={1}
                 aria-valuemax={steps.length}
                 aria-valuenow={currentStep + 1}
@@ -147,7 +161,7 @@ export default function MultiStepForm({
               </div>
             )}
             <motion.div
-              animate={{ height: bounds.height > 0 ? bounds.height : 'auto' }}
+              animate={naturalHeight ? undefined : { height: bounds.height > 0 ? bounds.height : 'auto' }}
               ref={scrollRegion}
               role={embedded ? 'region' : undefined}
               aria-label={
@@ -167,7 +181,7 @@ export default function MultiStepForm({
                   <AnimatePresence
                     mode="popLayout"
                     initial={false}
-                    custom={direction}
+                    custom={travel}
                   >
                     <motion.div
                       key={currentStep}
@@ -175,7 +189,7 @@ export default function MultiStepForm({
                       initial="initial"
                       animate="animate"
                       exit="exit"
-                      custom={direction}
+                      custom={travel}
                       className={styles.step}
                     >
                       {steps[currentStep].content}
@@ -184,13 +198,14 @@ export default function MultiStepForm({
                 </div>
               </div>
             </motion.div>
+            {!hideFooter && (
             <footer className={styles.footer}>
               <ShiningButton
-                variant={offerTheme === 'shop' ? 'green' : 'purple'}
+                variant={buttonVariant ?? (offerTheme === 'shop' ? 'green' : 'purple')}
                 showArrow={!offerTheme}
                 desktopAppearance
                 arrowDirection="left"
-                disabled={currentStep === 0 || disabled || continuing}
+                disabled={controlledStep !== undefined || currentStep === 0 || disabled || continuing}
                 onClick={() => {
                   setDirection(-1)
                   setCurrentStep((step) => step - 1)
@@ -204,7 +219,7 @@ export default function MultiStepForm({
                 </span>
               ) : (
                 <ShiningButton
-                  variant={offerTheme === 'shop' ? 'green' : 'purple'}
+                  variant={buttonVariant ?? (offerTheme === 'shop' ? 'green' : 'purple')}
                   showArrow={!offerTheme}
                   desktopAppearance
                   disabled={disabled || continuing}
@@ -215,6 +230,7 @@ export default function MultiStepForm({
                 </ShiningButton>
               )}
             </footer>
+            )}
           </motion.div>
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { ContentReadError } from '@/components/listings/content-state-error'
 import SquishSwitch from '@/components/react-bits/squish-switch'
 import { Skeleton } from '@/components/ui/skeleton'
 
@@ -47,18 +48,13 @@ export function NotificationSettings() {
               thumbOnColor="#f5f5f5"
               onChange={(value) => save(key, value)}
             />
-          ) : (
+          ) : error ? null : (
             <Skeleton style={{ width: 56, height: 30, borderRadius: 15 }} />
           )}
         </div>
       ))}
       {error && (
-        <p role="alert">
-          {error}{' '}
-          <button type="button" onClick={refresh}>
-            Retry
-          </button>
-        </p>
+        <ContentReadError compact title="Unable to load notification preferences" message={error} onRetry={refresh} />
       )}
     </section>
   )

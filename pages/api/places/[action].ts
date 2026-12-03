@@ -21,7 +21,7 @@ export default async function handler(
 ) {
   res.setHeader('Cache-Control', 'private, no-store')
   if (
-    !['autocomplete', 'details', 'validate'].includes(String(req.query.action))
+    !['autocomplete', 'details', 'validate', 'delivery-details'].includes(String(req.query.action))
   )
     return res.status(404).json({ error: 'Not found.' })
   if (req.method !== 'POST')
@@ -33,7 +33,7 @@ export default async function handler(
     requirePlacesEnvironment()
     requireSameOriginWrite(req)
 
-    const action = req.query.action as 'autocomplete' | 'details' | 'validate'
+    const action = req.query.action as 'autocomplete' | 'details' | 'validate' | 'delivery-details'
 
     const actor = await requireMarketplaceUser(
       createMarketplaceClient({ req, res })
@@ -90,9 +90,10 @@ export default async function handler(
       return res.status(200).json({ valid })
     }
 
-    const input = validatePlacesInput(req.body, action)
+    const lookup = action === 'delivery-details' ? 'details' : action
+    const input = validatePlacesInput(req.body, lookup)
 
-    const result = await searchPlaces(action, input.value, input.sessionToken)
+    const result = await searchPlaces(lookup, input.value, input.sessionToken, fetch, false, action === 'delivery-details')
 
     return res
       .status(200)

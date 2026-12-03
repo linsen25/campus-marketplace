@@ -372,6 +372,9 @@
     width: 12px;
     height: 12px;
   }
+  .trigger[data-hide-compact-chevron='true'] .chevron {
+    display: none;
+  }
 }
 /* The light theme is scoped to the portaled Shop panel, not its trigger. */
 .panel.lightPanel {
@@ -381,6 +384,7 @@
 }
 .lightPanel .heading { color: #52525b; }
 .lightPanel .option { color: #18181b; }
+.lightPanel .option[aria-pressed='true'],
 .lightPanel .option:hover,
 .lightPanel .option:focus-visible { background: #f0f0f2; }
 .lightPanel .check { border-color: #18181b; }

@@ -2,6 +2,7 @@
 // cluster under tests/artifacts, never reads environment credentials, and
 // removes the cluster afterward.
 const fs = require('node:fs')
+const os = require('node:os')
 const path = require('node:path')
 const net = require('node:net')
 const assert = require('node:assert/strict')
@@ -43,6 +44,32 @@ function tryPsql(args, input) {
   )
 }
 
+async function waitForPostgres(args, child) {
+  let stderr = ''
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk.toString()
+  })
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    if (child.exitCode !== null)
+      throw new Error(`postgres exited during startup: ${stderr}`)
+    if (tryPsql(args, 'select 1;')) return
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+  throw new Error(`temporary PostgreSQL did not accept loopback psql connections: ${stderr}`)
+}
+
+async function stopPostgres(child) {
+  if (!child || child.exitCode !== null) return
+  await new Promise((resolve) => {
+    const timeout = setTimeout(resolve, 5000)
+    child.once('exit', () => {
+      clearTimeout(timeout)
+      resolve()
+    })
+    child.kill()
+  })
+}
+
 async function main() {
   const port = await new Promise((resolve) => {
     const server = net.createServer()
@@ -51,11 +78,9 @@ async function main() {
       server.close(() => resolve(value))
     })
   })
-  const folder = fs.mkdtempSync(
-    path.resolve('tests/artifacts/shop-inventory-c2-db-')
-  )
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'uu-shop-inventory-c2-db-'))
   const data = path.join(folder, 'data')
-  let started = false
+  let postgres
   const psqlArgs = [
     '-X',
     '-v',
@@ -80,30 +105,16 @@ async function main() {
       '--no-locale',
       '--encoding=UTF8',
     ])
-    // PostgreSQL 17 on this Windows runner can keep pg_ctl -w waiting even
-    // after the server is accepting loopback connections. Start without -w,
-    // then prove readiness through the same local psql transport the test uses.
-    run('pg_ctl', [
+    postgres = spawn(bin('postgres'), [
       '-D',
       data,
-      '-l',
-      path.join(folder, 'postgres.log'),
-      '-o',
-      `-h 127.0.0.1 -p ${port}`,
-      'start',
-    ])
-    started = true
+      '-h',
+      '127.0.0.1',
+      '-p',
+      String(port),
+    ], { env, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] })
     const sql = (text) => run('psql', psqlArgs, text)
-    let ready = false
-    for (let attempt = 0; attempt < 20 && !ready; attempt += 1) {
-      ready = tryPsql(psqlArgs, 'select 1;')
-      if (!ready) await new Promise((resolve) => setTimeout(resolve, 100))
-    }
-    assert.equal(
-      ready,
-      true,
-      'temporary PostgreSQL did not accept loopback psql connections'
-    )
+    await waitForPostgres(psqlArgs, postgres)
     sql(`
       create schema auth;
       create schema marketplace_private;
@@ -208,17 +219,7 @@ async function main() {
       'PASS isolated C2 PostgreSQL: Shop-only backfill, owner authorization, atomic adjustment/audit, idempotency, reservation floor, private-table denial, and locked stale-write rejection'
     )
   } finally {
-    if (started)
-      spawnSync(
-        bin('pg_ctl'),
-        ['-D', data, '-m', 'immediate', '-w', '-t', '5', 'stop'],
-        {
-          env,
-          windowsHide: true,
-          encoding: 'utf8',
-          timeout: 7000,
-        }
-      )
+    await stopPostgres(postgres)
     fs.rmSync(folder, { recursive: true, force: true })
   }
 }

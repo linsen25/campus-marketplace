@@ -1,13 +1,15 @@
 import type { MarketCategory, MarketSubcategory } from '@/lib/market-taxonomy'
 import type { MeetingArea, MeetingLocation } from '@/types/meeting-location'
 import type { ShopListingIdentity } from '@/types/shop'
+import type { ProductDestination, ProductDeliveryArea } from '@/lib/product-destination'
 
 export type ListingCategory = MarketCategory
 export type ListingSubcategory = MarketSubcategory
 
 export type ListingCondition = 'fair' | 'good' | 'like-new' | 'new'
 
-export type ListingStatus = 'available' | 'pending' | 'reserved' | 'sold'
+/** `moderated` is a private owner-management state; public queries never expose it. */
+export type ListingStatus = 'available' | 'pending' | 'reserved' | 'sold' | 'moderated'
 export type ListingChannel = 'resale' | 'shop'
 /**
  * `external` is retained only for listings created before the named
@@ -59,6 +61,11 @@ export type Listing = {
   /** Optional instructions such as an entrance, floor, or room; never a place reference. */
   meetingLocationDetail?: string | null
   estimatedDeliveryFeeCents?: number
+  /** Seller’s preference only; the accepted Offer records the actual method. */
+  preferredDeliveryMethod?: 'courier' | 'seller_delivery' | null
+  preferredDeliveryArea?: ProductDeliveryArea | null
+  /** Owner-only; never populated by public Listing or conversation projections. */
+  preferredDestination?: ProductDestination | null
   photoUrls: string[]
   seller: SellerSummary
   /** Present only when a public Shop projection has authorized navigation. */
@@ -108,6 +115,7 @@ export type CreateListingInput = Omit<
   | 'seller'
   | 'status'
   | 'updatedAt'
+  | 'preferredDeliveryArea'
 >
 
 export type OwnerListingQuery = Pick<ListingQuery, 'channel'>

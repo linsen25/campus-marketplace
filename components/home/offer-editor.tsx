@@ -1,6 +1,7 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { X, Trash2 } from 'lucide-react'
 
 import { Input } from '@/components/@ui/input/input'
 import light from '@/components/@ui/input/light-input.module.css'
@@ -13,7 +14,12 @@ import FilterInteraction from '@/components/filter-interaction'
 import { DialogCloseButton } from '@/components/ui/dialog-close-button'
 import { FadingDialog } from '@/components/ui/fading-dialog'
 import { offerAmount, parseOfferAmount } from '@/lib/offer-amount'
-import { offerChangedFields } from '@/lib/offer-changes'
+import { destinationPostalPrefix } from '@/lib/offer-delivery-area'
+import { deliveryContactError, fullCanadianPostalCode } from '@/lib/delivery-destination'
+import type { DeliverySelection, VerifiedDeliveryAddress } from '@/lib/delivery-destination'
+import { getOwnOfferDeliveryAddress } from '@/lib/offers-api'
+import { calendarPickerDate, calendarPickerValue, deliveryDateError, torontoCalendarDay } from '@/lib/offer-delivery-dates'
+import { offerChangedFields, offerListingBaseline } from '@/lib/offer-changes'
 import {
   combineLocalDateAndTime,
   validateNewOrderSchedule,
@@ -92,7 +98,7 @@ export function OfferEditor({
   buyer?: boolean
   newRound?: boolean
   onClose: () => void
-  onSend: (terms: OfferTerms) => Promise<void>
+  onSend: (terms: OfferTerms, deliverySelection?: DeliverySelection) => Promise<void>
 }) {
   const original = reference?.terms ?? initial?.terms
   const askingPrice = listing.live?.price ?? listing.price
@@ -113,7 +119,7 @@ export function OfferEditor({
   const [locationDetails, setLocationDetails] = useState(
     original?.fulfillment === 'on_campus'
       ? original.meetingLocationDetail ?? ''
-      : ''
+      : listing.live?.meetingLocationDetail ?? ''
   )
   const initialMeeting =
     original?.fulfillment === 'on_campus'
@@ -147,23 +153,57 @@ export function OfferEditor({
       : decimal(listing.live?.estimatedDeliveryFeeCents ?? 0)
   )
   const [method, setMethod] = useState<'' | 'courier' | 'seller_delivery'>(
-    original?.fulfillment === 'delivery' ? original.deliveryMethod : ''
+    original?.fulfillment === 'delivery' ? original.deliveryMethod : listing.live?.preferredDeliveryMethod ?? ''
   )
+  // Preview only: use integer cents, exactly as the submitted Offer does.
+  const previewItem = parseOfferAmount(price, true)
+  const previewDeliveryFee = parseOfferAmount(fee, true)
+  const deliverySubtotal = previewItem !== null && previewDeliveryFee !== null && Number.isSafeInteger(previewItem + previewDeliveryFee)
+    ? previewItem + previewDeliveryFee
+    : null
   const [portalHost, setPortalHost] = useState<HTMLDivElement | null>(null)
   const [deliveryMethodOpen, setDeliveryMethodOpen] = useState(false)
   const [provinceOpen, setProvinceOpen] = useState(false)
   const [note] = useState(original?.note ?? '')
   const originalArea =
-    original?.fulfillment === 'delivery' ? original.deliveryArea : undefined
+    original?.fulfillment === 'delivery' ? original.deliveryArea : !original ? listing.live?.preferredDeliveryArea ?? undefined : undefined
   const [province, setProvince] = useState(originalArea?.provinceCode ?? 'ON')
   const [city, setCity] = useState(originalArea?.cityLabel ?? '')
   const [postalPrefix, setPostalPrefix] = useState(
     originalArea?.postalPrefix ?? ''
   )
+  // Private address is transmitted only through the dedicated authenticated input. Never serialize into OfferTerms.
+  const [destinationQuery, setDestinationQuery] = useState('')
+  const [destination, setDestination] = useState<(VerifiedDeliveryAddress & { placeId: string }) | null>(null)
+  const [unit, setUnit] = useState('')
+  const [recipientName, setRecipientName] = useState('')
+  const [phone, setPhone] = useState('')
+  const [instructions, setInstructions] = useState('')
+  const [dispatchDate, setDispatchDate] = useState(original?.fulfillment === 'delivery' ? original.dispatchDate ?? '' : '')
+  const [estimatedArrivalDate, setEstimatedArrivalDate] = useState(original?.fulfillment === 'delivery' ? original.estimatedArrivalDate ?? '' : '')
+  const addressTouched = useRef(false)
+  const sourceOfferId = (reference ?? initial)?.id
+  useEffect(() => {
+    if (!buyer || !sourceOfferId || original?.fulfillment !== 'delivery') return undefined
+    let current = true
+    void getOwnOfferDeliveryAddress(sourceOfferId).then(value => {
+      if (!current || addressTouched.current || !value) return
+      setDestination(value)
+      setDestinationQuery(value.street)
+      setUnit(value.unit)
+      setRecipientName(value.recipientName)
+      setPhone(value.phone)
+      setInstructions(value.instructions)
+      setProvince(value.provinceCode)
+      setCity(value.city)
+      setPostalPrefix(value.postalCode)
+    }).catch(() => { /* No inferred address: a fresh selection is required if retrieval fails. */ })
+    return () => { current = false }
+  }, [buyer, sourceOfferId, original?.fulfillment])
   const [paymentMode, setPaymentMode] = useState<'external' | 'uu_pay'>(
     original
       ? original.paymentMode ?? 'uu_pay'
-      : offerPaymentMode(listing.live?.preferredPaymentMode)
+      : listing.live?.preferredFulfillment === 'DELIVERY' ? 'uu_pay' : offerPaymentMode(listing.live?.preferredPaymentMode)
   )
   // Offer storage only distinguishes UU versus external payment. Keep the
   // two external choices visually distinct while this dialog is open.
@@ -174,11 +214,33 @@ export function OfferEditor({
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
   const lock = useRef(false)
+  const [closeMenuOpen, setCloseMenuOpen] = useState(false)
+  const closeMenuHost = useRef<HTMLDivElement>(null)
+  const cancelClose = () => {
+    setCloseMenuOpen(false)
+    closeMenuHost.current?.querySelector<HTMLButtonElement>('button')?.focus()
+  }
   const close = () => {
-    if (pending) return
+    if (pending || lock.current) return
+    if (closeMenuOpen) cancelClose()
+    else setCloseMenuOpen(true)
+  }
+  const discard = () => {
+    if (pending || lock.current) return
     onClose()
   }
-  const shopOffer = listing.provenance?.channel === 'shop'
+  useEffect(() => {
+    if (!closeMenuOpen || pending) return
+    const host = closeMenuHost.current
+    if (!host) return
+    host.querySelector<HTMLButtonElement>('[data-offer-leave-cancel]')?.focus()
+    const pointer = (event: PointerEvent) => {
+      if (!lock.current && event.target instanceof Node && !host.contains(event.target)) setCloseMenuOpen(false)
+    }
+    document.addEventListener('pointerdown', pointer, true)
+    return () => document.removeEventListener('pointerdown', pointer, true)
+  }, [closeMenuOpen, pending])
+  const shopOffer = (listing.provenance?.channel ?? listing.live?.listingChannel) === 'shop'
   const offerTheme = shopOffer ? 'shop' : 'resale'
   const editorTitle = initial
     ? initial.senderId === viewerId
@@ -242,10 +304,10 @@ export function OfferEditor({
       const valid = validateNewOrderSchedule(schedule)
       const scheduled =
         schedule.date && combineLocalDateAndTime(schedule.date, schedule.time)
-      if (!location.trim() || !valid.valid || !scheduled) {
+      if (!location.trim() || !meetingReference || !valid.valid || !scheduled) {
         setError(
-          !location.trim()
-            ? 'Enter a public meetup location.'
+          !location.trim() || !meetingReference
+            ? 'Choose a public meetup location from Google Places.'
             : valid.valid
             ? 'Choose a valid meeting date and time.'
             : valid.message
@@ -268,19 +330,32 @@ export function OfferEditor({
         scheduledAt: scheduled.toISOString(),
       })
     } else {
-      const normalizedPrefix = postalPrefix.toUpperCase().replace(/\s/g, '')
-      if (
-        deliveryFee === null ||
-        !method ||
-        !city.trim() ||
-        !/^[ABCEGHJKLMNPRSTVXY][0-9][ABCEGHJKLMNPRSTVWXYZ]$/.test(
-          normalizedPrefix
-        ) ||
-        !Number.isSafeInteger(amount + deliveryFee)
-      ) {
-        setError(
-          'Enter the Delivery fee, method and Canadian destination city/postal prefix.'
-        )
+      if (buyer && (!destination || destinationQuery !== destination.street || !fullCanadianPostalCode(destination.postalCode))) {
+        setError('Choose a complete Canadian street address from the Google Places suggestions.')
+        return false
+      }
+      const contactError = buyer ? deliveryContactError(recipientName, phone, instructions) : ''
+      if (contactError) { setError(contactError); return false }
+      const dateError = deliveryDateError(dispatchDate, estimatedArrivalDate)
+      if (dateError) { setError(dateError); return false }
+      const destinationArea = buyer && destination
+        ? { city: destination.city, province: destination.provinceCode, postal: destination.postalCode }
+        : { city, province, postal: postalPrefix }
+      const normalizedPrefix = destinationPostalPrefix(destinationArea.postal)
+      if (deliveryFee === null || !Number.isSafeInteger(amount + deliveryFee)) {
+        setError('Enter a valid non-negative delivery fee with up to two decimal places.')
+        return false
+      }
+      if (!method) {
+        setError('Choose a delivery method.')
+        return false
+      }
+      if (!destinationArea.city.trim() || destinationArea.city.trim().length > 120 || /[\u0000-\u001f\u007f]/.test(destinationArea.city.trim())) {
+        setError('Enter a valid destination city.')
+        return false
+      }
+      if (!normalizedPrefix) {
+        setError('Enter a Canadian postal code such as N6A 3K7, or its first three characters (N6A).')
         return false
       }
       setReviewTerms({
@@ -288,10 +363,12 @@ export function OfferEditor({
         fulfillment: 'delivery',
         deliveryFeeCents: deliveryFee,
         deliveryMethod: method,
+        dispatchDate,
+        estimatedArrivalDate,
         deliveryArea: {
           countryCode: 'CA',
-          provinceCode: province,
-          cityLabel: city.trim(),
+          provinceCode: destinationArea.province,
+          cityLabel: destinationArea.city.trim(),
           postalPrefix: normalizedPrefix,
         },
       })
@@ -305,7 +382,7 @@ export function OfferEditor({
     setPending(true)
     setError('')
     try {
-      await onSend(reviewTerms)
+      await onSend(reviewTerms, reviewTerms.fulfillment === 'delivery' && buyer && destination ? { placeId: destination.placeId, unit: unit.trim(), recipientName: recipientName.trim(), phone: phone.trim(), instructions: instructions.trim() } : undefined)
       onClose()
     } catch (failure) {
       setError(
@@ -365,24 +442,26 @@ export function OfferEditor({
                   setLocation(value)
                   setMeetingReference(null)
                 }}
-                onSelect={(place) =>
-                  setMeetingReference(
-                    place
-                      ? { provider: 'google', placeId: place.placeId }
-                      : null
-                  )
-                }
+                onSelect={(place) => {
+                  const label = place?.displayName || place?.formattedAddress || ''
+                  if (place && label && label.length <= 120) {
+                    setLocation(label)
+                    setMeetingReference({ provider: 'google', placeId: place.placeId })
+                  } else setMeetingReference(null)
+                }}
               />
               <label className={`${workspace.field} ${light.field}`}>
-                <span>Location details (Optional)</span>
-                <Input appearance="light"
-                  type="text"
-                  value={locationDetails}
-                  maxLength={100}
-                  placeholder="e.g. Main entrance, 1st floor, near the elevators"
-                  onChange={(event) => setLocationDetails(event.target.value)}
-                />
-                <span>{locationDetails.length}/100</span>
+                <span>Destination detail (Optional)</span>
+                <span className={styles.locationDetailControl}>
+                  <Input appearance="light"
+                    type="text"
+                    value={locationDetails}
+                    maxLength={100}
+                    placeholder="e.g. Main entrance, 1st floor, near the elevators"
+                    onChange={(event) => setLocationDetails(event.target.value)}
+                  />
+                  <span className={styles.locationDetailCount} aria-hidden="true">{locationDetails.length}/100</span>
+                </span>
               </label>
               <fieldset className={styles.scheduleGroups}>
                 <OrderScheduleField
@@ -403,7 +482,10 @@ export function OfferEditor({
                   inputMode="decimal"
                   value={fee}
                   required={true}
-                  onChange={(event) => setFee(event.target.value)}
+                  onChange={(event) => {
+                    setFee(event.target.value)
+                    setError('')
+                  }}
                 />
               </label>
               <div className={`${workspace.field} ${light.field}`}>
@@ -427,55 +509,117 @@ export function OfferEditor({
                   }
                 />
               </div>
-              <div className={`${workspace.field} ${light.field}`}>
-                <span>Province / territory</span>
-                <FilterInteraction
-                  label="Province or territory"
-                  appearance="select"
-                  portalContainer={portalHost}
-                  panelTheme="light"
-                  triggerClassName={light.control}
-                  value={province}
-                  options={[
-                    'AB',
-                    'BC',
-                    'MB',
-                    'NB',
-                    'NL',
-                    'NS',
-                    'NT',
-                    'NU',
-                    'ON',
-                    'PE',
-                    'QC',
-                    'SK',
-                    'YT',
-                  ].map((value) => ({ value, label: value }))}
-                  isOpen={provinceOpen}
-                  hasChevron={true}
-                  onOpenChange={setProvinceOpen}
-                  onChange={setProvince}
-                />
+              <div className={styles.deliveryFeePreview}>
+                <p>Enter the agreed delivery fee. CA$0.00 means free delivery.{method === 'courier' ? ' Courier rates are entered manually.' : ''}</p>
+                <p aria-live="polite" aria-atomic={true}>
+                  Item + delivery: <strong>{deliverySubtotal === null ? '—' : offerAmount(deliverySubtotal)}</strong>
+                  <span> (before transaction fees)</span>
+                </p>
               </div>
-              <label className={`${workspace.field} ${light.field}`}>
-                Destination city
-                <Input appearance="light"
-                  value={city}
-                  maxLength={120}
-                  required={true}
-                  onChange={(event) => setCity(event.target.value)}
-                />
-              </label>
-              <label className={`${workspace.field} ${light.field}`}>
-                Postal prefix (first 3 characters)
-                <Input appearance="light"
-                  value={postalPrefix}
-                  maxLength={3}
-                  required={true}
-                  placeholder="e.g. N6A"
-                  onChange={(event) => setPostalPrefix(event.target.value)}
-                />
-              </label>
+              {!method && <p className={styles.deliveryPrivacyHint}>No delivery method was recorded for this offer or product. Choose a method to continue.</p>}
+              <div className={styles.deliveryDateField}>
+                <OrderScheduleField dateOnly dateLabel="Dispatch date" timePickerVariant="offer" offerTheme={offerTheme}
+                  now={calendarPickerDate(torontoCalendarDay())!}
+                  value={{ mode: 'scheduled', date: calendarPickerDate(dispatchDate), time: '' }}
+                  onChange={value => { const next = calendarPickerValue(value.date); setDispatchDate(next); if (estimatedArrivalDate && estimatedArrivalDate < next) setEstimatedArrivalDate(''); setError('') }} />
+              </div>
+              <div className={styles.deliveryDateField}>
+                <OrderScheduleField dateOnly dateLabel="Estimated arrival date" timePickerVariant="offer" offerTheme={offerTheme}
+                  now={calendarPickerDate(torontoCalendarDay())!} minimumDate={calendarPickerDate(dispatchDate)}
+                  value={{ mode: 'scheduled', date: calendarPickerDate(estimatedArrivalDate), time: '' }}
+                  onChange={value => { setEstimatedArrivalDate(calendarPickerValue(value.date)); setError('') }} />
+              </div>
+              <fieldset className={styles.deliveryAddressGroup} data-delivery-role={buyer ? 'buyer' : 'seller'}>
+                <legend>{buyer ? 'Your delivery address' : 'Delivery destination area'}</legend>
+                <p className={styles.deliveryAddressIntro}>
+                  {buyer ? 'Private to you before payment. Choose your exact address and check the verified address details below.' : 'Propose the delivery area. The Buyer will provide the exact private street address before Agreement completion.'}
+                </p>
+                {buyer ? <>
+                    {!original && listing.live?.preferredDeliveryArea && <p className={styles.deliveryAddressIntro}>Suggested area: {listing.live.preferredDeliveryArea.cityLabel}, {listing.live.preferredDeliveryArea.provinceCode} · {listing.live.preferredDeliveryArea.postalPrefix}. Choose your own verified address.</p>}
+                    <div className={styles.destinationSearch}>
+                      <MeetingLocationInput
+                        label="Destination"
+                        purpose="delivery"
+                        inputAppearance="light"
+                        required={true}
+                        value={destinationQuery}
+                        selected={destination ? {provider: 'google', placeId: destination.placeId} : null}
+                        onChange={(value) => {
+                          addressTouched.current = true
+                          setDestinationQuery(value)
+                          setDestination(null)
+                          setError('')
+                        }}
+                        onSelect={(place) => {
+                          if (!place?.deliveryAddress) { setDestination(null); return }
+                          addressTouched.current = true
+                          const address = place.deliveryAddress
+                          setDestination({ ...address, placeId: place.placeId })
+                          setDestinationQuery(address.street)
+                          setProvince(address.provinceCode)
+                          setCity(address.city)
+                          setPostalPrefix(address.postalCode)
+                          setError('')
+                        }}
+                        helper={destination ? 'Verified Google street address.' : 'Select an exact Canadian street address from the suggestions.'}
+                      />
+                    </div>
+                  <label className={`${workspace.field} ${light.field}`}>
+                    Destination postal code
+                    <Input appearance="light" value={destination?.postalCode ?? ''} readOnly={true} placeholder="e.g. N6A 3K7" />
+                  </label>
+                  <label className={`${workspace.field} ${light.field}`}>
+                    Province / territory
+                    <Input appearance="light" value={destination?.provinceCode ?? ''} readOnly={true} placeholder="—" />
+                  </label>
+                  <label className={`${workspace.field} ${light.field}`}>
+                    Destination city
+                    <Input appearance="light" value={destination?.city ?? ''} readOnly={true} placeholder="—" />
+                  </label>
+                  <label className={`${workspace.field} ${light.field}`}>
+                    Unit (Optional)
+                    <Input appearance="light" value={unit} maxLength={80} onChange={event => { addressTouched.current = true; setUnit(event.target.value) }} />
+                  </label>
+                  <label className={`${workspace.field} ${light.field}`}>
+                    Recipient name
+                    <Input appearance="light" required={true} autoComplete="name" maxLength={120} value={recipientName} onChange={e => { addressTouched.current = true; setRecipientName(e.target.value) }} />
+                  </label>
+                  <label className={`${workspace.field} ${light.field}`}>
+                    Phone (Optional)
+                    <Input appearance="light" type="tel" autoComplete="tel" maxLength={40} value={phone} onChange={e => { addressTouched.current = true; setPhone(e.target.value) }} />
+                  </label>
+                  <label className={`${workspace.field} ${light.field} ${styles.privateInstructions}`}>
+                    Delivery instructions (Optional)
+                    <Input appearance="light" maxLength={1000} value={instructions} placeholder="e.g. Leave with concierge" onChange={e => { addressTouched.current = true; setInstructions(e.target.value) }} />
+                  </label>
+                </> : <>
+                  <label className={`${workspace.field} ${light.field}`}>
+                    Destination city
+                    <Input appearance="light" value={city} maxLength={120} required={true} placeholder="e.g. London" onChange={event => setCity(event.target.value)} />
+                  </label>
+                  <div className={`${workspace.field} ${light.field}`}>
+                    <span>Province / territory</span>
+                    <FilterInteraction
+                      label="Province or territory"
+                      appearance="select"
+                      portalContainer={portalHost}
+                      panelTheme="light"
+                      triggerClassName={light.control}
+                      value={province}
+                      options={['AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT'].map(value => ({ value, label: value }))}
+                      isOpen={provinceOpen}
+                      hasChevron={true}
+                      onOpenChange={setProvinceOpen}
+                      onChange={setProvince}
+                    />
+                  </div>
+                  <label className={`${workspace.field} ${light.field}`}>
+                    Destination postal code or area
+                    <Input appearance="light" value={postalPrefix} maxLength={7} autoComplete="off" required={true} placeholder="e.g. N6A or N6A 3K7" onChange={event => setPostalPrefix(event.target.value.toUpperCase())} />
+                  </label>
+                </>}
+                <p className={styles.deliveryPrivacyHint}>{buyer ? 'Only city, province and the first three postal characters are shared in the Offer. The full address is saved privately for checkout; the Seller receives it only after confirmed payment.' : 'Only city, province and the first three postal characters are saved in the Offer, even if you enter a full postal code. No private address is shown here.'}</p>
+              </fieldset>
             </div>
           )}
           {error && <p role="alert">{error}</p>}
@@ -598,6 +742,17 @@ export function OfferEditor({
         <section className={styles.offerReview}>
           <OfferSummary listing={listing} />
           <OfferTermsSummary terms={reviewTerms} />
+          {buyer && reviewTerms.fulfillment === 'delivery' && destination && (
+            <section className={styles.privateDeliveryReview} aria-label="Your private delivery address">
+              <strong>Your private delivery address</strong>
+              <p>{recipientName.trim()}</p>
+              <p>{destination.street}{unit.trim() ? `, Unit ${unit.trim()}` : ''}</p>
+              {phone.trim() && <p>{phone.trim()}</p>}
+              {instructions.trim() && <p>{instructions.trim()}</p>}
+              <p>{destination.city}, {destination.provinceCode} {destination.postalCode}</p>
+              <p className={styles.deliveryPrivacyHint}>Only visible to you here. The Seller receives the address after confirmed payment.</p>
+            </section>
+          )}
           <OfferEconomicsSummary
             terms={reviewTerms}
             buyer={buyer}
@@ -608,16 +763,7 @@ export function OfferEditor({
             Changed terms:{' '}
             {offerChangedFields(
               reviewTerms,
-              original ?? {
-                itemAmountCents: askingPrice,
-                paymentMode: offerPaymentMode(
-                  listing.live?.preferredPaymentMode
-                ),
-                fulfillment:
-                  listing.live?.preferredFulfillment === 'DELIVERY'
-                    ? 'delivery'
-                    : 'on_campus',
-              }
+              original ?? offerListingBaseline(listing.live, askingPrice)
             ).join(' · ') || 'None'}
           </p>
           <p>
@@ -644,12 +790,25 @@ export function OfferEditor({
         dismissOnBackdrop={false}
         focusAtTop={true}
       >
-        <DialogCloseButton
-          className={styles.modalClose}
-          aria-label="Close offer editor"
-          onClick={close}
-          disabled={pending}
-        />
+        <div ref={closeMenuHost} className={styles.offerCloseAnchor}>
+          <DialogCloseButton
+            className={styles.modalClose}
+            aria-label="Close offer editor"
+            aria-expanded={closeMenuOpen}
+            onClick={close}
+            disabled={pending}
+          />
+          {closeMenuOpen && !pending && (
+            <div className={styles.offerCloseMenu} role="group" aria-label="Discard Offer draft?">
+              <button type="button" className={styles.offerCloseCancel} data-offer-leave-cancel onClick={cancelClose}>
+                <X size={18} aria-hidden="true" /><span>Cancel</span>
+              </button>
+              <button type="button" className={styles.offerCloseDiscard} onClick={discard}>
+                <Trash2 size={18} aria-hidden="true" /><span>Discard</span>
+              </button>
+            </div>
+          )}
+        </div>
         <div ref={setPortalHost} className={styles.offerPortalHost} />
         <MultiStepForm
           embedded={true}

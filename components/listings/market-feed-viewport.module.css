@@ -28,3 +28,46 @@
   overflow: clip;
   overflow-clip-margin: 48px;
 }
+
+/* Desktop feed pagination: fill spare viewport space, never overlay cards.
+   The Market page owns the document scroll and its existing bottom inset. */
+@media (min-width: 1024px) {
+  .viewport {
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+  }
+
+  .panel {
+    flex: 1 0 auto;
+  }
+
+  .panel:has(> [data-market-grid='true']),
+  .panel:has(> section[aria-label='Shop product search results']),
+  .panel:has(> div > [data-shop-workspace='list']),
+  .panel > section[aria-label='Shop product search results'],
+  .panel > div:has(> [data-shop-workspace='list']),
+  .panel [data-shop-workspace='list'],
+  .panel [data-shop-directory-content='true']:not([hidden]),
+  .panel [data-shop-directory-content='true']:not([hidden]) > [data-shop-products] {
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+    min-width: 0;
+  }
+
+  .panel > nav[aria-label='Listing pages'],
+  .panel > section[aria-label='Shop product search results'] > nav[aria-label='Listing pages'],
+  .panel [data-shop-products] > nav[aria-label='Shop product pages'] {
+    flex-shrink: 0;
+    margin-top: auto;
+    padding-top: 28px;
+  }
+}
+
+/* Keep the pre-existing PWA navigation policy; only PC gains these rows. */
+@media (max-width: 1023px) {
+  .desktopOnlyPagination.desktopOnlyPagination {
+    display: none;
+  }
+}

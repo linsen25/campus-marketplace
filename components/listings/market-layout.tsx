@@ -1,3 +1,4 @@
+import { ContentReadError } from '@/components/listings/content-state-error'
 import { UserRound } from 'lucide-react'
 import type { CSSProperties } from 'react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -21,6 +22,7 @@ import { marketPreviewListings } from '@/lib/fixtures/market-layout'
 import type { ListingFilterValues } from '@/lib/listing-filters'
 import { getListings } from '@/lib/listings-api'
 import { readPublicShopProducts } from '@/lib/public-shop-api'
+import { publicSellerIdentifierPattern } from '@/lib/public-seller'
 import {
   normalizeSearchQuery,
   searchListings,
@@ -46,6 +48,8 @@ import type { MarketFilterValues } from './market-filter'
 import styles from './market-layout.module.css'
 import { MarketListingFeed } from './market-listing-feed'
 import { PublishedListingCard } from './published-listing-card'
+import { useMarketplaceSession } from './marketplace-session'
+import { recordShopView } from '@/lib/record-marketplace-view'
 import welcomeStyles from './welcome-hero.module.css'
 import { WorkspaceEmpty } from './workspace-empty'
 
@@ -405,22 +409,26 @@ export function MarketLayout({
     router.query.shop !== 'demo-luna'
       ? router.query.shop
       : null
+  const selectedSeller = router.isReady && typeof router.query.seller === 'string' && publicSellerIdentifierPattern.test(router.query.seller) ? router.query.seller : null
+  const selectedDetail = selectedSeller ? `resale:${selectedSeller}` : selectedShop
   const openDemoShop =
     router.isReady && router.query.shop === 'demo-luna' && !dismissedDemoEntry
   const previousShop = useRef<string | null>(null)
   useLayoutEffect(() => {
     if (!router.isReady) return undefined
     const wasInDetail = previousShop.current !== null
-    previousShop.current = selectedShop
-    if (!selectedShop && !wasInDetail) return undefined
+    const previousDetail = previousShop.current
+    previousShop.current = selectedDetail
+    if (!selectedDetail && !wasInDetail) return undefined
 
-    const stored = !selectedShop
-      ? window.sessionStorage.getItem('uu-market-shop-return-scroll')
+    const scrollKey = previousDetail?.startsWith('resale:') ? 'uu-market-resale-return-scroll' : 'uu-market-shop-return-scroll'
+    const stored = !selectedDetail
+      ? window.sessionStorage.getItem(scrollKey)
       : null
-    if (!selectedShop)
-      window.sessionStorage.removeItem('uu-market-shop-return-scroll')
+    if (!selectedDetail)
+      window.sessionStorage.removeItem(scrollKey)
     const parsed = stored === null ? NaN : Number(stored)
-    const target = selectedShop
+    const target = selectedDetail
       ? 0
       : Number.isFinite(parsed) && parsed >= 0
       ? parsed
@@ -439,7 +447,7 @@ export function MarketLayout({
         0,
         document.documentElement.scrollHeight - window.innerHeight
       )
-      if (!selectedShop && target > available && attempts++ < 90) {
+      if (!selectedDetail && target > available && attempts++ < 90) {
         frame = requestAnimationFrame(restore)
         return
       }
@@ -447,11 +455,27 @@ export function MarketLayout({
     }
     frame = requestAnimationFrame(restore)
     return () => cancelAnimationFrame(frame)
-  }, [router.isReady, selectedShop])
+  }, [router.isReady, selectedDetail])
 
   useEffect(() => {
-    if (openDemoShop || selectedShop) setMarketMode('shop')
-  }, [openDemoShop, selectedShop])
+    if (selectedSeller) setMarketMode('resale')
+    else if (openDemoShop || selectedShop) setMarketMode('shop')
+  }, [openDemoShop, selectedShop, selectedSeller])
+  const viewSeller = useCallback((id: string) => {
+    if (!publicSellerIdentifierPattern.test(id)) return
+    window.sessionStorage.setItem('uu-market-resale-return-scroll', String(window.scrollY))
+    void router.push({ pathname: '/listings', query: { seller: id } }, undefined, { shallow: true, scroll: false })
+  }, [router])
+  const { seller } = useMarketplaceSession()
+  const viewShop = useCallback((listing: Listing) => {
+    const shop = listing.shop
+    if (!shop || !shop.username) return
+    window.sessionStorage.setItem('uu-market-shop-return-scroll', String(window.scrollY))
+    void router.push({ pathname: '/listings', query: { shop: shop.username } }, undefined, { shallow: true, scroll: false }).then(navigated => {
+      if (!navigated) window.sessionStorage.removeItem('uu-market-shop-return-scroll')
+      if (navigated && seller && seller.id !== listing.seller.id) recordShopView(shop.id)
+    }).catch(() => window.sessionStorage.removeItem('uu-market-shop-return-scroll'))
+  }, [router, seller])
   const activeTab = marketMode === 'resale' ? 'popular' : 'favorites'
   const [shopSearchRows, setShopSearchRows] = useState<Listing[]>([])
   const [shopSearchStatus, setShopSearchStatus] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -590,6 +614,8 @@ export function MarketLayout({
           customContent: realListings ? (
             <PublishedListingCard
               listing={realListings.find((item) => item.id === listing.id)!}
+              marketLayout
+              onViewSeller={() => viewSeller(realListings.find((item) => item.id === listing.id)!.seller.id)}
               overlayClassName={styles.listingOverlay}
               overlayStyle={
                 {
@@ -616,6 +642,7 @@ export function MarketLayout({
       cardPresence,
       source,
       realListings,
+      viewSeller,
     ]
   )
   const shopSearchItems = useMemo(
@@ -624,12 +651,14 @@ export function MarketLayout({
       title: listing.title,
       customContent: <PublishedListingCard
         listing={listing}
+        marketLayout
+        onViewShop={listing.shop ? () => viewShop(listing) : undefined}
         overlayClassName={styles.listingOverlay}
         overlayStyle={{ '--market-header-height': `${headerHeight}px` } as CSSProperties}
         onOverlayActiveChange={cardPresence}
       />,
     })),
-    [shopSearchRows, appliedQuery, headerHeight, cardPresence]
+    [shopSearchRows, appliedQuery, headerHeight, cardPresence, viewShop]
   )
   const browsing = (
     <MarketListingFeed
@@ -648,7 +677,7 @@ export function MarketLayout({
   return (
     <main
       ref={marketRoot}
-      data-uu-shop-market={marketMode === 'shop' ? 'true' : undefined}
+      data-uu-shop-market={marketMode === 'shop' || selectedSeller ? 'true' : undefined}
       className={`${styles.page} ${!items.length ? styles.emptyPage : ''}`}
     >
       <MarketBackground mode={marketMode} />
@@ -700,11 +729,13 @@ export function MarketLayout({
                 setMarketMode(tab === 'popular' ? 'resale' : 'shop')
                 if (
                   router.query.shop !== undefined ||
-                  router.query.product !== undefined
+                  router.query.product !== undefined ||
+                  router.query.seller !== undefined
                 ) {
                   const nextQuery = { ...router.query }
                   delete nextQuery.shop
                   delete nextQuery.product
+                  delete nextQuery.seller
                   void router.replace(
                     { pathname: router.pathname, query: nextQuery },
                     undefined,
@@ -754,7 +785,8 @@ export function MarketLayout({
               <FilterInteraction
                 label="Sort"
                 hasChevron
-                panelTheme={marketMode === 'shop' ? 'light' : 'dark'}
+                hideCompactChevron
+                panelTheme="light"
                 isOpen={activePanel === 'sort'}
                 isClosing={closing}
                 options={[...marketSorts]}
@@ -765,14 +797,16 @@ export function MarketLayout({
               <FilterInteraction
                 label="Filter"
                 hasChevron
-                panelTheme={marketMode === 'shop' ? 'light' : 'dark'}
+                hideCompactChevron
+                panelTheme="light"
                 isOpen={activePanel === 'filter'}
                 isClosing={closing}
                 onOpenChange={openFilter}
               >
                 <MarketFilter
                   marketControls
-                  lightPanel={marketMode === 'shop'}
+                  lightPanel={true}
+                  actionVariant={marketMode === 'shop' ? 'green' : 'purple'}
                   applied={applied}
                   onDismiss={() => openFilter(false)}
                   onConfirm={(draft) => {
@@ -797,7 +831,7 @@ export function MarketLayout({
         </div>
       </header>
       <div ref={browsingTop} className={styles.content}>
-        {!shopDetailActive && !selectedShop && (
+        {!shopDetailActive && !selectedDetail && (
           <MarketBreadcrumb
             activeTab={activeTab}
             applied={applied}
@@ -811,7 +845,7 @@ export function MarketLayout({
               <section aria-label="Shop product search results">
                 <h2>Shop Products</h2>
                 {shopSearchStatus === 'loading' && <ListingSkeletonGrid className={`${gridStyles.grid} ${styles.resaleGrid}`} />}
-                {shopSearchStatus === 'error' && <p role="alert">Unable to load Shop products. <button type="button" onClick={() => setShopSearchRetry((value) => value + 1)}>Retry</button></p>}
+                {shopSearchStatus === 'error' && <ContentReadError title="Unable to load Shop products" variant="green" onRetry={() => setShopSearchRetry((value) => value + 1)} />}
                 {shopSearchStatus === 'ready' && (shopSearchItems.length ? <MarketListingFeed
                   isApp={isApp}
                   items={shopSearchItems}
@@ -849,17 +883,9 @@ export function MarketLayout({
             )
           }
           resale={
-            <>
+            selectedSeller ? <MarketShopDetail key={selectedSeller} username={selectedSeller} resaleSellerId={selectedSeller} /> : <>
               {listingError && (
-                <p role="alert">
-                  {listingError}{' '}
-                  <button
-                    type="button"
-                    onClick={() => setReload((current) => current + 1)}
-                  >
-                    Retry
-                  </button>
-                </p>
+                <ContentReadError title="Unable to load products" message={listingError} onRetry={() => setReload((current) => current + 1)} />
               )}
               {listingPending && !items.length && (
                 <ListingSkeletonGrid

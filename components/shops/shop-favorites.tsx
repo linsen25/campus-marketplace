@@ -1,3 +1,4 @@
+import { ShopCardLoadingGrid } from '@/components/ui/data-loading-skeletons'
 import card from '@/components/listings/welcome-demo-cards.module.css'
 import { useEffect, useState } from 'react'
 import {
@@ -134,9 +135,9 @@ function SavedShops({
   }, [page, result.data])
   return (
     <section className={workspace.workspace} aria-label="Favorite Shops">
-      {result.loading && <p role="status">Loading favorite shops...</p>}
+      {result.loading && !result.data?.shops.length && <ShopCardLoadingGrid className={grid.allShopsGrid} label="Loading favorite shops" />}
       {result.error && (
-        <ContentStateError onRetry={() => result.retry()}>
+        <ContentStateError title="Unable to load favorite shops" variant="green" onRetry={result.retry}>
           Couldn&apos;t load favorite shops.
         </ContentStateError>
       )}
@@ -204,7 +205,7 @@ export function ShopFavorites({ demo = false }: { demo?: boolean }) {
       />
     )
   else if (!demo && loading)
-    content = <p role="status">Loading favorite shops...</p>
+    content = <ShopCardLoadingGrid className={grid.allShopsGrid} label="Loading favorite shops" />
   else if (!demo && !seller)
     content = (
       <WorkspaceEmpty>

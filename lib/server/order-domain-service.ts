@@ -1,5 +1,6 @@
 // Provider-independent staging operations. Never imported by browser components.
 import { ListingApiError } from '@/lib/listing-validation'
+import { privateAddress, verifyDeliverySelection } from '@/lib/server/offer-delivery-address'
 import {
   createTrustedFinancialClient,
   requireFinancialEnvironment,
@@ -134,7 +135,7 @@ export function createOrderDomainService(context: MarketplaceContext) {
         },
         address: {
           name: 'marketplace_save_delivery_address',
-          fields: ['address'],
+          fields: ['address', 'placeId'],
         },
         payment: {
           name: 'marketplace_start_order_payment',
@@ -182,9 +183,20 @@ export function createOrderDomainService(context: MarketplaceContext) {
         trackingReference: 'p_tracking_reference',
         reference: 'p_reference',
       }
-      for (const field of definition.fields)
-        params[mapping[field]] =
-          field === 'clientActionId' ? messageUuid(body[field]) : body[field]
+      for (const field of definition.fields) {
+        if (field === 'placeId') continue
+        params[mapping[field]] = field === 'clientActionId' ? messageUuid(body[field]) : body[field]
+      }
+      if (action === 'address') {
+        const user = await requireMarketplaceUser(client)
+        const address = body.address as Record<string, unknown> | undefined
+        if (!address || typeof address !== 'object' || Array.isArray(address)) throw new ListingApiError('Choose a private delivery address.')
+        const verified = await verifyDeliverySelection({ placeId: body.placeId, unit: address.unit ?? '', recipientName: address.recipient_name ?? '', phone: address.phone ?? '', instructions: address.instructions ?? '' }, user.id)
+        const canonical = privateAddress(verified)
+        const staged = await createTrustedFinancialClient().rpc('marketplace_stage_checkout_address', { p_actor: user.id, p_order_id: orderId, p_address: canonical })
+        if (staged.error) throw new ListingApiError('Unable to verify this address for the Order. Check the agreed delivery area.', 409)
+        params.p_address = canonical
+      }
       // Reuse the existing staging simulator's server-selected outcome. A browser
       // supplies neither financial amounts nor a Paid/Failed outcome or resolver.
       const trusted =

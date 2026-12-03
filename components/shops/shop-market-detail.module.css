@@ -72,7 +72,13 @@
   line-height: 1.3;
   font-weight: 700;
 }
-.marketHeroAbout h2 svg { color: #b7bbc1; }
+.marketAboutHeading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; min-width:0; margin-bottom:8px; }
+.marketAboutHeading h2 { margin:0; }
+.marketAboutHeading > button { flex:0 0 44px; color:#ff8294; background:#492631; border-radius:999px; }
+.marketAboutHeading > button svg { width:20px; height:20px; }
+.marketAboutHeading > button[data-report-trigger="labeled"] { margin-left:auto; display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; width:auto; min-width:44px; max-width:100%; height:auto; min-height:44px; padding:6px 10px; gap:6px; white-space:normal; text-align:center; font-size:12px; font-weight:600; line-height:1.2; }
+.marketAboutHeading > button[data-report-trigger="labeled"] svg { flex:0 0 18px; width:18px; height:18px; }
+@media (hover:hover) and (pointer:fine) { .marketAboutHeading > button:hover:not(:disabled) { background:#713346; color:#fff; } }
 .marketHeroAbout p {
   margin: 0;
   font-size: 14px;
@@ -354,10 +360,10 @@
   height: 48px;
   min-height: 48px;
   padding: 0 14px;
-  border: 1px solid rgba(208, 212, 216, .46);
+  border: 1px solid rgba(112, 207, 142, .40);
   border-radius: 999px;
-  background: transparent;
-  color: #e8e8ec;
+  background: rgba(46, 163, 91, .15);
+  color: #a3e8b1;
   font-size: 14px;
   font-weight: 700;
 }
@@ -374,7 +380,9 @@
   background: transparent;
 }
 .shopLikeHeart.shopLikeHeart::after { content: 'Like Shop'; white-space: nowrap; }
-.shopLikeHeart.shopLikeHeart:hover:not(:disabled) { background: rgba(255,255,255,.08); border-color: #d5d8dd; }
+.shopLikeHeart.shopLikeHeart[data-liked='true'] { background: rgba(46, 163, 91, .25); border-color: rgba(112, 207, 142, .65); color: #b5f2c0; }
+.shopLikeHeart.shopLikeHeart[data-liked='true']::after { content: 'Unlike Shop'; }
+@media (hover:hover) and (pointer:fine) { .shopLikeHeart.shopLikeHeart:hover:not(:disabled) { background: rgba(46, 163, 91, .30); border-color: #70cf8e; } }
 @media (max-width: 700px) {
   .heroRatingInner { grid-template-columns: minmax(0, 1fr); }
   .ratingSummaryCards { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto; gap: 10px; }
@@ -411,4 +419,94 @@
 @media (max-width: 700px) {
   .ratingSummaryNote { font-size: 11px; overflow-wrap: anywhere; }
   .ratingSummaryCard > div:not(:first-child) { min-width: 0; }
+}
+
+/* Public seller Hero uses two columns, never the unused Shop actions column. */
+.marketHero[data-subject='resale'] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); min-height: 186px; }
+.marketHero[data-subject='resale']::before { background: linear-gradient(110deg, rgba(25, 15, 36, .52), rgba(23, 16, 31, .72)); }
+.marketHeroAbout p { white-space: pre-wrap; }
+.sellerDetailsRetry { color: #d7b9ff; text-decoration: underline; }
+/* Equal button width + full-width control wrapper: right edges match both headings. */
+.reviewHeading, .storyHeading { width: 100%; }
+.reviewControls .foldAction, .storyHeading .foldAction { flex: 0 0 124px; width: 124px; min-width: 124px; margin-left: auto; }
+.reviewControls .foldAction :global(.shining-button), .storyHeading .foldAction :global(.shining-button) { display: flex; width: 100%; min-width: 0; padding: 0; }
+.reviewControls .foldAction :global(.shining-button__body), .storyHeading .foldAction :global(.shining-button__body) { display: flex; justify-content: center; width: 100%; }
+@media (max-width: 1023px) {
+  .marketHero[data-subject='resale'] { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .marketHero[data-subject='resale'] .marketHeroAbout { border-left: 0; border-top: 1px solid rgba(225, 228, 230, .3); padding: 16px 0 0; }
+}
+@media (max-width: 700px) {
+  .reviewControls[data-expanded='true'] { flex-wrap: wrap; justify-content: flex-end; }
+  .reviewControls .foldAction, .storyHeading .foldAction { flex-basis: 108px; width: 108px; min-width: 108px; }
+}
+
+/* Compact circular disclosure, existing UU close-control size/hover. */
+.foldIcon { display:inline-flex; align-items:center; justify-content:center; flex:0 0 40px; width:40px; height:40px; padding:0; border:0; border-radius:50%; background:transparent; color:#f5f3f7; cursor:pointer; transition:background-color 160ms ease,color 160ms ease; }
+.reviewControls > .foldIcon { min-height:40px; }
+.foldIcon svg { transition:transform .25s ease; }
+.foldIcon[aria-expanded='true'] svg { transform:rotate(90deg); }
+.foldIcon:hover, .foldIcon:focus-visible { background:#fff; color:#18181b; }
+.marketSections[data-subject='resale'] .foldIcon:hover, .marketSections[data-subject='resale'] .foldIcon:focus-visible { background:var(--color-primary-purple,#7c3aed); color:#fff; }
+.foldIcon:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+.marketSections[data-subject='resale'] { border-bottom:1px solid rgba(205,210,215,.36); padding-bottom:12px; }
+.ratingLoadingInline { width:150px; max-width:100%; height:19px; }
+.ratingLoadingNumber { width:72px; height:27px; }
+.ratingLoadingNote { width:110px; max-width:100%; height:11px; }
+.ratingLoadingBar { flex:1; height:8px; border-radius:999px; }
+.ratingLoadingCount { width:16px; height:12px; flex-shrink:0; }
+@media (prefers-reduced-motion:reduce) { .foldIcon,.foldIcon svg { transition:none; } }
+
+/* Report Shop uses the existing action geometry; keep Contact/Like side by side on mobile. */
+.marketReportAction { min-width: 0; width: 100%; }
+/* Same labeled ReportAction as the product dialogs; only the Shop row geometry differs. */
+.marketReportAction > button[data-report-trigger="labeled"] { width: 100%; min-height: 48px; height: 48px; border-radius: 999px; font-size: 14px; }
+@media (min-width: 421px) and (max-width: 1100px) {
+  .marketHeroActions { flex-wrap: wrap; }
+  .marketHeroActions .marketReportAction { flex: 1 0 100%; }
+}
+
+/* Compact public Resale rating panel; keep the existing data, disclosure and loading state. */
+.heroRatingRegion[data-subject='resale'] .heroRatingInner {
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.5fr);
+  gap: clamp(18px, 3vw, 40px);
+  align-items: center;
+  padding: clamp(16px, 2vw, 26px);
+  background: rgba(26, 19, 36, .88);
+  border: 1px solid rgba(192, 167, 220, .22);
+  border-radius: 18px;
+}
+.heroRatingRegion[data-subject='resale'] .ratingSummaryCards {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-self: center;
+  gap: 12px;
+}
+.heroRatingRegion[data-subject='resale'] .ratingSummaryCard,
+.heroRatingRegion[data-subject='resale'] .ratingSummaryDistribution {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  min-height: 0;
+  overflow: visible;
+}
+.heroRatingRegion[data-subject='resale'] .ratingSummaryCard::before,
+.heroRatingRegion[data-subject='resale'] .ratingSummaryDistribution::before { content: none; }
+.heroRatingRegion[data-subject='resale'] .ratingSummaryCard > div:first-child,
+.heroRatingRegion[data-subject='resale'] .ratingSummaryDistribution > div:first-child,
+.heroRatingRegion[data-subject='resale'] .ratingSummaryIcon { display: none; }
+.heroRatingRegion[data-subject='resale'] .ratingSummaryCard strong { color: #f6d181; font-size: clamp(32px, 4vw, 44px); }
+.heroRatingRegion[data-subject='resale'] .ratingSummaryCard + .ratingSummaryCard { border-top: 1px solid rgba(192, 167, 220, .18); padding-top: 12px; }
+.heroRatingRegion[data-subject='resale'] .ratingSummaryCard + .ratingSummaryCard strong { color: #faf7fd; font-size: 22px; }
+.heroRatingRegion[data-subject='resale'] .ratingSummaryDistribution { border-left: 1px solid rgba(192, 167, 220, .2); padding-left: clamp(18px, 2.5vw, 36px); }
+.heroRatingRegion[data-subject='resale'] .heroRatingBars { gap: 9px; }
+.heroRatingRegion[data-subject='resale'] .heroRatingTrack { background: rgba(187, 171, 202, .16); }
+.heroRatingRegion[data-subject='resale'] .heroRatingTrack::-webkit-progress-bar { background: rgba(187, 171, 202, .16); }
+.heroRatingRegion[data-subject='resale'] .heroRatingTrack::-webkit-progress-value { background: #a77cff; }
+.heroRatingRegion[data-subject='resale'] .heroRatingTrack::-moz-progress-bar { background: #a77cff; }
+@media(max-width:700px) {
+  .heroRatingRegion[data-subject='resale'] .heroRatingInner { grid-template-columns:minmax(0,1fr); gap:16px; }
+  .heroRatingRegion[data-subject='resale'] .ratingSummaryCards { grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto; gap:12px; }
+  .heroRatingRegion[data-subject='resale'] .ratingSummaryCard + .ratingSummaryCard { border-top:0; padding-top:0; }
+  .heroRatingRegion[data-subject='resale'] .ratingSummaryDistribution { border-left:0; padding-left:0; border-top:1px solid rgba(192,167,220,.2); padding-top:16px; }
 }

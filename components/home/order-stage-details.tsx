@@ -1,3 +1,4 @@
+import { displayDeliveryDate } from '@/lib/offer-delivery-dates'
 import { CalendarDays, MapPin, Tag } from 'lucide-react'
 
 import { ListingMedia } from '@/components/listings/listing-media'
@@ -50,6 +51,10 @@ function ConfirmedFulfillment({ terms }: { terms: OfferTerms }) {
         </>
       ) : (
         <>
+          <dt>Dispatch date</dt>
+          <dd>{displayDeliveryDate(terms.dispatchDate)}</dd>
+          <dt>Estimated arrival date</dt>
+          <dd>{displayDeliveryDate(terms.estimatedArrivalDate)}</dd>
           <dt>Delivery area</dt>
           <dd>
             {terms.deliveryArea?.cityLabel}, {terms.deliveryArea?.provinceCode}{' '}

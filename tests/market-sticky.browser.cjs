@@ -54,7 +54,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright-core')
       return panel
     }
     const dismissed = async () => { await backdrop.waitFor({ state: 'detached' }); await page.waitForTimeout(50) }
-    for (const [width, columns] of [[390, 2], [768, 3], [834, 3], [1280, 4], [1536, 5]].filter(([width]) => !process.env.TEST_WIDTHS || process.env.TEST_WIDTHS.split(',').includes(String(width)))) {
+    for (const [width, columns] of [[390, 2], [768, 3], [834, 3], [1280, 5], [1536, 6]].filter(([width]) => !process.env.TEST_WIDTHS || process.env.TEST_WIDTHS.split(',').includes(String(width)))) {
       await page.setViewportSize({ width, height: 900 })
       await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
       await page.waitForTimeout(1000)

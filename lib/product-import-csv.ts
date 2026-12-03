@@ -1,3 +1,5 @@
+import { parseProductDestination } from '@/lib/product-destination'
+import type { ProductDestination } from '@/lib/product-destination'
 import { listingConditions } from '@/lib/listing-metadata'
 import {
   isMarketCategory,
@@ -26,6 +28,14 @@ const optionalHeaders = [
   'subcategory',
   'pickup_area',
   'estimated_delivery_fee_cad',
+  'delivery_method',
+  'destination_place_id',
+  'destination_street_number',
+  'destination_street',
+  'destination_unit',
+  'destination_city',
+  'destination_province',
+  'destination_postal_code',
 ] as const
 
 const shopOnlyHeaders = ['quantity'] as const
@@ -61,6 +71,8 @@ export type ProductImportRow = {
   paymentMethod: ListingPaymentMode
   pickupArea?: string
   estimatedDeliveryFeeCents: number
+  deliveryMethod: string
+  destination?: ProductDestination
   imageUrls: string[]
   quantity?: number
   potentialDuplicateReason?: string
@@ -92,10 +104,12 @@ export function productImportTemplate(channel: ListingChannel) {
     'Textbooks & School',
     channel === 'shop' ? 'new' : 'good',
     'DELIVERY',
-    'interac_etransfer',
+    'uu_pay',
     'Textbooks',
     '',
     '0.00',
+    'courier',
+    '', '', '', '', '', '', '',
     ...(channel === 'shop' ? ['1'] : []),
     'https://images.example.com/example-product.jpg',
     '',
@@ -180,6 +194,7 @@ export function previewProductImportCsv(
       condition: value('condition') || (channel === 'shop' ? 'new' : 'good'),
       fulfillment: value('fulfillment') as ProductImportRow['fulfillment'],
       paymentMethod: value('payment_method') as ListingPaymentMode,
+      deliveryMethod: value('delivery_method'),
       pickupArea: value('pickup_area') || undefined,
       estimatedDeliveryFeeCents: parseCad(
         value('estimated_delivery_fee_cad') || '0'
@@ -194,6 +209,10 @@ export function previewProductImportCsv(
       row.errors.push(
         `CSV columns: expected ${headers.length} values, found ${record.cells.length}. Check commas and quotes.`
       )
+    try {
+      const destination = parseProductDestination({placeId:value('destination_place_id'),streetNumber:value('destination_street_number'),streetName:value('destination_street'),unit:value('destination_unit'),city:value('destination_city'),provinceCode:value('destination_province'),postalCode:value('destination_postal_code')})
+      if (destination) row.destination = destination
+    } catch (error) { row.errors.push(error instanceof Error ? error.message : 'Invalid Destination.') }
     validateRow(row, channel)
     const fingerprint = JSON.stringify([
       row.title.toLocaleLowerCase(),
@@ -206,6 +225,8 @@ export function previewProductImportCsv(
       row.paymentMethod,
       row.pickupArea ?? '',
       row.estimatedDeliveryFeeCents,
+      row.deliveryMethod,
+      row.destination ?? null,
       row.imageUrls,
       row.quantity ?? null,
     ])
@@ -285,10 +306,10 @@ function validateRow(row: ProductImportRow, channel: ListingChannel) {
     row.errors.push(
       'payment_method: enter in_person, interac_etransfer, or uu_pay.'
     )
-  if (row.fulfillment === 'DELIVERY' && row.paymentMethod === 'in_person')
-    row.errors.push(
-      'payment_method: Delivery supports Interac e-Transfer or UU Pay only.'
-    )
+  if (row.fulfillment === 'DELIVERY' && row.paymentMethod !== 'uu_pay')
+    row.errors.push('payment_method: Delivery requires UU Pay (uu_pay).')
+  if (row.fulfillment === 'DELIVERY' && !['courier', 'seller_delivery'].includes(row.deliveryMethod))
+    row.errors.push('delivery_method: choose courier or seller_delivery.')
   if (row.fulfillment === 'ON_CAMPUS')
     row.errors.push(
       'fulfillment: Meeting imports require a verified Google Place and cannot be submitted from CSV.'

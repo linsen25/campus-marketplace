@@ -48,13 +48,17 @@ function intent(overrides = {}) {
     currency: 'cad',
     customer: claim.provider_customer_ref,
     payment_method: claim.provider_instrument_ref,
-    on_behalf_of: claim.provider_seller_account_ref,
+    on_behalf_of: null,
+    transfer_data: null,
+    application_fee_amount: null,
     transfer_group: claim.provider_transfer_group,
     metadata: {
       uu_kind: 'marketplace_order',
       uu_order: claim.order_id,
       uu_attempt: claim.payment_attempt_id,
       uu_environment: 'staging',
+      uu_seller_account: claim.provider_seller_account_ref,
+      uu_funds_flow: 'platform_charge_separate_transfer_v1',
     },
     ...overrides,
   }
@@ -362,13 +366,19 @@ async function main() {
       assert.equal(mapped.rpc.at(-1).args.p_value.providerStatus, status)
     }
 
-    const badIntent = state({ intent: intent({ amount: 1 }) })
-    await loadAdapter(badIntent).processClaimedOrderRefund(claim)
-    assert.equal(badIntent.creates.length, 0)
-    assert.equal(
-      badIntent.rpc.at(-1).args.p_value.errorCode,
-      'provider_mismatch'
-    )
+    for (const mismatch of [
+      { amount: 1 }, { on_behalf_of: 'acct_Seller' },
+      { transfer_data: { destination: 'acct_Seller' } },
+      { application_fee_amount: 100 },
+      { metadata: { ...intent().metadata, uu_seller_account: 'acct_Other' } },
+      { metadata: { ...intent().metadata, uu_seller_account: undefined } },
+      { metadata: { ...intent().metadata, uu_funds_flow: 'wrong' } },
+    ]) {
+      const badIntent = state({ intent: intent(mismatch) })
+      await loadAdapter(badIntent).processClaimedOrderRefund(claim)
+      assert.equal(badIntent.creates.length, 0)
+      assert.equal(badIntent.rpc.at(-1).args.p_value.errorCode, 'provider_mismatch')
+    }
 
     const drained = state({ claim })
     const drainResult = await loadAdapter(drained).drainStripeOrderRefunds(1)

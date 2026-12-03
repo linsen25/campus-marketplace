@@ -6,6 +6,7 @@ import ShiningButton from '@/components/animata/button/shining-button'
 import { useAuthModal } from '@/components/auth/auth-modal'
 import { Link } from '@ui/link/link'
 
+import { WelcomeAnnouncements } from './welcome-announcements'
 import { MarketBrandMark } from './market-brand-mark'
 import { useHomeReducedMotion } from './use-home-reduced-motion'
 import styles from './welcome-hero.module.css'
@@ -21,9 +22,11 @@ const TextType = dynamic(
   () => import(/* webpackChunkName: 'text-type' */ '@/components/ui/TextType'),
   { ssr: false }
 )
+const HEADLINE_LINES = ['Find the usual.', 'Discover the unusual.'] as const
+const HEADLINE = HEADLINE_LINES.join(' ')
 const SUBTITLE_LINES = [
-  'Buy and sell second-hand items within the',
-  'Western community.',
+  'A marketplace for everyday essentials,',
+  'unexpected finds, and local shops.',
 ] as const
 const SUBTITLE = SUBTITLE_LINES.join(' ')
 
@@ -47,9 +50,10 @@ export function WelcomeHero({
         </Link>
         <div className={styles.actions}>
           <ShiningButton
-            variant="green"
+            variant="purple"
             onClick={() => openAuth({ mode: 'signin', intent: 'login' })}
           />
+          <WelcomeAnnouncements />
         </div>
       </nav>
       <div className={styles.composition}>
@@ -57,17 +61,17 @@ export function WelcomeHero({
           <h1
             id="welcome-title"
             className={styles.headline}
-            aria-label="Find it nearby. Pass it on."
+            aria-label={HEADLINE}
           >
             {reduced === null ? (
               <>
-                Find it nearby.
-                <br />
-                Pass it on.
+                {HEADLINE_LINES.map((line) => (
+                  <span key={line}>{line}</span>
+                ))}
               </>
             ) : (
               <>
-                {['Find it nearby.', 'Pass it on.'].map((line) => (
+                {HEADLINE_LINES.map((line) => (
                   <MaskedHeading
                     key={line}
                     tag="span"
@@ -75,7 +79,7 @@ export function WelcomeHero({
                     src="/static/images/masked-heading-fill.svg"
                     align="left"
                     weight={900}
-                    textScale={0.14}
+                    textScale={0.105}
                     drift={reduced ? 0 : 18}
                     parallax={reduced ? 0 : 26}
                     reveal={reduced ? 'none' : 'rise'}

@@ -1,3 +1,4 @@
+import { LoadingLine, LoadingFields } from '@/components/ui/data-loading-skeletons'
 import { Copy, ShieldAlert } from 'lucide-react'
 import { useRef, useState } from 'react'
 
@@ -54,6 +55,8 @@ export function PrivateAddress({
       <p>
         {value.city}, {value.province_code} · {value.postal_code}
       </p>
+      {value.phone && <p>Phone: {value.phone}</p>}
+      {value.instructions && <p>Delivery instructions: {value.instructions}</p>}
     </section>
   )
 }
@@ -225,7 +228,7 @@ export function OrderCurrentStep({
     exchange: 'Confirm exchange',
     handoff: buyer ? 'Inspect / Handoff' : 'Fulfillment / Verify Buyer handoff',
     inspect: buyer ? 'Meet / Inspect item' : 'Waiting for Buyer inspection',
-    loading: 'Loading current step…',
+    loading: '',
     payment: buyer ? 'Payment' : 'Waiting for Buyer payment',
     protection: 'Protection',
     review: 'Agreement',
@@ -256,7 +259,7 @@ export function OrderCurrentStep({
         aria-label="Current Action"
         data-current-step={stage}
       >
-        <h4>{flow.error ? 'Current step unavailable' : stageTitle || titles[stage]}</h4>
+        <h4>{flow.error ? 'Current step unavailable' : stage === 'loading' ? <LoadingLine label="Loading current step" width="12rem" height={22} /> : stageTitle || titles[stage]}</h4>
         {readOnly && !meetupInterac && (
           <p>
             Check the item and meetup details before exchanging. Inspect the
@@ -562,7 +565,7 @@ export function OrderCurrentStep({
           </>
         )}
         {stage === 'loading' && !flow.error && (
-          <p role="status">Loading authoritative transaction information.</p>
+          <LoadingFields label="Loading authoritative transaction information" count={2} />
         )}
         {stage === 'cancellation' && (
           <p>
@@ -601,7 +604,7 @@ export function OrderCurrentStep({
                 <>
                   <p>
                     {buyer
-                      ? 'Provide your private delivery address and pay before the payment deadline.'
+                      ? 'Review your saved private delivery address and pay before the payment deadline. Select a Google address again only if you need to change it.'
                       : 'The Buyer must provide their address and complete payment. You can see only the agreed coarse area until Paid.'}
                   </p>
                   {buyer && !data.checkout.checkoutStartedAt && (
@@ -623,7 +626,7 @@ export function OrderCurrentStep({
                         initial={data.checkout.address}
                         area={terms.deliveryArea}
                         onDirty={setAddressDirty}
-                        onSave={(address) => act('address', { address })}
+                        onSave={(address, placeId) => act('address', { address, placeId })}
                       />
                     )}
                   {buyer &&

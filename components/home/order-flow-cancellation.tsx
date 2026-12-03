@@ -1,3 +1,4 @@
+import { LoadingLine } from '@/components/ui/data-loading-skeletons'
 import { useId, useRef, useState } from 'react'
 import { AlertTriangle, Check, ChevronDown, ChevronUp, PackageX, ShieldAlert } from 'lucide-react'
 
@@ -244,7 +245,7 @@ export function OrderFlowCancellation({
       )}
       {!state && order.lifecycle === 'open' && (
         <p className={pageStyles.cancelLayoutNotice}>
-          {flow.error ? 'Cancellation rules are unavailable until the Order is refreshed.' : 'Loading authoritative cancellation rules.'}
+          {flow.error ? 'Cancellation rules are unavailable until the Order is refreshed.' : <LoadingLine label="Loading authoritative cancellation rules" width="100%" />}
         </p>
       )}
       {error && (

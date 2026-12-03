@@ -1,3 +1,5 @@
+import { ContentReadError } from '@/components/listings/content-state-error'
+import { LoadingLine } from '@/components/ui/data-loading-skeletons'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ProfileStatus } from './profile-status'
 import { StatefulButton } from '@/components/velora/stateful-button'
@@ -94,14 +96,14 @@ export function UwoEmailVerification() {
         <span className={styles.fieldLabel}>UWO identity</span>
         <p>
           {loading
-            ? 'Loading verification status...'
+            ? <LoadingLine label="Loading verification status" width="12rem" />
             : verified
             ? 'UWO email verified'
             : 'Optional UWO email verification'}
         </p>
       </div>
       <div>
-        {error && (
+        {error && verified !== null && (
           <p className={styles.error} role="alert">
             {error}
           </p>
@@ -151,14 +153,7 @@ export function UwoEmailVerification() {
             </StatefulButton>
           </>
         )}
-        {error && (
-          <StatefulButton
-            disabled={busy || loading}
-            onClick={() => void load()}
-          >
-            Retry
-          </StatefulButton>
-        )}
+        {error && (verified === null ? <ContentReadError compact title="Unable to load verification status" message={error} disabled={busy || loading} onRetry={() => void load()} /> : <StatefulButton disabled={busy || loading} onClick={() => void load()}>Retry</StatefulButton>)}
       </div>
     </section>
   )

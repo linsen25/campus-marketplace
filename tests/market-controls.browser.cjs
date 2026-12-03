@@ -9,7 +9,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright-core')
     page.on('pageerror',error=>errors.push(error.message))
     await page.route('**/api/auth/session',route=>route.fulfill({json:{seller:null}}))
     await page.goto(process.env.BASE_URL || 'http://localhost:3100/listings',{waitUntil:'domcontentloaded',timeout:120000})
-    for(const [width, columns] of [[390,2],[768,3],[834,3],[1280,4],[1536,5]]) {
+    for(const [width, columns] of [[390,2],[768,3],[834,3],[1280,5],[1536,6]]) {
       await page.setViewportSize({width,height:900})
       await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}))
       await page.waitForTimeout(1100)

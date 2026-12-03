@@ -1,5 +1,6 @@
 /* eslint jsx-a11y/no-noninteractive-tabindex: off -- The labelled demo region has a keyboard equivalent to its content-click Shop Plans action. */
 /* eslint @next/next/no-img-element: off -- Immutable local demo product thumbnails. */
+import { ContentReadError } from '@/components/listings/content-state-error'
 import { AnimatePresence } from 'framer-motion'
 import {
   Coins,
@@ -799,23 +800,7 @@ function LiveAnalysisFrame({
             />
           )}
           {state.error && (
-            <div
-              className={styles.empty}
-              role="status"
-              aria-label="Shop analytics could not be loaded"
-            >
-              <p>{state.error}</p>
-              {analyticsEnabled && (
-                <ShiningButton
-                  size="compact"
-                  variant="purple"
-                  showArrow={false}
-                  onClick={() => state.retry()}
-                >
-                  Retry
-                </ShiningButton>
-              )}
-            </div>
+            <ContentReadError title="Unable to load Shop analytics" message={state.error} variant="green" onRetry={analyticsEnabled ? state.retry : undefined} />
           )}
           {state.data && !state.loading && !state.error && (
             <div
@@ -952,20 +937,7 @@ function DemoShopAnalysis({
       </DateRangePlacement>
       <>
         {error && (
-          <div
-            className={styles.empty}
-            role="status"
-            aria-label="Shop analytics could not be loaded"
-          >
-            <ShiningButton
-              size="compact"
-              variant="purple"
-              showArrow={false}
-              onClick={() => setRetry((v) => v + 1)}
-            >
-              Retry
-            </ShiningButton>
-          </div>
+          <ContentReadError title="Unable to load Shop analytics" message={error} variant="green" onRetry={() => setRetry((v) => v + 1)} />
         )}
         {!error && (!data || data.access !== access) && (
           <Skeleton

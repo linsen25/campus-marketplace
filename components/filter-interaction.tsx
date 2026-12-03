@@ -78,7 +78,8 @@ export default function FilterInteraction({
   panelClassName,
   topLayer = false,
   hasChevron = false,
-  panelTheme = 'dark',
+  hideCompactChevron = false,
+  panelTheme = children ? 'dark' : 'light',
 }: {
   label: string
   mobileLabel?: string
@@ -97,6 +98,7 @@ export default function FilterInteraction({
   panelClassName?: string
   topLayer?: boolean
   hasChevron?: boolean
+  hideCompactChevron?: boolean
   panelTheme?: 'dark' | 'light'
 }) {
   const anchor = useRef<HTMLDivElement>(null)
@@ -364,6 +366,7 @@ export default function FilterInteraction({
       data-mobile-label={mobileLabel ? true : undefined}
       data-has-chevron={hasChevron || undefined}
       data-market-chevron={appearance === 'market' && hasChevron ? true : undefined}
+      data-hide-compact-chevron={hideCompactChevron || undefined}
       aria-expanded={isOpen && !isClosing}
       aria-controls={isOpen ? id : undefined}
       aria-hidden={placeholder && present ? true : undefined}

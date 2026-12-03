@@ -1,3 +1,5 @@
+import { ContentReadError } from '@/components/listings/content-state-error'
+import { ListingDetailLoading } from '@/components/ui/data-loading-skeletons'
 import type { GetServerSideProps } from 'next'
 import Head from 'next/head'
 
@@ -39,17 +41,11 @@ function PublicShopListingPage({ listing }: { listing: Listing }) {
   let message = 'Listing not found.'
   if (result.data?.state === 'unavailable')
     message = 'This shop is temporarily unavailable.'
-  if (result.loading) message = 'Loading Listing...'
   if (result.error) message = result.error
   return (
     <main className="py-8">
       <Container>
-        <p role="status">{message}</p>
-        {result.error && (
-          <button type="button" onClick={() => result.retry()}>
-            Retry
-          </button>
-        )}
+        {result.loading && !result.error ? <ListingDetailLoading /> : result.error ? <ContentReadError title="Unable to load product" message={message} variant="green" onRetry={result.retry} /> : <p role="status">{message}</p>}
       </Container>
     </main>
   )

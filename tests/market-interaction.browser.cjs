@@ -4,7 +4,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright-core')
 ;(async () => {
   const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXECUTABLE, headless: true, ignoreDefaultArgs: ['--hide-scrollbars'], args: ['--enable-unsafe-swiftshader'] })
   try {
-    for (const [width, columns] of [[390,2],[768,3],[834,3],[1280,4],[1536,5]].filter(([width])=>!process.env.TEST_WIDTHS||process.env.TEST_WIDTHS.split(',').includes(String(width)))) {
+    for (const [width, columns] of [[390,2],[768,3],[834,3],[1280,5],[1536,6]].filter(([width])=>!process.env.TEST_WIDTHS||process.env.TEST_WIDTHS.split(',').includes(String(width)))) {
       const page = await browser.newPage({viewport:{width,height:900},hasTouch:width<1024,serviceWorkers:process.env.PRODUCTION_PREVIEW?'allow':'block'})
       const errors=[]
       page.on('pageerror',e=>errors.push(e.message))

@@ -1,0 +1,77 @@
+/* White Agreement surfaces; scoped to the shared negotiation and record. */
+.card,.dialogBody { --agreement-accent:#7c3aed; display:grid; gap:14px; color:#18181b; background:#fff; text-align:left; min-width:0; overflow-wrap:anywhere; font-size:13px; line-height:1.5; }
+.card[data-channel='shop'],.dialogBody[data-channel='shop'] { --agreement-accent:#008c19; }
+.card { width:min(410px,100%); margin:0 auto; border:1px solid #e4e4e7; border-radius:20px; padding:18px; }
+.dialog { width:min(560px,calc(100vw - 28px)); max-height:calc(100dvh - 32px); margin:auto; padding:0; background:#fff; color:#18181b; border:1px solid #e4e4e7; border-radius:20px; overflow:auto; }
+.dialogBody { padding:22px; }
+.header { display:flex; align-items:center; gap:12px; min-width:0; }
+.header>div { flex:1; min-width:0; }
+.header h3 { font-weight:650; font-size:19px; margin:0; color:#18181b; }
+.header p,.muted,.product p,.requirement p { margin:0; color:#71717a; font-size:12px; }
+.symbol { display:grid; place-items:center; width:44px; height:44px; border-radius:12px; background:#f4f4f5; color:var(--agreement-accent); flex:none; }
+.icon { display:grid; place-items:center; width:38px; height:38px; border-radius:10px; color:#52525b; flex:none; }
+.icon:hover,.view:hover { background:#f4f4f5; }
+.icon:focus-visible,.view:focus-visible { outline:2px solid var(--agreement-accent); outline-offset:2px; }
+.product { display:grid; grid-template-columns:58px minmax(0,1fr) auto; align-items:center; gap:12px; border-block:1px solid #e4e4e7; padding:14px 0; }
+.product strong { font-weight:650; }
+.photo { width:58px; height:58px; display:grid; place-items:center; background:#f4f4f5; border-radius:12px; overflow:hidden; text-align:center; color:#71717a; font-size:10px; }
+.photo img { width:100%; height:100%; object-fit:cover; }
+.price { color:var(--agreement-accent); white-space:nowrap; font-size:17px; }
+.confirmations { display:grid; gap:9px; }
+.statusRow { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.statusRow>span:last-child { display:flex; align-items:center; gap:5px; }
+.ready { color:#15803d !important; }
+.details { border-top:1px solid #e4e4e7; padding-top:14px; display:grid; gap:10px; }
+.details h4 { font-weight:650; font-size:14px; margin:0; }
+.details dl { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:7px 12px; margin:0; font-size:13px; }
+.details dt { color:#71717a; }
+.details dd { text-align:right; color:#18181b; margin:0; }
+.requirement { display:grid; grid-template-columns:28px minmax(0,1fr) auto; align-items:center; gap:10px; padding:8px 0; }
+.requirement>svg { color:#52525b; }
+.requirement strong { font-weight:600; }
+.view { text-decoration:underline; text-underline-offset:3px; color:#52525b; min-height:32px; border-radius:8px; }
+.card :global(.shining-button--full),.dialogBody :global(.shining-button--full) { width:100%; }
+@media(max-width:420px){ .card{padding:14px;} .dialogBody{padding:16px;} .product{grid-template-columns:48px minmax(0,1fr);} .photo{width:48px;height:48px;} .price{grid-column:2;} .requirement{grid-template-columns:24px minmax(0,1fr) auto;} }
+
+/* Close only: Print and other controls retain their original geometry. */
+.dialogBody .icon[aria-label='Close Agreement'],
+.dialogBody .icon[aria-label='Back to Agreement'] {
+  border-radius: 50%;
+  background: transparent;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.dialogBody .icon[aria-label='Close Agreement']:is(:hover, :focus-visible):not(:disabled),
+.dialogBody .icon[aria-label='Back to Agreement']:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--agreement-accent);
+  color: #fff;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dialogBody .icon[aria-label='Close Agreement'],
+  .dialogBody .icon[aria-label='Back to Agreement'] { transition: none; }
+}
+
+.verifiedAddress { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.verifiedAddress label { display:grid; gap:5px; min-width:0; }
+.verifiedAddress label:first-child { grid-column:1 / -1; }
+.verifiedAddress input[readonly] { background:#f4f4f5; }
+@media(max-width:420px) { .verifiedAddress { grid-template-columns:minmax(0,1fr); } }
+
+/* Same postal/province/city/unit order as Create Product and the Buyer Offer. */
+.verifiedAddressCompact { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.verifiedAddressCompact label { display:grid; gap:5px; min-width:0; }
+.verifiedAddressCompact input[readonly] { background:#f4f4f5; }
+@media(max-width:420px) { .verifiedAddressCompact { grid-template-columns:minmax(0,1fr); } }
+
+
+/* Shared Agreement: separate delivery address and estimated economics. */
+.destinationCard { display:grid; gap:10px; background:#fafafa; border:1px solid #e4e4e7; border-radius:14px; padding:12px; min-width:0; }
+.destinationCard .requirement { padding:0; }
+.addressPreview { display:grid; gap:10px; padding-top:10px; border-top:1px solid #e4e4e7; min-width:0; }
+.addressFallback { display:grid; gap:8px; justify-items:start; }
+.addressFallback p { margin:0; color:#b91c1c; }
+.paymentSummary dl { background:#f5f5f5; padding:12px; border-radius:12px; }
+.paymentSummary dl dt:last-of-type, .paymentSummary dl dd:last-of-type { padding-top:8px; border-top:1px solid #e4e4e7; font-weight:650; color:#18181b; }
+.paymentSummary dl dd:last-of-type { color:var(--agreement-accent); }
+.dialogBody .icon[aria-label='Close Agreement']:focus-visible { outline:none; }
+.dialogBody .icon[aria-label='Close Agreement'] { border:0; box-shadow:none; }
+@media(max-width:420px) { .destinationCard { padding:10px; } .paymentSummary dl { padding:10px; } }

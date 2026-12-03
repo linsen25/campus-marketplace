@@ -13,6 +13,7 @@ import { AuthModalProvider } from '@/components/auth/auth-modal'
 import { ProfileLogoutProvider } from '@/components/home/profile-logout'
 import { MarketMobileNavigation } from '@/components/listings/market-mobile-nav'
 import { MarketplaceSessionProvider } from '@/components/listings/marketplace-session'
+import { MarketplacePresence } from '@/components/listings/marketplace-presence'
 import {
   MarketplaceHeader,
   MarketplaceContent,
@@ -110,8 +111,19 @@ function MarketplaceApp({ Component, pageProps, router }: AppProps) {
 }
 
 export default function App(props: AppProps) {
+  // The admin surface does not mount marketplace navigation, notifications or analytics.
+  if (props.router.pathname === '/admin') {
+    const { Component, pageProps } = props
+    return (
+      <>
+        <Head><title>UU Admin Console</title><meta name="robots" content="noindex,nofollow" /></Head>
+        <Component {...pageProps} />
+      </>
+    )
+  }
   return (
     <MarketplaceSessionProvider>
+      <MarketplacePresence />
       <AuthModalProvider>
         <DesktopRouteTransitionProvider>
           <ProfileLogoutProvider>

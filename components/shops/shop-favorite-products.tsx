@@ -1,13 +1,12 @@
+import { ContentStateError } from '@/components/listings/content-state-error'
 import { usePageSlide } from '@/components/navigation/desktop-route-transition'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import ShiningButton from '@/components/animata/button/shining-button'
 import FilterInteraction from '@/components/filter-interaction'
 import { MarketPagination } from '@/components/listings/market-pagination'
 import workspace from '@/components/listings/listing-workspace.module.css'
 import favoritesGrid from '@/components/listings/favorites.module.css'
 import { PublishedListingCard } from '@/components/listings/published-listing-card'
 import {
-  ContentStateRegion,
   WorkspaceEmpty,
 } from '@/components/listings/workspace-empty'
 import { getFavoriteShopProducts } from '@/lib/favorites-api'
@@ -198,22 +197,10 @@ export function ShopFavoriteProducts({
         </div>
       )}
       {!loading && error && (
-        <ContentStateRegion>
-          <div className={styles.errorState} role="alert">
-            <p>Couldn&apos;t load favorite products.</p>
-            <ShiningButton
-              variant="purple"
-              showArrow={false}
-              desktopAppearance={true}
-              onClick={() => {
-                setLoading(true)
-                void load()
-              }}
-            >
-              Retry
-            </ShiningButton>
-          </div>
-        </ContentStateRegion>
+        <ContentStateError title="Unable to load favorite products" variant="green" onRetry={() => {
+          setLoading(!items.length)
+          void load()
+        }}>{error}</ContentStateError>
       )}
       {!loading && !error && !visibleItems.length && (
         <WorkspaceEmpty>

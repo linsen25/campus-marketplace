@@ -630,6 +630,7 @@
   gap: 16px;
   align-items: start;
 }
+.deliveryPrivacyHint { grid-column: 1 / -1; margin: 0; color: #52525b; font-size: 13px; line-height: 1.5; }
 .fulfillmentGroup,
 .paymentGroup,
 .scheduleGroups {
@@ -947,8 +948,9 @@
 .wizardDialog { --offer-accent: var(--color-primary-purple, #7c3aed); --offer-tint: #f0e5fc; }
 .wizardDialog[data-offer-theme='shop'] { --offer-accent: var(--color-shop-green, #008c19); --offer-tint: var(--color-shop-green-tint, #d1f2d5); }
 .wizardDialog .modalClose:hover:not(:disabled), .wizardDialog .modalClose:focus-visible { background: var(--offer-accent); color: #fff; }
-.wizardDialog .fulfillmentSegment { --uu-segment-accent: var(--offer-accent); }
-.wizardDialog .fulfillmentSegment button { color: #fff; }
+.wizardDialog .fulfillmentSegment { --uu-segment-accent: var(--offer-accent); background: #f1f0f3; }
+.wizardDialog .fulfillmentSegment button { color: #52525b; }
+.wizardDialog .fulfillmentSegment button[aria-pressed='true'] { color: #fff; }
 .wizardDialog .wizardStep label, .wizardDialog .wizardStep legend { color: #18181b; }
 
 /* Offer channel finishing: flush segment edges and legible control labels. */
@@ -1060,3 +1062,66 @@
 .detailDialog .offerDenyAction :global(.shining-button.shining-button) {
   --shine-color: #943b4b;
 }
+/* Scoped Offer controls: preserve the existing segment dimensions/padding. */
+.wizardDialog .locationDetailControl { position: relative; display: block; min-width: 0; }
+.wizardDialog .locationDetailControl input { padding-inline-end: 76px; }
+.wizardDialog .locationDetailControl input[class][class] { padding-inline-end: 76px; }
+.wizardDialog .locationDetailCount { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); font-size: 12px; color: #71717a; pointer-events: none; font-variant-numeric: tabular-nums; }
+.wizardDialog .destinationSearch { grid-column: 1 / -1; min-width: 0; }
+
+/* Delivery-only fields; keep existing Meeting and button geometry. */
+.wizardDialog .deliveryDateField { min-width: 0; }
+.wizardDialog .privateDeliveryReview { display:grid; gap:5px; padding:12px; border:1px solid #e4e4e7; border-radius:10px; overflow-wrap:anywhere; }
+.wizardDialog .privateDeliveryReview p { margin:0; }
+
+/* Offer-only control geometry; existing shared input/select/calendar templates remain in use. */
+.wizardDialog .fulfillmentSegment,
+.wizardDialog .fulfillmentSegment button { border-radius:999px; }
+.wizardDialog .wizardStep input:not([type='radio']):not([type='checkbox']),
+.wizardDialog .wizardStep button[aria-haspopup='dialog'],
+.wizardDialog .wizardStep button[aria-haspopup='listbox'] { border-radius:999px; }
+.wizardDialog .privateInstructions { grid-column:1 / -1; min-width:0; }
+
+/* Delivery: keep the approved capsule controls and split public area from private address. */
+.wizardDialog .deliveryAddressGroup {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+  min-width: 0;
+  margin: 2px 0 0;
+  padding: 16px;
+  border: 1px solid #d4d4d8;
+  border-radius: 16px;
+  background: #fafafa;
+}
+.wizardDialog .deliveryAddressGroup > legend { padding: 0 8px; font-weight: 650; color: #18181b; }
+.wizardDialog .deliveryAddressIntro,
+.wizardDialog .deliveryFields .deliveryPrivacyHint {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #52525b;
+  font-size: 13px;
+  line-height: 1.5;
+  opacity: 1;
+}
+.wizardDialog .deliveryAddressGroup input[readonly] { background: #f4f4f5; cursor: default; }
+.wizardDialog .deliveryAddressGroup input[readonly]:hover { background: #f4f4f5; }
+@media (max-width: 639px) {
+  .wizardDialog .deliveryAddressGroup { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+}
+
+/* Offer-only live item + delivery preview; not a carrier quote or payment total. */
+.wizardDialog .deliveryFeePreview { grid-column: 1 / -1; display: grid; gap: 4px; min-width: 0; color: #52525b; font-size: 13px; line-height: 1.5; }
+.wizardDialog .deliveryFeePreview p { margin: 0; }
+.wizardDialog .deliveryFeePreview strong { color: #18181b; font-variant-numeric: tabular-nums; }
+
+/* Offer draft close menu: matches Create Product, stays inside the native dialog. */
+.wizardDialog .offerCloseAnchor { position:absolute; top:12px; right:12px; z-index:100; }
+.wizardDialog .offerCloseAnchor .modalClose { position:static; }
+.wizardDialog .offerCloseMenu { position:absolute; top:calc(100% + 6px); right:0; width:180px; max-width:calc(100vw - 48px); display:grid; gap:3px; padding:6px; border:1px solid #e4e4e7; border-radius:14px; background:#fff; box-shadow:0 8px 24px #0002; }
+.wizardDialog .offerCloseMenu button { display:flex; align-items:center; gap:10px; width:100%; min-height:42px; padding:9px 12px; border:0; border-radius:9px; background:transparent; color:#18181b; font:inherit; text-align:left; cursor:pointer; }
+.wizardDialog .offerCloseMenu .offerCloseCancel:is(:hover,:focus-visible) { background:var(--offer-tint); color:var(--offer-accent); }
+.wizardDialog .offerCloseMenu .offerCloseDiscard { color:#b91c1c; }
+.wizardDialog .offerCloseMenu .offerCloseDiscard:is(:hover,:focus-visible) { background:#fee2e2; color:#b91c1c; }
+.wizardDialog .offerCloseMenu button:focus-visible { outline:2px solid currentColor; outline-offset:-2px; }

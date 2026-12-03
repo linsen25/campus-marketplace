@@ -16,6 +16,8 @@ export default async function handler(
   try {
     const service = createNotificationsService({ req, res })
     if (req.method === 'GET') {
+      if (Object.keys(req.query).length === 1 && req.query.workspaceSummary === '1')
+        return res.status(200).json(await service.workspaceSummary())
       if (
         Object.keys(req.query).some(
           (key) => !['before', 'beforeId', 'category', 'status'].includes(key)
@@ -34,6 +36,9 @@ export default async function handler(
         )
     }
     requireSameOriginWrite(req)
+    if (req.body && !Array.isArray(req.body) && Object.keys(req.body).length === 2 &&
+      req.body.action === 'markWorkspaceRead' && Object.hasOwn(req.body, 'workspace'))
+      return res.status(200).json(await service.markWorkspaceRead(req.body.workspace))
     if (
       req.body &&
       !Array.isArray(req.body) &&

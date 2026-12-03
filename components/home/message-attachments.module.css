@@ -368,3 +368,26 @@
   .modal .photoNavPrev { left: 0; }
   .modal .photoNavNext { right: 0; }
 }
+
+/* Attachment modal skin ONLY: preserve all dimensions, preview motion, controls and upload logic. */
+.modal { --attachment-accent: #7c3aed; --attachment-tint: #f0e5fc; background: #fff; border-color: #d4d4d8; color: #18181b; color-scheme: light; }
+.modal[data-channel='shop'] { --attachment-accent: #008c19; --attachment-tint: #d1f2d5; }
+.modal .close { color: #52525b; }
+.modal .close:is(:hover, :focus-visible) { background: var(--attachment-accent); color: #fff; }
+.modal .close:focus-visible, .modal .photoNav:focus-visible, .modal .thumbnailRemove:focus-visible { outline-color: var(--attachment-accent); }
+.modal .hint { color: #52525b; }
+.modal .lightPhotoCard { border-color: #d4d4d8; color: #52525b; }
+.modal .thumbnail { border-color: #d4d4d8; background: #f4f4f5; color: #71717a; }
+.modal .thumbnail[data-selected] { border-color: var(--attachment-accent); background: var(--attachment-tint); }
+.modal .photoNav, .modal .photoCounter { background: #fff; color: #18181b; box-shadow: 0 1px 4px #18181b33; }
+.modal .photoNav:hover:not(:disabled) { background: var(--attachment-accent); color: #fff; }
+.modal .thumbnailRemove { background: #fff; border-color: #d4d4d8; color: #52525b; }
+.modal .thumbnailRemove:hover:not(:disabled) { background: #b91c1c; color: #fff; }
+.modal .upload [data-slot='file-drop'] { --brand: var(--attachment-accent); }
+.modal .upload [data-slot='file-drop'] > label { background: #fafafa; border-color: #a1a1aa; outline-color: var(--attachment-accent); }
+.modal .upload [data-slot='file-drop'] > label:is(:hover, [data-over='true']) { border-color: var(--attachment-accent); background: var(--attachment-tint); }
+.modal .upload [data-slot='file-drop'] > label > svg,
+.modal .upload [data-slot='file-drop'] > label > span:last-of-type { color: #71717a; }
+.modal .upload [data-slot='file-drop'] > label[data-over='true'] > svg { color: var(--attachment-accent); }
+.modal .actions :global(.shining-button):focus-visible { outline-color: var(--attachment-accent); }
+.modal [role='alert'] { color: #b91c1c; }

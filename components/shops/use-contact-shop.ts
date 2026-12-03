@@ -10,7 +10,7 @@ export function useContactShop(shopId: string) {
   const { seller } = useMarketplaceSession()
   const { openAuth } = useAuthModal()
   const router = useRouter()
-  const pending = useRef(false)
+  const pending = useRef<string | null>(null)
   const running = useRef(false)
   const mounted = useRef(true)
   const [busy, setBusy] = useState(false)
@@ -20,24 +20,24 @@ export function useContactShop(shopId: string) {
     mounted.current = true
     return () => {
       mounted.current = false
-      pending.current = false
+      pending.current = null
     }
   }, [])
 
   async function contact() {
-    if (running.current) return
+    if (running.current || !shopId) return
     if (!seller) {
-      pending.current = true
+      pending.current = shopId
       openAuth({
         mode: 'signin',
         intent: 'contact-shop',
         onDismiss: () => {
-          pending.current = false
+          if (pending.current === shopId) pending.current = null
         },
       })
       return
     }
-    pending.current = false
+    pending.current = null
     running.current = true
     setBusy(true)
     setError('')
@@ -61,7 +61,8 @@ export function useContactShop(shopId: string) {
   }
 
   useEffect(() => {
-    if (seller && pending.current) void contact()
+    if (pending.current && pending.current !== shopId) pending.current = null
+    if (seller && pending.current === shopId) void contact()
     // Resume only the original Shop after authentication.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seller?.id, shopId])

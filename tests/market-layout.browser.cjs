@@ -2,24 +2,52 @@
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright-core')
 const assert = require('node:assert/strict')
 const base = process.env.BASE_URL || 'http://localhost:3100'
+const fixtureListings = Array.from({ length: 36 }, (_, index) => ({
+  id: `market-fixture-${index + 1}`,
+  title: index === 0 ? 'Wireless headphones' : `Market fixture ${index + 1}`,
+  description: 'Browser fixture listing.',
+  price: index === 1 ? 6000 : index === 2 ? 0 : 52000 + index,
+  currency: 'CAD',
+  category: 'Electronics',
+  subcategory: 'Cameras',
+  condition: 'good',
+  pickupArea: 'On campus',
+  photoUrls: ['/static/testPic/camera.webp'],
+  seller: { id: `fixture-seller-${index + 1}`, displayName: `Fixture Seller ${index + 1}` },
+  status: 'available',
+  listingChannel: 'resale',
+  publishedAt: '2026-10-05T12:00:00.000Z',
+  createdAt: '2026-10-05T12:00:00.000Z',
+  updatedAt: '2026-10-05T12:00:00.000Z',
+}))
 ;(async () => {
   const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXECUTABLE, headless: true, args: ['--enable-unsafe-swiftshader'] })
   try {
-    for (const [width, columns] of (process.env.DESKTOP_ONLY ? [[1280, 4], [1536, 5]] : [[390, 2], [768, 3], [834, 3], [1280, 4], [1536, 5]]).filter(([width]) => !process.env.TEST_WIDTHS || process.env.TEST_WIDTHS.split(',').includes(String(width)))) {
+    for (const [width, columns] of (process.env.DESKTOP_ONLY ? [[1280, 5], [1536, 6]] : [[390, 2], [768, 3], [834, 3], [1280, 5], [1536, 6]]).filter(([width]) => !process.env.TEST_WIDTHS || process.env.TEST_WIDTHS.split(',').includes(String(width)))) {
       const page = await browser.newPage({ viewport: { width, height: 900 }, serviceWorkers: process.env.PRODUCTION_PREVIEW ? 'allow' : 'block', hasTouch: width < 1024 })
       const errors = []
       page.on('pageerror', (error) => errors.push(error.message))
       await page.route('**/api/auth/session', (route) => route.fulfill({ json: { seller: null } }))
+      // The current local API may legitimately be empty. Keep layout coverage
+      // deterministic with a contract-shaped, read-only browser fixture.
+      await page.route('**/api/listings?*', (route) => route.fulfill({ json: fixtureListings }))
+      await page.route('**/api/favorites?*', (route) => route.fulfill({ json: [] }))
       await page.goto(`${base}/listings`, { waitUntil: 'domcontentloaded', timeout: 120000 })
       const grid = page.locator('[data-market-grid] > div').first()
       await grid.waitFor()
       await page.waitForTimeout(1000)
       assert.equal(await grid.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length), columns)
       const cards = page.locator('[data-market-card]')
-      assert.equal(await cards.count(), width < 1024 ? 30 : 15)
+      // MarketListingFeed now paginates at 15 cards on every viewport; this
+      // verifies the same production page window rather than the removed
+      // mobile infinite-scroll contract.
+      assert.equal(await cards.count(), 15)
       const card = cards.first().locator('[data-slot="expandable-card"]')
       assert.equal(await card.locator(':scope > *').count(), 2)
-      assert.equal(await card.innerText(), 'CA$520')
+      // The collapsed-price slot owns the full collapsed card during the
+      // animation handoff. Assert the visible, exact price token instead of
+      // treating that wrapper as a price-only element.
+      assert.equal(await card.getByText('CA$520', { exact: true }).count(), 1)
       if (width < 1024) assert(await page.getByText('Free', { exact: true }).count() > 0)
       assert.equal(await page.locator('[data-market-background]').getAttribute('data-market-background'), 'lowered')
       const nav = page.getByRole('navigation', { name: 'Home and Market navigation' })
@@ -47,15 +75,12 @@ const base = process.env.BASE_URL || 'http://localhost:3100'
       await page.screenshot({ path: `${process.env.TEMP}/market-layout-${width}.png` })
       await page.mouse.move(150, 500)
       await page.mouse.wheel(0, 20000)
-      if (width < 1024) await page.waitForFunction(() => document.querySelectorAll('[data-market-card]').length > 30)
-      else {
-        assert.equal(await cards.count(), 15)
-        assert.equal(await page.locator('[data-market-grid]').getAttribute('data-browsing'), 'pagination')
-        await page.getByRole('button', { name: 'Next', exact: true }).click()
-        assert.equal(await cards.count(), 15)
-        assert(await page.getByText('Free', { exact: true }).count() > 0)
-        await page.getByRole('button', { name: 'Previous', exact: true }).click()
-      }
+      assert.equal(await cards.count(), 15)
+      assert.equal(await page.locator('[data-market-grid]').getAttribute('data-browsing'), 'pagination')
+      await page.getByRole('button', { name: 'Next', exact: true }).click()
+      assert.equal(await cards.count(), 15)
+      assert(await page.getByText('Free', { exact: true }).count() > 0)
+      await page.getByRole('button', { name: 'Previous', exact: true }).click()
       if(width<1024) assert(await page.evaluate(() => window.scrollY) > 0)
       await page.waitForTimeout(1000)
       await page.mouse.wheel(700, 0)
@@ -111,7 +136,7 @@ const base = process.env.BASE_URL || 'http://localhost:3100'
       assert.equal(await page.getByRole('button', {name:'Filter',exact:true}).locator('span').evaluate((el)=>getComputedStyle(el).display === 'none'), width < 1024)
       await page.getByRole('button', { name: 'Price: Low to High', exact: true }).click()
       await page.waitForTimeout(700)
-      assert.equal(await cards.first().locator('[data-slot="collapsed-price"]').innerText(), 'CA$60')
+      assert.equal(await cards.first().getByText('Free', { exact: true }).count(), 1)
       await cards.first().locator('[data-slot="expandable-card"]').click()
       const dialog = page.getByRole('dialog', { name: 'Wireless headphones' })
       await dialog.waitFor({ state: 'visible' })

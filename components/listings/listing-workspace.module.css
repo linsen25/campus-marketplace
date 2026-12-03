@@ -1820,3 +1820,111 @@
 .resaleLayoutReview .shopPhotoThumbnails button[aria-pressed='true'] {
   border-color: #9d62f5;
 }
+
+/* Destination is optional for both product channels; the canonical fields remain visible while blank. */
+.productDestinationFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+@media (max-width: 380px) { .productDestinationFields { grid-template-columns: minmax(0, 1fr); } }
+/* Light product sheets: scoped to existing creation/edit modals. */
+:global([data-listing-creation-sheet]) .field { color: #18181b; }
+:global([data-listing-creation-sheet]) .field > span,
+:global([data-listing-creation-sheet]) .field > small,
+:global([data-listing-creation-sheet]) .field p,
+:global([data-listing-creation-sheet]) .locationContractNote,
+:global([data-listing-creation-sheet]) .deliveryHint,
+:global([data-listing-creation-sheet]) .hint { color: #52525b; }
+:global([data-listing-creation-sheet]) .field [role='alert'] { color: #b91c1c; }
+:global([data-listing-creation-sheet]) .fulfillmentSegment { background: #f1f0f3; border-color: #e4e4e7; --uu-segment-accent: var(--creation-accent); }
+:global([data-listing-creation-sheet]) .fulfillmentSegment button { color: #52525b; }
+:global([data-listing-creation-sheet]) .fulfillmentSegment button[aria-pressed='true'] { color: var(--creation-accent-text); }
+:global([data-listing-creation-sheet]) .fulfillmentSegment button:focus-visible { outline-color: var(--creation-ink); }
+/* Photos: existing album -> six thumbnails -> existing FileDrop, no new upload component. */
+:global([data-listing-creation-sheet]) .resaleLayoutPhotos.shopPhotoStep {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  width: 100%;
+  align-items: start;
+}
+:global([data-listing-creation-sheet]) .resaleLayoutPhotos.shopPhotoStep > .shopPhotoGallery { grid-column: 1; grid-row: 1; width: 100%; }
+:global([data-listing-creation-sheet]) .resaleLayoutPhotos.shopPhotoStep > .shopPhotoUpload { grid-column: 1; grid-row: 2; width: 100%; }
+:global([data-listing-creation-sheet]) .resaleLayoutPhotos.shopPhotoStep > [role='alert'] { grid-column: 1; grid-row: 3; }
+:global([data-listing-creation-sheet]) .resaleLayoutPhotos .shopPhotoCard { width: min(100%, 266px); height: auto; aspect-ratio: 1; padding: 9px; box-sizing: border-box; }
+:global([data-listing-creation-sheet]) .resaleLayoutPhotos .shopPhotoCard > [class*='action'] { width: 100%; height: auto; aspect-ratio: 1; }
+:global([data-listing-creation-sheet]) .resaleLayoutPhotos .shopPhotoCard > [class*='action'] > * { width: 100%; height: 100%; }
+:global([data-listing-creation-sheet]) .resaleLayoutPhotos .shopPhotoNavPrev { left: 8px; }
+:global([data-listing-creation-sheet]) .resaleLayoutPhotos .shopPhotoNavNext { right: 8px; }
+:global([data-listing-creation-sheet]) .resaleLayoutPhotos.shopPhotoStep .shopPhotoGallery .shopPhotoThumbnails { width: min(100%, 350px); gap: 8px; margin: 4px auto 0; }
+:global([data-listing-creation-sheet]) .resaleLayoutPhotos.shopPhotoStep .shopPhotoUpload [data-slot='file-drop'] { --brand: var(--creation-ink); }
+:global([data-listing-creation-sheet]) .resaleLayoutPhotos.shopPhotoStep .shopPhotoUpload [data-slot='file-drop'] > label {
+  box-sizing: border-box; min-height: 112px; height: auto; padding: 14px; background: #fafafa; border-color: #a1a1aa; color: #18181b;
+}
+:global([data-listing-creation-sheet]) .resaleLayoutPhotos .shopPhotoUpload [data-slot='file-drop'] > label:is(:hover,[data-over='true']) { border-color: var(--creation-ink); background: var(--creation-tint); }
+:global([data-listing-creation-sheet]) .resaleLayoutPhotos .shopPhotoUpload [data-slot='file-drop'] > label > svg,
+:global([data-listing-creation-sheet]) .resaleLayoutPhotos .shopPhotoUpload [data-slot='file-drop'] > label > span:last-of-type { color: #71717a; }
+:global([data-listing-creation-sheet]) .resaleLayoutPhotos [data-photo-requirements] { margin: 0; text-align: center; }
+:global([data-listing-creation-sheet]) .resalePhotoSurface { border-color: #d4d4d8; color: #52525b; }
+:global([data-listing-creation-sheet]) .shopPhotoGallery .shopPhotoThumb .shopPhotoSlotEmpty,
+:global([data-listing-creation-sheet]) .shopPhotoGallery .shopPhotoThumbImage { background: #f4f4f5; border-color: #d4d4d8; color: #71717a; }
+:global([data-listing-creation-sheet]) .shopPhotoGallery .shopPhotoThumbImage[data-active-photo='true'] { border-color: var(--creation-ink); }
+:global([data-listing-creation-sheet]) .shopPhotoThumbnails .shopPhotoRemove { background: #fff; color: #52525b; border-color: #d4d4d8; }
+:global([data-listing-creation-sheet]) .shopPhotoThumbnails .shopPhotoRemove:hover { background: #b91c1c; color: #fff; }
+:global([data-listing-creation-sheet]) :is(.shopPhotoNav,.shopPhotoCounter) { background: #fff; color: #18181b; box-shadow: 0 1px 4px #18181b33; }
+:global([data-listing-creation-sheet]) .shopPhotoNav:hover:not(:disabled) { background: var(--creation-ink); color: #fff; }
+:global([data-listing-creation-sheet]) :is(.shopPhotoNav,.shopPhotoRemove):focus-visible { outline-color: var(--creation-ink); }
+:global([data-listing-creation-sheet]) .shopReviewInfo { color: #18181b; }
+:global([data-listing-creation-sheet]) .shopReviewPrice { color: var(--creation-ink); }
+:global([data-listing-creation-sheet]) .shopReviewFacts,
+:global([data-listing-creation-sheet]) .shopReviewFacts > div { border-color: #e4e4e7; }
+:global([data-listing-creation-sheet]) .shopReviewFacts dt,
+:global([data-listing-creation-sheet]) .shopReviewDescription p { color: #52525b; }
+:global([data-listing-creation-sheet]) .shopReviewFacts dd { color: #18181b; }
+
+/* Loading placeholder mirrors the actual portrait photo step. */
+.creationPhotoLoading { display: grid; align-content: start; gap: 14px; padding: 24px; width: 100%; min-width: 0; overflow-y: auto; }
+.creationPhotoLoadingPreview { width: min(100%, 248px); aspect-ratio: 1; margin: 22px auto 8px; border-radius: 18px; }
+.creationPhotoLoadingSlots { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 8px; width: min(100%,350px); margin-inline: auto; }
+/* The previous Shop-specific dark overrides were more specific than the light base. */
+:global([data-listing-creation-sheet='shop']) .shopWizardStep[data-wizard-step='2'] .fulfillmentSegment { background: #f1f0f3; border-color: #e4e4e7; --uu-segment-accent: #69ff60; }
+:global([data-listing-creation-sheet='shop']) .shopWizardStep[data-wizard-step='2'] .fulfillmentSegment > [class*='indicator'] { background: #69ff60; border: 0; box-shadow: none; }
+:global([data-listing-creation-sheet='shop']) .shopWizardStep[data-wizard-step='2'] .fulfillmentSegment button[aria-pressed='true'] { color: #111; }
+:global([data-listing-creation-sheet='shop']) .shopWizardStep[data-wizard-step='3'] [class*='payment'] > label:has(input[type='radio']:checked) { background: #d1f2d5; border-color: #008c19; box-shadow: inset 0 0 0 1px #008c19; }
+:global([data-listing-creation-sheet='shop']) .shopWizardStep[data-wizard-step='3'] [class*='payment'] > label input[type='radio'] { accent-color: #111; }
+:global([data-listing-creation-sheet='shop']) .shopWizardStep[data-wizard-step='3'] [class*='payment'] > label:focus-within { outline-color: #111; }
+:global([data-listing-creation-sheet='shop']) .shopInventoryPreview { color: #18181b; }
+:global([data-listing-creation-sheet='shop']) .shopInventoryStepper { background: #fff; border-color: #d4d4d8; }
+:global([data-listing-creation-sheet='shop']) .shopInventoryStepper :is(button,output) { color: #18181b; }
+:global([data-listing-creation-sheet='shop']) .shopInventoryStepper button:hover:not(:disabled) { background: #d1f2d5; }
+:global([data-listing-creation-sheet]) .shopReviewPhotos.shopPhotoGallery .shopPhotoSlotEmpty { background: #f4f4f5; border-color: #d4d4d8; color: #71717a; }
+:global([data-listing-creation-sheet]) .shopPhotoGallery .shopPhotoThumb .shopPhotoSlotEmpty:is(:hover,:focus,:focus-visible) { background: #f4f4f5; color: #71717a; border-color: #d4d4d8; }
+:global([data-listing-creation-sheet]) .descriptionColumn textarea[name='meetingLocationDetail'] { height: 100px; min-height: 96px; max-height: none; }
+/* The form gets two-thirds of desktop Details; the decorative art cannot squeeze selects. */
+@media (min-width: 900px) {
+  :global([data-listing-creation-sheet]) :is(.resaleLayoutStep,.shopWizardStep)[data-wizard-step='1'] { grid-template-columns: minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,0.95fr); }
+  :global([data-listing-creation-sheet]) .shopWizardStep[data-wizard-step='1']:has(> .shopInventoryPreview) { grid-template-columns: minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,0.95fr); }
+  :global([data-listing-creation-sheet]) :is(.resaleLayoutStep,.shopWizardStep)[data-wizard-step='1'] > .resaleIllustrationDetails { max-width: 100%; max-height: 260px; }
+  :global([data-listing-creation-sheet='shop']) .shopWizardStep .fulfillmentDescriptionStep:has(.resaleIllustrationFulfillment) { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; }
+  :global([data-listing-creation-sheet='shop']) .shopWizardStep .resaleFulfillmentLeft:has(.resaleIllustrationFulfillment) { display: grid; grid-column: 1; grid-row: 1; }
+  :global([data-listing-creation-sheet='shop']) .shopWizardStep .fulfillmentDescriptionStep:has(.resaleIllustrationFulfillment) > .descriptionColumn { grid-column: 2; grid-row: 1; }
+  :global([data-listing-creation-sheet='shop']) .shopWizardStep .resaleIllustrationFulfillment { grid-column: 1; grid-row: 2; max-width: 325px; max-height: 190px; }
+}
+
+/* No artwork on Details or Fulfillment. Reclaim the third column, preserving actual fields. */
+:global([data-listing-creation-sheet]) :is(.resaleLayoutStep,.shopWizardStep)[data-wizard-step='1'],
+:global([data-listing-creation-sheet]) .shopWizardStep[data-wizard-step='1']:has(> .shopInventoryPreview) { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px 20px; align-content: start; align-items: start; }
+:global([data-listing-creation-sheet]) :is(.resaleLayoutStep,.shopWizardStep)[data-wizard-step='1'] > * { grid-column: auto; grid-row: auto; min-width: 0; width: 100%; }
+:global([data-listing-creation-sheet]) :is(.resaleLayoutStep,.shopWizardStep)[data-wizard-step='1'] > :is(label:has(input[name='title']),label:has(textarea[name='description']),.shopDescriptionField,[role='alert']) { grid-column: 1 / -1 !important; grid-row: auto !important; }
+:global([data-listing-creation-sheet]) .shopWizardStep[data-wizard-step='1']:has(> .shopInventoryPreview) > * { grid-row: auto !important; grid-column: auto !important; }
+:global([data-listing-creation-sheet]) .shopWizardStep[data-wizard-step='1']:has(> .shopInventoryPreview) > :is(label:has(input[name='title']),label:has(textarea[name='description']),.shopDescriptionField,[role='alert']) { grid-column: 1 / -1 !important; }
+:global([data-listing-creation-sheet]) .fulfillmentDescriptionStep { align-items: start; }
+:global([data-listing-creation-sheet='shop']) .shopWizardStep[data-wizard-step='2'] .fulfillmentSegment { --uu-segment-accent: var(--creation-accent); }
+:global([data-listing-creation-sheet='shop']) .shopWizardStep[data-wizard-step='2'] .fulfillmentSegment > [class*='indicator'] { background: var(--creation-accent); }
+:global([data-listing-creation-sheet='shop']) .shopWizardStep[data-wizard-step='2'] .fulfillmentSegment button[aria-pressed='true'] { color: #fff; }
+@media (max-width: 520px) {
+  :global([data-listing-creation-sheet]) :is(.resaleLayoutStep,.shopWizardStep)[data-wizard-step='1'],
+  :global([data-listing-creation-sheet]) .shopWizardStep[data-wizard-step='1']:has(> .shopInventoryPreview) { grid-template-columns: minmax(0,1fr); }
+}

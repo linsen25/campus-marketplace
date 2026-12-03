@@ -1,6 +1,11 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
 
-import { passwordRules, validSignupPassword } from '@/lib/auth-password'
+import {
+  canonicalPassword,
+  passwordRules,
+  validSignupPassword,
+  verifyPasswordWidth,
+} from '@/lib/auth-password'
 import { usernameTakenMessage } from '@/lib/auth-username'
 import { ListingApiError, listingInputRecord } from '@/lib/listing-validation'
 import { isValidEmail } from '@/lib/marketplace-auth'
@@ -63,7 +68,7 @@ async function saveEditedSignupPassword(
   client: ReturnType<typeof createMarketplaceClient>,
   password: string
 ) {
-  const { error } = await client.auth.updateUser({ password })
+  const { error } = await client.auth.updateUser({ password: canonicalPassword(password) })
   if (!error || error.code === 'same_password') return
   await client.auth.signOut({ scope: 'local' })
   throw new ListingApiError(
@@ -174,6 +179,8 @@ export default async function handler(
     if (!isValidEmail(body.email))
       throw new ListingApiError('Enter a valid email address.')
     const email = body.email.trim().toLowerCase()
+    if (email.endsWith('@admin.uu.invalid'))
+      throw new ListingApiError('Use the independent administrator sign-in.', 403)
     const failAuth = (
       error: { status?: number; code?: string } | null,
       fallback: string
@@ -208,10 +215,10 @@ export default async function handler(
     if (action === 'sign-in') {
       if (typeof body.password !== 'string' || !body.password)
         throw new ListingApiError('Enter your email and password.')
-      const { error } = await client.auth.signInWithPassword({
-        email,
-        password: body.password,
-      })
+      const { result: { error } } = await verifyPasswordWidth(
+        body.password,
+        (password) => client.auth.signInWithPassword({ email, password })
+      )
       failAuth(
         error,
         'Unable to log in. Check your email and password, and confirm your email if needed.'
@@ -247,9 +254,10 @@ export default async function handler(
       const username = requireUsername(body.username)
       if (!(await usernameAvailable(client, username)))
         throw new ListingApiError(usernameTakenMessage, 409)
+      const password = canonicalPassword(body.password as string)
       const { data, error } = await client.auth.signUp({
         email,
-        password: body.password as string,
+        password,
         options: {
           data: {
             username,
@@ -292,6 +300,7 @@ export default async function handler(
               email,
               body.email,
               body.password,
+              password,
               body.code,
               process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
             ]
@@ -369,7 +378,7 @@ export default async function handler(
       }
       // Recovery still assigns its new password after recovery OTP verification.
       const { error: passwordError } = await client.auth.updateUser({
-        password: body.password as string,
+        password: canonicalPassword(body.password as string),
       })
       if (passwordError) {
         await client.auth.signOut({ scope: 'local' })

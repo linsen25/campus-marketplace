@@ -1,0 +1,32 @@
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const ts = require('typescript')
+function load(path) {
+  const mod = { exports: {} }
+  const compiled = ts.transpileModule(fs.readFileSync(path, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX }, reportDiagnostics:true })
+  assert.equal(compiled.diagnostics.filter(d => d.category === ts.DiagnosticCategory.Error).length, 0)
+  new Function('require','module','exports',compiled.outputText)(name => name.startsWith('@/lib/') ? load('lib/' + name.slice(6) + '.ts') : require(name), mod, mod.exports)
+  return mod.exports
+}
+const {defaultResalePreferences: defaults, validateResalePreferences: validate} = load('lib/resale-listing-preferences.ts')
+assert.deepEqual(validate(defaults),defaults)
+const chosen = {...defaults, meetingLocation:{label:'Test Place',provider:'google',placeId:'test_place_123'},meetingLocationDetail:'Door A',preferredPaymentMode:'in_person'}
+assert.deepEqual(validate(chosen),chosen)
+assert.throws(() => validate({...chosen, meetingLocation:{label:'Unselected'}}))
+assert.throws(() => validate({...chosen, preferredFulfillment:'DELIVERY'}))
+assert.deepEqual(validate({...chosen, preferredFulfillment:'DELIVERY',preferredPaymentMode:'interac_etransfer',estimatedDeliveryFee:'3.5'}),{...defaults,preferredFulfillment:'DELIVERY',preferredPaymentMode:'uu_pay',estimatedDeliveryFee:'3.50'})
+assert.throws(() => validate({...defaults,estimatedDeliveryFee:'-1'}))
+assert.throws(() => validate({...defaults,meetingLocationDetail:'x'.repeat(101)}))
+const builder=fs.readFileSync('components/listings/listing-form.tsx','utf8')
+assert(builder.includes("!listing && channel === 'resale' && !previewOnly"))
+assert(builder.includes("form.reset({ ...initialListingFields(undefined, 'resale'), ...value })"))
+const favorites=fs.readFileSync('components/listings/favorites.tsx','utf8')
+assert(favorites.includes('getFavoriteListings({'))
+assert(favorites.includes('...(search ? { search } : {})'))
+assert(favorites.includes('...(category ? { category } : {})'))
+assert(favorites.includes('key={JSON.stringify([debouncedSearch,category,sort])}'))
+const preferences=fs.readFileSync('components/home/resale-preferences.tsx','utf8')
+assert(preferences.includes('radius: 999'))
+assert(preferences.includes('searchPillClassName={styles.resalePlaceSearch}'))
+assert(preferences.includes("api(owner), 'PUT', value"))
+console.log('PASS: resale preference validation, new-listing-only wiring, Favorites query/toolbar wiring; no DB or browser')

@@ -24,6 +24,9 @@ interface ExpandableCardProps {
   media?: ReactNode
   expandedMedia?: ReactNode
   topAction?: ReactNode
+  /** Opt-in Market layout; all other expandable consumers keep their geometry. */
+  marketLayout?: boolean
+  expandedMediaBelow?: ReactNode
   /** Receives the shared close lifecycle for overlays with a top-only action. */
   renderTopAction?: (close: () => void) => ReactNode
   primaryAction?: ReactNode
@@ -48,6 +51,8 @@ interface ExpandableCardProps {
   triggerLabel?: string
   /** Opt-in visual prototype seam; omitted by real Marketplace cards. */
   visualRadius?: number
+  /** Opt-in Welcome demo: avoid a transparent media handoff while opening. */
+  opaqueMediaEntrance?: boolean
 }
 
 const prototypeMediaClip = (radius?: number): CSSProperties =>
@@ -171,12 +176,16 @@ function ExpandedContentFade({
   entrance = false,
   className,
   children,
+  marketInfo,
+  marketActions,
 }: {
   closing: boolean
   reducedMotion: boolean | null
   entrance?: boolean
   className: string
   children: ReactNode
+  marketInfo?: boolean
+  marketActions?: boolean
 }) {
   let duration = entrance && !closing ? 0.18 : 0.14
   let delay = entrance && !closing ? 0.12 : 0
@@ -187,6 +196,8 @@ function ExpandedContentFade({
   return (
     <motion.div
       className={className}
+      data-market-info={marketInfo || undefined}
+      data-market-actions={marketActions || undefined}
       initial={entrance ? { opacity: reducedMotion ? 1 : 0 } : false}
       animate={{ opacity: closing ? 0 : 1 }}
       exit={{ opacity: 0 }}
@@ -206,6 +217,8 @@ export function ExpandableCard({
   children,
   media,
   expandedMedia = media,
+  marketLayout = false,
+  expandedMediaBelow,
   topAction,
   renderTopAction,
   primaryAction,
@@ -221,6 +234,7 @@ export function ExpandableCard({
   openOnMount = false,
   interactiveMedia = false,
   visualRadius,
+  opaqueMediaEntrance = false,
   collapsedContent = title,
   expandedEyebrow = title,
   triggerLabel = `Open example listing: ${expandedTitle}, ${title}`,
@@ -229,6 +243,7 @@ export function ExpandableCard({
   const [active, setActive] = useState(false)
   const [mounted, setMounted] = useState(false)
   const [settled, setSettled] = useState(false)
+  const [inlineMarketActions, setInlineMarketActions] = useState(false)
   const id = useId()
   const reducedMotion = useReducedMotion()
   const triggerRef = useRef<HTMLElement | null>(null)
@@ -353,6 +368,8 @@ export function ExpandableCard({
     page?.setAttribute('inert', '')
     dialog?.focus({ preventScroll: true })
     const onKeyDown = (event: KeyboardEvent) => {
+      // A native FadingDialog (photo preview, review photo or another modal) owns its focus.
+      if (marketLayout && document.querySelector('dialog[open]')) return
       if (event.key === 'Escape') {
         event.preventDefault()
         close()
@@ -390,12 +407,52 @@ export function ExpandableCard({
       html.style.scrollBehavior = oldScrollBehavior
       onOverlayActiveChange?.(false)
     }
-  }, [active, onOverlayActiveChange, close, restoreFocusTo])
+  }, [active, onOverlayActiveChange, close, restoreFocusTo, marketLayout])
+
+  // Market desktop actions belong at the bottom of the information column.
+  // Mobile retains the shared footer outside the scrolling content.
+  useEffect(() => {
+    if (!marketLayout || !open || hideActions) {
+      setInlineMarketActions(false)
+      return undefined
+    }
+    const query = window.matchMedia('(min-width: 768px)')
+    const update = () => setInlineMarketActions(query.matches)
+    update()
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [marketLayout, open, hideActions])
 
   const spring = listingLayoutTransition(reducedMotion)
   // Multi-photo media has native buttons. Avoid nesting those inside a button;
   // the source geometry and every shared-media animation remain unchanged.
   const Trigger = interactiveMedia ? 'div' : 'button'
+  const expandedMediaSlot = media && (
+    <motion.div
+      ref={expandedMediaRef}
+      layoutId={
+        phase === 'returning' ? undefined : `media-${id}`
+      }
+      style={{
+        borderRadius: visualRadius,
+        visibility:
+          phase === 'returning' ? 'hidden' : undefined,
+      }}
+      transition={spring}
+      className={cn(
+        styles.media,
+        opaqueMediaEntrance && phase === 'opening' && styles.opaqueOpeningMedia
+      )}
+      onLayoutAnimationComplete={() => {
+        if (phaseRef.current === 'opening') {
+          setSettled(true)
+          setPhase('open')
+        }
+      }}
+    >
+      {expandedMedia}
+    </motion.div>
+  )
   return (
     <>
       <Trigger
@@ -526,7 +583,7 @@ export function ExpandableCard({
                   />
                   <motion.div
                     layoutRoot={true}
-                    initial={{ opacity: 0 }}
+                    initial={{ opacity: opaqueMediaEntrance ? 1 : 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     ref={dialogRef}
@@ -541,34 +598,27 @@ export function ExpandableCard({
                     aria-modal="true"
                     aria-labelledby={`title-${id}`}
                     tabIndex={-1}
-                    className={styles.dialog}
+                    className={cn(styles.dialog, marketLayout && styles.marketDialog)}
+                    data-market-product-detail={marketLayout || undefined}
                     style={{ borderRadius: visualRadius }}
                   >
+                    {marketLayout && (topAction || renderTopAction) && (
+                      <ExpandedContentFade
+                        className={styles.marketHeader}
+                        closing={phase === 'returning'}
+                        reducedMotion={reducedMotion}
+                      >
+                        {renderTopAction ? renderTopAction(close) : topAction}
+                      </ExpandedContentFade>
+                    )}
                     <ExpandableCardScrollArea settled={settled}>
-                      {media && (
-                        <motion.div
-                          ref={expandedMediaRef}
-                          layoutId={
-                            phase === 'returning' ? undefined : `media-${id}`
-                          }
-                          style={{
-                            borderRadius: visualRadius,
-                            visibility:
-                              phase === 'returning' ? 'hidden' : undefined,
-                          }}
-                          transition={spring}
-                          className={styles.media}
-                          onLayoutAnimationComplete={() => {
-                            if (phaseRef.current === 'opening') {
-                              setSettled(true)
-                              setPhase('open')
-                            }
-                          }}
-                        >
-                          {expandedMedia}
-                        </motion.div>
-                      )}
-                      {(topAction || renderTopAction) && (
+                      {marketLayout ? (
+                        <div className={styles.marketMediaColumn} data-market-gallery>
+                          {expandedMediaSlot}
+                          {expandedMediaBelow}
+                        </div>
+                      ) : expandedMediaSlot}
+                      {!marketLayout && (topAction || renderTopAction) && (
                         <ExpandedContentFade
                           className={styles.topAction}
                           closing={phase === 'returning'}
@@ -579,6 +629,7 @@ export function ExpandableCard({
                       )}
                       <ExpandedContentFade
                         className={styles.info}
+                        marketInfo={marketLayout}
                         closing={phase === 'returning'}
                         reducedMotion={reducedMotion}
                         entrance={true}
@@ -595,11 +646,23 @@ export function ExpandableCard({
                           {expandedTitle}
                         </h3>
                         {children}
+                        {marketLayout && inlineMarketActions && !hideActions && (
+                          <ExpandedContentFade
+                            className={cn(styles.actions, styles.marketInlineActions)}
+                            marketActions
+                            closing={phase === 'returning'}
+                            reducedMotion={reducedMotion}
+                          >
+                            {renderCloseControl(close, renderCloseAction)}
+                            {primaryAction}
+                          </ExpandedContentFade>
+                        )}
                       </ExpandedContentFade>
                     </ExpandableCardScrollArea>
-                    {!hideActions && (
+                    {!hideActions && !(marketLayout && inlineMarketActions) && (
                       <ExpandedContentFade
                         className={styles.actions}
+                        marketActions={marketLayout}
                         closing={phase === 'returning'}
                         reducedMotion={reducedMotion}
                       >

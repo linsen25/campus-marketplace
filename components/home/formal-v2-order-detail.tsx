@@ -1,9 +1,11 @@
+import { LoadingLine } from '@/components/ui/data-loading-skeletons'
 import { AlertCircle, CheckCircle2, Clock3 } from 'lucide-react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useState } from 'react'
 
 import ShiningButton from '@/components/animata/button/shining-button'
 import { useOrderFlow } from '@/hooks/use-order-flow'
+import type { OrderFlowData } from '@/hooks/use-order-flow'
 import {
   currentOrderStep,
   participantOrderStatus,
@@ -50,6 +52,8 @@ function V2OrderPresentation({
   onUpdated,
   canRate,
   onGoToReview,
+  flow,
+  example,
 }: {
   order: FormalOrder
   role: 'buyer' | 'seller'
@@ -61,9 +65,10 @@ function V2OrderPresentation({
   onUpdated?: (order: FormalOrder, serverTime: string) => void
   canRate?: boolean
   onGoToReview?: () => void | Promise<unknown>
+  flow: ReturnType<typeof useOrderFlow>
+  example?: { actionLabel: string; onAdvance: () => void; statusNote: string }
 }) {
   const reducedMotion = useReducedMotion()
-  const flow = useOrderFlow(order, role)
   const flowUnavailable = order.lifecycle === 'open' && Boolean(flow.error)
   const authoritativePage = workspacePage(
     order,
@@ -145,7 +150,7 @@ function V2OrderPresentation({
     viewingAgreement ? buyerConfirmed : null
   )
   let statusTitle = status
-  let statusDescription = 'Loading the authoritative Order state.'
+  let statusDescription = ''
   if (order.lifecycle === 'cancelled')
     statusDescription =
       'This Order was cancelled. No normal transaction action remains.'
@@ -323,7 +328,10 @@ function V2OrderPresentation({
   const backToWorkspace = () => {
     if (navigating) return
     setNavigating(true)
-    if (page === 'exchange') {
+    if (example) {
+      setNavigating(false)
+      onBack()
+    } else if (page === 'exchange') {
       setViewedAgreement(true)
       setNavigating(false)
     } else {
@@ -507,10 +515,10 @@ function V2OrderPresentation({
             >
               <div className={pdfStyles.summaryHeading}>
             <h4>{page === 'agreement' ? 'Order Summary' : 'Order Information'}</h4>
-            {page === 'completed' && (
+            {!example && page === 'completed' && (
               <span className={pdfStyles.pdfAction}><ShiningButton variant={orderChannel === 'shop' ? 'green' : 'purple'} showArrow={false} desktopAppearance={true} onClick={printCompleted}>Print / Save PDF</ShiningButton></span>
             )}
-            {page === 'agreement' && agreement?.complete &&
+            {!example && page === 'agreement' && agreement?.complete &&
               agreement.sellerConfirmedAt && agreement.buyerConfirmedAt && order.economics && (
                 <span className={pdfStyles.pdfAction}><ShiningButton
                   variant={orderChannel === 'shop' ? 'green' : 'purple'}
@@ -649,10 +657,11 @@ function V2OrderPresentation({
       data-order-page={page}
       data-order-channel={orderChannel}
       data-order-workspace={mode}
+      data-order-example={example ? true : undefined}
     >
       <header className={pageStyles.header}>
         <div className={pageStyles.headerCopy}>
-          <p className={styles.eyebrow}>ORDER #{orderNumber(order.id)}</p>
+          <p className={styles.eyebrow}>{example ? 'EXAMPLE ORDER · LOCAL DEMO' : `ORDER #${orderNumber(order.id)}`}</p>
           <h3>{pageTitle}</h3>
           <p className={pageStyles.headerMeta}>
             {createdAt ? `Created ${createdAt}` : 'Created date unavailable'}
@@ -690,10 +699,15 @@ function V2OrderPresentation({
           data-agreement-waiting={page === 'agreement' && order.lifecycle === 'open' && Boolean(agreement) && !agreement?.complete && !flowUnavailable && !cancellation?.state ? true : undefined}
           data-channel-guidance={page === 'completed' && order.lifecycle === 'completed' ? true : page === 'exchange' && order.lifecycle === 'open' && agreement?.complete && !flowUnavailable && !cancellation?.state && order.paymentStatus !== 'failed' && exchange?.status !== 'disputed' ? true : undefined}
         >
-          <h4>{page === 'completed' ? <CheckCircle2 size={17} aria-hidden="true" /> : <Clock3 size={17} aria-hidden="true" />}{page === 'completed' ? 'Order completed successfully' : statusTitle}</h4>
-          <p>{statusDescription}</p>
+          <h4>{page === 'completed' ? <CheckCircle2 size={17} aria-hidden="true" /> : <Clock3 size={17} aria-hidden="true" />}{order.lifecycle === 'open' && !flow.data && !flow.error ? <LoadingLine label="Loading order status" width="12rem" /> : page === 'completed' ? 'Order completed successfully' : statusTitle}</h4>
+          <p>{order.lifecycle === 'open' && !flow.data && !flow.error ? <LoadingLine label="Loading order state" width="100%" /> : example ? example.statusNote : statusDescription}</p>
         </section>
-        {page === 'completed' ? orderInformationNode : page === 'exchange' && terms.paymentMode === 'external' && terms.fulfillment === 'on_campus' ? (
+        {page === 'completed' ? orderInformationNode : example ? (
+          <>
+            {participantNode}
+            {orderInformationNode}
+          </>
+        ) : page === 'exchange' && terms.paymentMode === 'external' && terms.fulfillment === 'on_campus' ? (
           <div className={pageStyles.exchangeColumns} data-interac-awaiting-receipt={interacAwaitingReceipt || undefined}>
             <div className={pageStyles.exchangePrimary}>
               {participantNode}
@@ -725,7 +739,7 @@ function V2OrderPresentation({
                       />
           </>
         )}
-        {order.lifecycle === 'open' && (
+        {!example && order.lifecycle === 'open' && (
           <OrderFlowCancellation
             order={order}
             role={role}
@@ -751,7 +765,9 @@ function V2OrderPresentation({
           </ShiningButton>
         </div>
         <div className={pageStyles.footerRight} style={page === 'completed' && !(role === 'buyer' && canRate && onGoToReview) ? { display: 'none' } : undefined}>
-          {page === 'completed' && role === 'buyer' && canRate && onGoToReview ? (
+          {example && page !== 'completed' ? (
+            <ShiningButton variant={orderChannel === 'shop' ? 'green' : 'purple'} desktopAppearance showArrow={false} onClick={example.onAdvance}>{example.actionLabel}</ShiningButton>
+          ) : page === 'completed' && role === 'buyer' && canRate && onGoToReview ? (
             <ShiningButton variant={orderChannel === 'shop' ? 'green' : 'purple'} desktopAppearance showArrow={false} loading={navigating} disabled={navigating}
               onClick={async () => {
                 if (navigating) return
@@ -782,12 +798,34 @@ function V2OrderPresentation({
     </section>
   )
 }
-export function FormalV2OrderDetail(
-  props: Parameters<typeof V2OrderPresentation>[0]
-) {
+type LiveOrderProps = Omit<Parameters<typeof V2OrderPresentation>[0], 'flow' | 'example'>
+
+function LiveV2OrderPresentation(props: LiveOrderProps) {
+  const flow = useOrderFlow(props.order, props.role)
+  return <V2OrderPresentation {...props} flow={flow} />
+}
+
+export function FormalV2OrderDetail(props: LiveOrderProps) {
   if (!props.order.v2)
     return <p role="alert">Order snapshot unavailable. Retry refresh.</p>
-  return (
-    <V2OrderPresentation key={`${props.order.id}:${props.role}`} {...props} />
-  )
+  return <LiveV2OrderPresentation key={`${props.order.id}:${props.role}`} {...props} />
+}
+
+/** Public illustrative renderer: never mounts the real Order hook, payment,
+ *  credential, cancellation, print or current-stage mutation components. */
+export function WelcomeOrderExample({ order, data, onBack, onAdvance, actionLabel, statusNote, onGoToReview }: {
+  order: FormalOrder
+  data: OrderFlowData
+  onBack: () => void
+  onAdvance: () => void
+  actionLabel: string
+  statusNote: string
+  onGoToReview: () => void
+}) {
+  if (!order.v2 || !order.id.startsWith('welcome-demo-') || data.fulfillment.orderId !== order.id)
+    return <p role="alert">Example order unavailable.</p>
+  return <V2OrderPresentation key={order.id} order={order} role="buyer" mode="purchases" offset={0}
+    onBack={onBack} onRefresh={async () => undefined} onCancelled={() => undefined}
+    canRate={true} onGoToReview={onGoToReview}
+    flow={{ data, error: '', refresh: async () => undefined }} example={{ actionLabel, onAdvance, statusNote }} />
 }

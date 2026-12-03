@@ -267,6 +267,18 @@ async function main() {
       throw Error('Unexpected simulator RPC')
     },
   }
+  // These imports are loaded by the Order services even on blocked paths.
+  // Fail closed: none of these functions should run in the simulator gate test.
+  const unexpectedOrderDependency = () => {
+    throw new Error('Unexpected order dependency call during blocked payment test')
+  }
+  dependencies['@/lib/marketplace-test-environment'] = {
+    configuredUuProjectRef: unexpectedOrderDependency,
+  }
+  dependencies['@/lib/order-history-receipt'] = {
+    withOrderHistoryAndReceipt: unexpectedOrderDependency,
+    withTrustedOrderHistory: unexpectedOrderDependency,
+  }
   dependencies['@/lib/server/financial-capabilities-service'] = {
     requireFinancialEnvironment: () => {},
     createTrustedFinancialClient: () => blockedClient,

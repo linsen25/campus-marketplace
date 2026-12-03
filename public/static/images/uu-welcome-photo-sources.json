@@ -1,0 +1,89 @@
+{
+  "license": "https://www.pexels.com/license/",
+  "photos": [
+    {
+      "file": "uu-welcome-campus-7972653.jpg",
+      "photoId": 7972653,
+      "photographer": "George Pak",
+      "page": "https://www.pexels.com/photo/students-walking-on-the-campus-7972653/",
+      "download": "https://images.pexels.com/photos/7972653/pexels-photo-7972653.jpeg?auto=compress&cs=tinysrgb&w=1600&fm=jpg",
+      "sha256": "5e039d84ad7b3c5c3ee783b1093fca83f2e55f93c621363a25fffd764a8b0ea7",
+      "width": 1600,
+      "height": 1067,
+      "bytes": 244208,
+      "use": "Illustrative stock photography, not actual UU users, events or university endorsement."
+    },
+    {
+      "file": "uu-welcome-maker-34132717.jpg",
+      "photoId": 34132717,
+      "photographer": "Bulat369",
+      "page": "https://www.pexels.com/photo/woman-selling-handmade-jewelry-at-outdoor-market-34132717/",
+      "download": "https://images.pexels.com/photos/34132717/pexels-photo-34132717.jpeg?auto=compress&cs=tinysrgb&w=1600&fm=jpg",
+      "sha256": "d7f7225ed5f0b89be245298a7f608fdee39980564196978d95c264a083df453a",
+      "width": 1600,
+      "height": 2844,
+      "bytes": 423411,
+      "use": "Illustrative stock photography, not actual UU users, events or university endorsement."
+    },
+    {
+      "file": "uu-welcome-crafts-37037744.jpg",
+      "photoId": 37037744,
+      "photographer": "Kimmo Vainio",
+      "page": "https://www.pexels.com/photo/charming-outdoor-market-stall-with-handmade-crafts-37037744/",
+      "download": "https://images.pexels.com/photos/37037744/pexels-photo-37037744.jpeg?auto=compress&cs=tinysrgb&w=1600&fm=jpg",
+      "sha256": "ae7086008eb2adfc9eebe16aa2d05b876ba10b30b84e4ddbb1bf92e45d5d0f42",
+      "width": 1600,
+      "height": 1043,
+      "bytes": 314652,
+      "use": "Illustrative stock photography, not actual UU users, events or university endorsement."
+    },
+    {
+      "file": "uu-welcome-market-33936691.jpg",
+      "photoId": 33936691,
+      "photographer": "Newman Photographs",
+      "page": "https://www.pexels.com/photo/vibrant-outdoor-market-scene-with-shoppers-33936691/",
+      "download": "https://images.pexels.com/photos/33936691/pexels-photo-33936691.jpeg?auto=compress&cs=tinysrgb&w=1600&fm=jpg",
+      "sha256": "394adc337f2fcd4c57921c6b599c2cc405f42d2c94aaeb00b0071167959c9fbd",
+      "width": 1600,
+      "height": 1067,
+      "bytes": 159594,
+      "use": "Illustrative stock photography, not actual UU users, events or university endorsement."
+    },
+    {
+      "file": "uu-welcome-books-25310186.jpg",
+      "photoId": 25310186,
+      "photographer": "fotovegraf",
+      "page": "https://www.pexels.com/photo/people-at-market-in-town-25310186/",
+      "download": "https://images.pexels.com/photos/25310186/pexels-photo-25310186.jpeg?auto=compress&cs=tinysrgb&w=1600&fm=jpg",
+      "sha256": "ef55a0c36006872c1510ba4cbcbdd8b48d19bc293d18b405f1cdf30186625389",
+      "width": 1600,
+      "height": 2843,
+      "bytes": 462190,
+      "use": "Illustrative stock photography, not actual UU users, events or university endorsement."
+    },
+    {
+      "file": "uu-welcome-flea-15101871.jpg",
+      "photoId": 15101871,
+      "photographer": "Beyzaa",
+      "page": "https://www.pexels.com/photo/a-crowd-on-a-flea-market-15101871/",
+      "download": "https://images.pexels.com/photos/15101871/pexels-photo-15101871.jpeg?auto=compress&cs=tinysrgb&w=1600&fm=jpg",
+      "sha256": "744e562e25f283b9b78f31df9379af65e7d937d96aa3e693ffdf4420299d21b6",
+      "width": 1600,
+      "height": 1067,
+      "bytes": 278258,
+      "use": "Illustrative stock photography, not actual UU users, events or university endorsement."
+    },
+    {
+      "file": "uu-welcome-friends-7972647.jpg",
+      "photoId": 7972647,
+      "photographer": "George Pak",
+      "page": "https://www.pexels.com/photo/college-friends-walking-and-looking-at-notes-7972647/",
+      "download": "https://images.pexels.com/photos/7972647/pexels-photo-7972647.jpeg?auto=compress&cs=tinysrgb&w=1600&fm=jpg",
+      "sha256": "e7027c060cb495c0f933834036852e8e673feec7fd33964d99b6f6e72c29486a",
+      "width": 1600,
+      "height": 1067,
+      "bytes": 167953,
+      "use": "Illustrative stock photography, not actual UU users, events or university endorsement."
+    }
+  ]
+}

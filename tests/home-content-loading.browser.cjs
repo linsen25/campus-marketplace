@@ -19,7 +19,8 @@ const item = {
   createdAt: '2026-10-05',
   updatedAt: '2026-10-05',
 }
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE)
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright-core')
+const base = process.env.BASE_URL || process.env.HOME_TEST_URL || 'http://localhost:3100'
 ;(async () => {
   const browser = await chromium.launch({
     executablePath: process.env.BROWSER_EXECUTABLE,
@@ -81,9 +82,21 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE)
       async function select(group, child) {
         if (width < 1024) {
           const menu = page.locator('[data-smooth-dropdown]')
-          await menu
-            .getByRole('button', { name: 'Show more', exact: true })
-            .click()
+          // Session hydration can replace the compact trigger once before it
+          // settles. Retry only detached-render attempts; a real inaccessible
+          // navigation control still fails the test.
+          let opened = false
+          for (let attempt = 0; attempt < 5 && !opened; attempt++) {
+            try {
+              await menu
+                .getByRole('button', { name: 'Open Home navigation', exact: true })
+                .click({ timeout: 5000 })
+              opened = true
+            } catch (error) {
+              if (attempt === 4) throw error
+              await page.waitForTimeout(150)
+            }
+          }
           if (
             child &&
             !(await menu
@@ -137,7 +150,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE)
         await page.waitForTimeout(200)
       }
       await page.goto(
-        (process.env.HOME_TEST_URL || 'http://localhost:3100') + '/home',
+        base + '/home?section=profile',
         {
           waitUntil: 'domcontentloaded',
         }
@@ -215,8 +228,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE)
       for (populated of [false, true])
         for (const name of ['my-listings', 'favorites']) {
           await page.goto(
-            (process.env.HOME_TEST_URL || 'http://localhost:3100') +
-              '/home?section=' +
+            base + '/home?section=' +
               name,
             { waitUntil: 'domcontentloaded' }
           )

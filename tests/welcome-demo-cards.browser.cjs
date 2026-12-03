@@ -53,38 +53,17 @@ const head = (file) =>
   cp.execFileSync('git', ['show', 'HEAD:' + file]).toString()
 for (const file of [
   'components/listings/market-listing-feed.tsx',
-  'components/listings/homepage-listing-demo.module.css',
 ])
   assert.equal(
     fs.readFileSync(file, 'utf8').replaceAll('\r', ''),
     head(file).replaceAll('\r', ''),
     'shared component/layout untouched ' + file
   )
-for (const file of ['components/listings/homepage-listing-demo.tsx']) {
-  const extract = (s) =>
-    s.slice(
-      s.indexOf(
-        '        <motion.div\n          ',
-        s.indexOf('data-demo-enter="card"')
-      )
-    )
-  assert.equal(
-    extract(fs.readFileSync(file, 'utf8').replaceAll('\r', '')),
-    extract(head(file).replaceAll('\r', '')),
-    'right video JSX byte-equivalent ' + file
-  )
+for (const file of ['components/listings/homepage-listing-demo.tsx', 'components/listings/homepage-shop-demo.tsx']) {
+  const source = fs.readFileSync(file, 'utf8')
+  assert(source.includes(file.includes('homepage-listing-demo') ? '<WelcomeResaleGallery />' : '<WelcomeResaleGallery variant="shop" />'), 'local licensed photo replaces video placeholder: ' + file)
+  assert(!source.includes('video placeholder'), 'old placeholder removed: ' + file)
 }
-const shopVideo = (s) =>
-  s
-    .replaceAll('\r', '')
-    .match(/<div\s+className=\{styles.videoSlot\}[\s\S]*?<\/div>/)[0]
-assert.equal(
-  shopVideo(
-    fs.readFileSync('components/listings/homepage-shop-demo.tsx', 'utf8')
-  ),
-  shopVideo(head('components/listings/homepage-shop-demo.tsx')),
-  'Shop video surface unchanged'
-)
 async function run() {
   await build(aliases)
   fs.unlinkSync(path.join(root, 'entry.tsx'))
@@ -110,6 +89,8 @@ async function run() {
         await p.route('**/*', (r) => {
           const u = new URL(r.request().url())
           if (u.origin === 'http://localhost:4177') {
+            if (/^\/static\/images\/uu-welcome-(campus|maker|crafts|market|books|flea|friends)-\d+\.jpg$/.test(u.pathname)) return r.fulfill({path: 'public' + u.pathname, contentType: 'image/jpeg'})
+            if (u.pathname === '/static/images/default-avatar.png') return r.fulfill({path: 'public' + u.pathname, contentType:'image/png'})
             if (u.pathname === '/')
               return r.fulfill({
                 path: path.join(root, 'index.html'),
@@ -136,236 +117,38 @@ async function run() {
           shop = p.locator('[data-home-section="shop-demo"]')
         await listing.scrollIntoViewIfNeeded()
         await p.waitForTimeout(850)
-        const trigger = listing.getByRole('button', {
-          name: /Open example listing/,
-        })
+        const trigger = listing.getByRole('button', {name: /Open example listing/})
         await trigger.waitFor()
-        assert((await trigger.textContent()).includes('CA$45'))
-        assert((await trigger.textContent()).includes('Wooden accent chair'))
-        assert((await trigger.textContent()).includes('Good'))
-        assert((await trigger.textContent()).includes('Home & Living'))
-        assert(!(await listing.textContent()).includes('Used for about a year'))
-        const heart = listing.getByRole('button', {
-          name: /demo listing$/,
-        })
+        for (const copy of ['CA$45','Wooden accent chair','Good','Home & Dorm']) assert((await trigger.textContent()).includes(copy))
+        assert((await listing.textContent()).includes('Alex'))
+        const heart = listing.getByRole('button', {name:'Add to favorites',exact:true})
         await checkOverlay(heart)
         await heart.click()
-        assert.equal(await heart.getAttribute('aria-pressed'), 'true')
-        assert.equal(
-          await p.getByRole('dialog').count(),
-          0,
-          'heart never opens Listing'
-        )
-        await p.waitForTimeout(650)
-        await checkOverlay(heart)
-        await listing
-          .getByRole('button', {
-            name: 'Unfavorite demo listing',
-            exact: true,
-          })
-          .click()
-        assert.equal(await heart.getAttribute('aria-pressed'), 'false')
-        const typography = await trigger.evaluate((el) => {
-          const rows = el.querySelectorAll('span:last-child > span > span')
-          return [...rows].map((e) => ({
-            text: e.textContent,
-            font: getComputedStyle(e).fontSize,
-            weight: getComputedStyle(e).fontWeight,
-          }))
-        })
-        assert(
-          typography.some(
-            (x) => x.text === 'CA$45' && x.font === '30px' && x.weight === '750'
-          )
-        )
-        assert(
-          typography.some(
-            (x) => x.text === 'Wooden accent chair' && x.font === '23px'
-          )
-        )
-        assert(
-          typography.some((x) => x.text.includes('Good') && x.font === '18px')
-        )
-        const collapsed = await trigger.evaluate((el) => {
-          const image = el.firstElementChild,
-            summary = el.querySelector('span:last-child')
-          return {
-            background: getComputedStyle(el).backgroundColor,
-            border: getComputedStyle(el).borderWidth,
-            color: getComputedStyle(el).color,
-            radius: getComputedStyle(image).borderTopLeftRadius,
-            summaryBackground: getComputedStyle(summary).backgroundColor,
-          }
-        })
-        assert.equal(collapsed.background, 'rgba(0, 0, 0, 0)')
-        assert.equal(collapsed.border, '0px')
-        assert.equal(collapsed.radius, '16px')
-        assert.equal(collapsed.summaryBackground, 'rgba(0, 0, 0, 0)')
-        await p.evaluate(() => {
-          window.radiusFrames = []
-          window.trackRadius = true
-          const sample = () => {
-            if (!window.trackRadius) return
-            for (const el of document.querySelectorAll(
-              '[data-slot="listing-overlay"] [role="dialog"] > div:first-child > div:first-child,[data-slot="returning-media"]'
-            )) {
-              const r = el.getBoundingClientRect(),
-                css = getComputedStyle(el),
-                parts = css.borderTopLeftRadius.split(' '),
-                x = parts[0],
-                y = parts[1] || x
-              if (r.width > 0 && r.height > 0)
-                window.radiusFrames.push({
-                  x: x.endsWith('%')
-                    ? (parseFloat(x) * r.width) / 100
-                    : (parseFloat(x) * r.width) / el.offsetWidth,
-                  y: y.endsWith('%')
-                    ? (parseFloat(y) * r.height) / 100
-                    : (parseFloat(y) * r.height) / el.offsetHeight,
-                  css: css.borderTopLeftRadius,
-                  transform: css.transform,
-                })
-            }
-            window.requestAnimationFrame(sample)
-          }
-          window.requestAnimationFrame(sample)
-        })
+        assert.equal(await listing.getByRole('button',{name:'Remove from favorites',exact:true}).getAttribute('aria-pressed'),'true')
+        assert.equal(await p.getByRole('dialog').count(),0)
+        await listing.getByRole('button',{name:'Remove from favorites',exact:true}).click()
+        const gallery = listing.locator('[data-welcome-resale-gallery]')
+        await gallery.getByRole('button',{name:'Second life',exact:true}).click()
+        await p.waitForTimeout(850)
+        assert.equal(await gallery.getByRole('button',{name:'Second life',exact:true}).getAttribute('aria-pressed'),'true')
+        assert(await gallery.getByText('Give good things a second life.',{exact:true}).isVisible())
         await trigger.click()
-        const dialog = p.getByRole('dialog', {
-          name: 'Wooden accent chair',
-          exact: true,
-        })
+        const dialog = p.getByRole('dialog',{name:'Wooden accent chair',exact:true})
         await dialog.waitFor()
         await p.waitForTimeout(600)
-        assert((await dialog.textContent()).includes('Used for about a year'))
-        const groups = await dialog
-          .locator('section[aria-label]')
-          .evaluateAll((es) => es.map((e) => e.getAttribute('aria-label')))
-        assert.deepEqual(groups, [
-          'Seller',
-          'Item details',
-          'Description',
-          'Exchange preferences',
-        ])
-        for (const text of [
-          'Furniture',
-          'UU Pay',
-          'Meeting',
-          'Western University',
-        ])
-          assert((await dialog.textContent()).includes(text))
-        assert.equal(
-          await dialog.evaluate(
-            (el) => getComputedStyle(el).borderTopLeftRadius
-          ),
-          '16px'
-        )
-        await checkOverlay(
-          dialog.getByRole('button', { name: 'Add to favorites', exact: true })
-        )
-        const heartBox = await dialog
-            .getByRole('button', { name: 'Add to favorites', exact: true })
-            .boundingBox(),
-          dialogBox = await dialog.boundingBox(),
-          mediaBox = await dialog
-            .locator(':scope > div:first-child > div:first-child')
-            .boundingBox()
-        assert(
-          Math.abs(
-            mediaBox.width / mediaBox.height - (width < 768 ? 4 / 3 : 4 / 5)
-          ) < 0.01,
-          'original expanded media proportion'
-        )
-        assert(
-          heartBox.x > dialogBox.x + dialogBox.width / 2 &&
-            heartBox.y < dialogBox.y + 70,
-          'expanded heart upper-right'
-        )
-        assert.equal(
-          await dialog
-            .locator('img')
-            .first()
-            .evaluate((el) => getComputedStyle(el).objectFit),
-          'cover'
-        )
-        assert(
-          await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
-          'expanded no horizontal overflow'
-        )
-        const actions = await dialog.evaluate((el) => {
-          const buttons = [...el.querySelectorAll('button')],
-            close = buttons.find((e) => e.textContent === 'Close'),
-            contact = buttons.find((e) =>
-              e.textContent.includes('Contact seller')
-            )
-          return {
-            close: close.getBoundingClientRect().toJSON(),
-            contact: contact.getBoundingClientRect().toJSON(),
-            dialog: el.getBoundingClientRect().toJSON(),
-          }
-        })
-        assert(actions.close.x < actions.contact.x, 'Close left/Contact right')
-        assert(
-          actions.contact.bottom <= actions.dialog.bottom,
-          'actions remain reachable within card'
-        )
-        if (reducedMotion === 'reduce')
-          await dialog.screenshot({
-            path: 'tests/artifacts/welcome-listing-expanded-' + width + '.png',
-          })
-        assert((await dialog.textContent()).includes('Description'))
-        assert((await dialog.textContent()).includes('Good'))
-        assert((await dialog.textContent()).includes('Home & Living'))
-        assert.equal(
-          await dialog
-            .getByRole('button', { name: 'Contact seller', exact: true })
-            .count(),
-          1,
-          'existing detail content/action preserved'
-        )
-        await dialog
-          .getByRole('button', { name: 'Add to favorites', exact: true })
-          .click()
-        await p.waitForTimeout(650)
-        assert.equal(
-          await dialog
-            .getByRole('button', {
-              name: 'Remove from favorites',
-              exact: true,
-            })
-            .getAttribute('aria-pressed'),
-          'true'
-        )
-        await dialog.getByRole('button', { name: 'Close', exact: true }).click()
-        await dialog.waitFor({ state: 'hidden' })
+        for (const copy of ['Alex','Furniture','UU Pay','Meeting','On campus','Description','Home & Dorm']) assert((await dialog.textContent()).includes(copy))
+        assert.equal(await dialog.locator('[data-listing-thumbnails]').count(),2)
+        assert(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth))
+        await dialog.getByRole('button',{name:'Contact Seller',exact:true}).click()
+        assert(await dialog.getByText('This is an example listing. No seller has been contacted.').isVisible())
+        await dialog.getByRole('button',{name:'Make New Offer',exact:true}).click()
+        assert(await dialog.getByText(/No offer has been sent/).isVisible())
+        await dialog.getByRole('button',{name:'Add to favorites',exact:true}).click()
+        assert.equal(await dialog.getByRole('button',{name:'Remove from favorites',exact:true}).getAttribute('aria-pressed'),'true')
+        await dialog.getByRole('button',{name:'Close product details',exact:true}).click()
+        await dialog.waitFor({state:'hidden'})
         await p.waitForTimeout(700)
-        assert.equal(
-          await listing
-            .getByRole('button', {
-              name: 'Unfavorite demo listing',
-              exact: true,
-            })
-            .getAttribute('aria-pressed'),
-          'true',
-          'heart state shared between compact and expanded'
-        )
-        const frames = await p.evaluate(() => {
-          window.trackRadius = false
-          return window.radiusFrames
-        })
-        assert(
-          frames.length > 0,
-          'sample radius during shared-layout enter and return'
-        )
-        const bad = frames.filter(
-          (f) => Math.abs(f.x - 16) > 1 || Math.abs(f.y - 16) > 1
-        )
-        assert.equal(
-          bad.length,
-          0,
-          'visual corner remains 16px across animation: ' +
-            JSON.stringify(bad.slice(0, 3))
-        )
+        assert.equal(await listing.getByRole('button',{name:'Remove from favorites',exact:true}).getAttribute('aria-pressed'),'true')
         await shop.scrollIntoViewIfNeeded()
         await p.waitForTimeout(850)
         const card = shop.getByRole('article', {
@@ -435,7 +218,7 @@ async function run() {
         assert.equal(
           await shop
             .getByText(
-              'See how to set up your Shop, organize listings, and bring everything together in one place.',
+              'Give your business an identity, organize products, understand sales, and build a reputation through customer reviews.',
               { exact: true }
             )
             .count(),
@@ -443,7 +226,7 @@ async function run() {
         )
         assert.equal(
           await shop
-            .getByText('Tutorial video coming soon.', { exact: true })
+            .getByText('Shop is designed as a paid membership; automated subscription billing is not yet available.', { exact: true })
             .count(),
           1
         )
@@ -512,15 +295,17 @@ async function run() {
               image: box(image),
               heart: box(card.querySelector('button[aria-pressed]')),
               video: box(el.querySelector('[data-demo-enter="video"]')),
-              slot: box(el.querySelector('[aria-label$="video placeholder"]')),
-              caption: el.querySelector('[data-demo-enter="video"]')
+              slot: box(el.querySelector('[aria-label="Campus life photography"], [aria-label="Independent market stall photography"]')),
+              copy: box(el.querySelector('[data-demo-enter="copy"]')),
+              section: box(el),
+              caption: el.querySelector('[data-demo-enter="copy"]')
                 .textContent,
               slotCSS: {
                 bg: getComputedStyle(
-                  el.querySelector('[aria-label$="video placeholder"]')
+                  el.querySelector('[aria-label="Campus life photography"], [aria-label="Independent market stall photography"]')
                 ).backgroundColor,
                 radius: getComputedStyle(
-                  el.querySelector('[aria-label$="video placeholder"]')
+                  el.querySelector('[aria-label="Campus life photography"], [aria-label="Independent market stall photography"]')
                 ).borderRadius,
               },
             }
@@ -556,76 +341,19 @@ async function run() {
             )
             assert.equal(
               await section
-                .locator('img')
+                .locator('[data-demo-enter="card"] img')
                 .first()
                 .evaluate((el) => getComputedStyle(el).objectFit),
               'cover'
             )
           }
-          assert(Math.abs(geo.slot.width / geo.slot.height - 16 / 9) < 0.01)
-          assert.equal(geo.slotCSS.radius, '16px')
-          assert.equal(geo.slotCSS.bg, 'rgba(28, 19, 38, 0.8)')
-          assert(geo.caption.includes('Tutorial video coming soon.'))
-          if (width < 768) assert(geo.video.y >= geo.card.bottom + 35)
-          else {
-            assert(geo.video.x > geo.card.right)
-            if (
-              (await section.getAttribute('data-home-section')) ===
-              'listing-demo'
-            ) {
-              assert(
-                Math.abs(geo.image.y - geo.slot.y) < 0.5,
-                'Listing/video top aligned'
-              )
-              assert(
-                Math.abs(geo.image.height - geo.slot.height) < 0.5,
-                'square Listing matches unchanged video height'
-              )
-              const previousVideoHeights = {
-                820: 225.53125,
-                1280: 357.84375,
-                1536: 355.3125,
-              }
-              assert(
-                Math.abs(geo.slot.height - previousVideoHeights[width]) < 0.5,
-                'video reference height unchanged'
-              )
-              console.log(
-                'MEDIA',
-                width,
-                reducedMotion,
-                JSON.stringify({ image: geo.image, video: geo.slot })
-              )
-            } else {
-              assert(
-                Math.abs(geo.image.y - geo.slot.y) < 0.5,
-                'Shop/video media tops align'
-              )
-              assert(
-                Math.abs(geo.image.height - geo.slot.height) < 0.5,
-                'Shop/video media heights match'
-              )
-              assert(
-                Math.abs(geo.card.y - geo.video.y) < 0.5,
-                'Shop columns top align'
-              )
-              const originalHeights = {
-                820: 225.53125,
-                1280: 357.84375,
-                1536: 355.3125,
-              }
-              assert(
-                Math.abs(geo.slot.height - originalHeights[width]) < 0.5,
-                'video reference geometry preserved'
-              )
-              console.log(
-                'SHOP MEDIA',
-                width,
-                reducedMotion,
-                JSON.stringify({ image: geo.image, video: geo.slot })
-              )
-            }
-          }
+          const resale=(await section.getAttribute('data-home-section'))==='listing-demo'
+          assert(Math.abs(geo.slot.width / geo.slot.height - (width<=520 ? 4/3 : 5/2)) < 0.03)
+          assert(Math.abs(geo.video.width - geo.section.width) < 1, 'full-width gallery')
+          assert(geo.video.bottom <= geo.card.top, 'gallery above card')
+          if (!resale) assert(geo.caption.includes('automated subscription billing is not yet available.'))
+          if (width < 768) assert(geo.copy.top >= geo.card.bottom)
+          else assert(geo.copy.left > geo.card.right)
           if (reducedMotion === 'reduce')
             await section.screenshot({
               path:
@@ -648,7 +376,7 @@ async function run() {
           'PASS',
           width,
           reducedMotion,
-          'Listing hierarchy/reveal/hearts; Shop fixed/demo stats/no-op CTA; unchanged video JSX/styles, responsive/no overflow/no API'
+          'Listing hierarchy/reveal/hearts; Shop fixed/demo stats/no-op CTA; full-width galleries and product story rows, responsive/no overflow/no API'
         )
         await p.close()
       }

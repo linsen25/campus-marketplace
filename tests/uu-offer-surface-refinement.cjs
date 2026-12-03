@@ -1,0 +1,13 @@
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const ts = require('typescript')
+const read = p => fs.readFileSync(p,'utf8')
+const m = {exports:{}}
+new Function('exports', ts.transpileModule(read('lib/offer-delivery-area.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(m.exports)
+for(const [value,expected] of [['n6a','N6A'],['N6A 3K7','N6A'],['n6a3k7','N6A'],['NNN',null],['N6A 3',null],['D6A',null],['N6D 3K7',null],['N6A 3D7',null],['N6A 3K7X',null],['',null]]) assert.equal(m.exports.destinationPostalPrefix(value),expected,value)
+const editor=read('components/home/offer-editor.tsx')
+assert(editor.includes('postalPrefix: normalizedPrefix'));assert(editor.includes('destinationPostalPrefix(postalPrefix)'));assert(editor.includes('Destination postal code'));assert(editor.includes('full street address and postal code privately at checkout after acceptance'))
+const payload=read('lib/offers-api.ts');assert(payload.includes('postal_prefix: terms.deliveryArea.postalPrefix'));assert(!payload.includes('postal_code:'));assert(!payload.includes('street:'))
+const payment=read('components/multi-step-form.module.css');assert(payment.includes('label:focus-within { outline: none; }'));assert(payment.includes('label:has(input:focus-visible) { outline: 2px solid #18181b;'));assert(payment.includes('inset 0 0 0 2px #18181b'))
+const chat=read('components/home/messages-chat.module.css');assert(chat.includes('.composer .send.send, .composer .attachment.attachment { --surface: #007aff; color: #fff; }'))
+console.log('PASS postal format/normalization and coarse payload boundary; Offer payment focus and chat color contracts (not browser/provider address verification)')

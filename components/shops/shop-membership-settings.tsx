@@ -353,7 +353,7 @@ export function ShopMembershipSettings({
     : profile.status === 'ready' && profile.shop?.name
     ? profile.shop.name
     : profile.status === 'loading'
-    ? 'Loading Shop name…'
+    ? ''
     : profile.status === 'absent'
     ? 'Not set'
     : 'Unable to load'
@@ -526,7 +526,7 @@ export function ShopMembershipSettings({
                 : profile.status === 'absent'
                 ? 'Not set'
                 : profile.status === 'loading'
-                ? 'Loading...'
+                ? loadingValue()
                 : 'Unable to load'}
             </dd>
           </div>
@@ -562,7 +562,7 @@ export function ShopMembershipSettings({
                 : profile.status === 'absent'
                 ? 'Not set'
                 : profile.status === 'loading'
-                ? 'Loading...'
+                ? loadingValue()
                 : 'Unable to load'}
             </dd>
           </div>
@@ -578,7 +578,7 @@ export function ShopMembershipSettings({
                 : profile.status === 'absent'
                 ? 'Not set'
                 : profile.status === 'loading'
-                ? 'Loading...'
+                ? loadingValue()
                 : 'Unable to load'}
             </dd>
           </div>
@@ -591,7 +591,7 @@ export function ShopMembershipSettings({
                   (profile.status === 'absent'
                     ? 'Not set'
                     : profile.status === 'loading'
-                    ? 'Loading...'
+                    ? loadingValue()
                     : 'Unavailable')}
             </dd>
           </div>
@@ -607,7 +607,7 @@ export function ShopMembershipSettings({
                 : profile.status === 'absent'
                 ? 'Not set'
                 : profile.status === 'loading'
-                ? 'Loading...'
+                ? loadingValue()
                 : 'Unable to load'}
             </dd>
           </div>

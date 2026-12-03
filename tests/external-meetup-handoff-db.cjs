@@ -62,6 +62,60 @@ function runAsync(name, args, input) {
   })
 }
 
+function waitForPostgres(port, child) {
+  return new Promise((resolve, reject) => {
+    let settled = false
+    let stderr = ''
+    const finish = (error) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timeout)
+      child.off('error', onError)
+      child.off('exit', onExit)
+      error ? reject(error) : resolve()
+    }
+    const tryConnect = () => {
+      const ready = spawnSync(
+        bin('pg_isready'),
+        ['-h', '127.0.0.1', '-p', String(port), '-d', 'postgres'],
+        {
+          env: Object.fromEntries(
+            Object.entries(process.env).filter(([key]) => !key.startsWith('PG'))
+          ),
+          windowsHide: true,
+        }
+      )
+      if (ready.status === 0) return finish()
+      if (!settled) setTimeout(tryConnect, 50)
+    }
+    const onError = (error) => finish(error)
+    const onExit = (code) =>
+      finish(new Error(`postgres exited during startup (${code}): ${stderr}`))
+    const timeout = setTimeout(
+      () => finish(new Error(`postgres did not start: ${stderr}`)),
+      10000
+    )
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk.toString()
+    })
+    child.once('error', onError)
+    child.once('exit', onExit)
+    tryConnect()
+  })
+}
+
+async function stopPostgres(child) {
+  if (!child || child.exitCode !== null) return
+  await new Promise((resolve) => {
+    const timeout = setTimeout(resolve, 5000)
+    child.once('exit', () => {
+      clearTimeout(timeout)
+      resolve()
+    })
+    child.kill()
+  })
+}
+
 async function main() {
   const port = await new Promise((resolve) => {
     const server = net.createServer()
@@ -86,7 +140,7 @@ async function main() {
     'postgres',
     '-At',
   ]
-  let started = false
+  let postgres
   const buyer = '11111111-1111-4111-8111-111111111111'
   const seller = '22222222-2222-4222-8222-222222222222'
   const outsider = '33333333-3333-4333-8333-333333333333'
@@ -111,17 +165,21 @@ async function main() {
       '--no-locale',
       '--encoding=UTF8',
     ])
-    run('pg_ctl', [
+    postgres = spawn(bin('postgres'), [
       '-D',
       data,
-      '-l',
-      path.join(folder, 'postgres.log'),
-      '-o',
-      `-h 127.0.0.1 -p ${port}`,
-      '-w',
-      'start',
-    ])
-    started = true
+      '-h',
+      '127.0.0.1',
+      '-p',
+      String(port),
+    ], {
+      env: Object.fromEntries(
+        Object.entries(process.env).filter(([key]) => !key.startsWith('PG'))
+      ),
+      windowsHide: true,
+      stdio: ['ignore', 'ignore', 'pipe'],
+    })
+    await waitForPostgres(port, postgres)
     const sql = (text) => run('psql', args, text)
     sql(`
       create extension pgcrypto;
@@ -813,7 +871,7 @@ async function main() {
       'PASS external Cash/Interac handoff credential, QR/code lock, idempotency, completion, owner isolation, and UU Pay protection separation'
     )
   } finally {
-    if (started) run('pg_ctl', ['-D', data, '-m', 'fast', '-w', 'stop'])
+    await stopPostgres(postgres)
   }
 }
 

@@ -209,3 +209,139 @@
     transition: none;
   }
 }
+
+/* Public Market identity/footer/gallery; theme values are the existing ShiningButton tokens. */
+.identityFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 10px;
+  padding: 8px 0 0;
+  gap: 4px;
+  border: 0;
+  border-top: 1px solid rgb(255 255 255 / 12%);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+}
+button.identityFooter { cursor: pointer; }
+button.identityFooter:focus-visible { outline: 2px solid var(--color-primary-purple, #7c3aed); outline-offset: 3px; }
+[data-product-card-channel='shop'] button.identityFooter:focus-visible { outline-color: var(--color-shop-green, #008c19); }
+.identityFooter > svg { flex-shrink: 0; }
+.identityContent { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+.identityAvatar { display: block; width: 34px; height: 34px; flex: 0 0 34px; border-radius: 50%; overflow: hidden; }
+.identityAvatar[data-shop] { border-radius: 50%; }
+.expandedIdentityName { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0; }
+.expandedIdentityName > strong { min-width:0; overflow-wrap:anywhere; font-size:16px; }
+.expandedIdentityName > :not(strong) { flex-shrink:0; }
+@media(max-width:767px) { .expandedIdentityName > strong { font-size:14px; } }
+.identityText { display: flex; flex-direction: column; gap: 2px; min-width: 0; text-align: left; }
+.identityText > strong { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.identityRating { display: flex; align-items: center; font-size: 12px; color: #bbacc6; white-space: nowrap; }
+.identityRating svg { flex-shrink: 0; }
+.identityTrust { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: #bbacc6; font-size: 12px; }
+.productHeader { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-width: 0; }
+.productHeader .identityAvatar { width: 48px; height: 48px; flex-basis: 48px; }
+.productHeader .identityText > strong { font-size: 16px; }
+.identityHeaderActions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.identityError { margin: 0; flex-basis: 100%; }
+.marketProductOverlay { --listing-accent: var(--color-primary-purple, #7c3aed); }
+.shopProductOverlay { --listing-accent: var(--color-shop-green, #008c19); }
+.marketProductOverlay .detailClose:hover { background: var(--listing-accent); }
+.marketProductOverlay .detailClose:focus-visible { background: var(--listing-accent); outline-color: var(--listing-accent); }
+.desktopMainPhoto { width: 100%; height: 100%; }
+.mobileThumbnails { display: none; }
+.desktopThumbnails, .mobileThumbnails { width: 100%; min-width: 0; }
+.thumbnailViewport { overflow: hidden; width: 100%; touch-action: pan-y; }
+.thumbnailTrack { display: flex; width: 100%; transition: transform 280ms cubic-bezier(0.23, 1, 0.32, 1); }
+.thumbnailPage { flex: 0 0 100%; min-width: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.thumbnail { display: block; width: 100%; aspect-ratio: 1; min-width: 0; border: 2px solid rgb(255 255 255 / 12%); border-radius: 8px; background: transparent; overflow: hidden; padding: 0; box-sizing: border-box; }
+button.thumbnail { cursor: zoom-in; }
+.thumbnail img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.thumbnail[aria-current='true'], .thumbnail:focus-visible { border-color: var(--listing-accent); outline: none; }
+.thumbnailPages { display: flex; justify-content: center; align-items: center; gap: 2px; }
+.thumbnailPages button { min-width: 32px; min-height: 32px; padding: 0; display: grid; place-items: center; background: transparent; border: 0; cursor: pointer; }
+.thumbnailPages button span { width: 6px; height: 6px; border-radius: 999px; background: #bbacc6; }
+.thumbnailPages button[aria-current='true'] span { width: 18px; background: var(--listing-accent); }
+.thumbnailPages button:focus-visible { outline: 2px solid var(--listing-accent); border-radius: 4px; }
+.photoViewer { box-sizing: border-box; width: min(94vw, 1100px); max-width: 94vw; max-height: 94dvh; background: #0b0b0b; color: #fafafa; padding: 16px; border-radius: 16px; overflow: auto; }
+.photoViewer::backdrop { background: rgb(0 0 0 / 78%); }
+.photoViewerHeader { display: flex; align-items: center; justify-content: space-between; }
+.photoViewerMedia { height: min(78dvh, 850px); min-height: 180px; }
+.photoViewerMedia [data-slot='image-slider'] img { object-fit: contain; }
+.photoViewerMedia [data-slot='image-slider'] button[aria-current='true'] > span { background: var(--listing-accent); }
+.productRatingInventory { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.inventoryStatus { color: #bbacc6; font-size: 13px; }
+.inventoryStatus[data-inventory-status='in_stock'] { color: var(--color-shop-green, #008c19); }
+.productReviews { display: grid; gap: 12px; min-width: 0; }
+.reviewHeading, .reviewFilters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.productRatingDistribution { display: grid; gap: 6px; }
+.productRatingDistribution > div { display: grid; grid-template-columns: 35px minmax(0, 1fr) 30px; align-items: center; gap: 6px; font-size: 12px; }
+.productRatingDistribution progress { width: 100%; accent-color: #f3c86b; }
+/* ReviewCard is reused in the narrower product-detail column. */
+.productReviews > article { min-width: 0; overflow-wrap: anywhere; }
+.marketProductOverlay [data-market-offer-action] { flex-direction: column; }
+@media (max-width: 767px) and (min-width: 360px) {
+  .marketProductOverlay [data-market-offer-action] { width: calc((100% - var(--action-gap)) / 2); }
+}
+@media (max-width: 767px) {
+  .identityAvatar { width: 28px; height: 28px; flex-basis: 28px; }
+  .identityContent { gap: 5px; }
+  .identityText > strong { font-size: 12px; }
+  .identityRating { font-size: 11px; }
+  .productHeader .identityText > strong { font-size: 14px; }
+  .productHeader { gap: 8px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto auto; }
+  .productHeader .identityContent { grid-column: 1 / 3; grid-row: 1; }
+  .productHeader .identityHeaderActions { display: contents; }
+  .productHeader .identityHeaderActions > [data-report-trigger="labeled"] { grid-column: 1; grid-row: 2; justify-self: stretch; }
+  .productHeader .identityHeaderActions :global(.shining-button) { grid-column: 2 / -1; grid-row: 2; width: 100%; }
+  .productHeader:not(:has([data-report-trigger="labeled"])) .identityHeaderActions :global(.shining-button) { grid-column: 1 / -1; }
+  .productHeader:not(:has(.identityHeaderActions :global(.shining-button))) .identityHeaderActions > [data-report-trigger="labeled"] { grid-column: 1 / -1; }
+  .productHeader .identityHeaderActions > :not([data-report-trigger="labeled"]):not(:global(.shining-button)):not(.detailClose) { grid-column: 3; grid-row: 1; }
+  .productHeader .detailClose { grid-column: 4; grid-row: 1; }
+  .productHeader .identityError { grid-column: 1 / -1; grid-row: 3; }
+  .productHeader .identityAvatar { width: 42px; height: 42px; flex-basis: 42px; }
+  .desktopMainPhoto, .desktopThumbnails { display: none; }
+  .mobileThumbnails { display: block; }
+  .thumbnailPage { gap: 4px; }
+  .photoViewer { padding: 10px; width: 96vw; max-width: 96vw; }
+  .photoViewerMedia { height: 76dvh; }
+}
+@media (prefers-reduced-motion: reduce) { .thumbnailTrack { transition: none; } }
+
+/* Public Market only: consistent one-line product titles, full title in dialog. */
+.shell[data-product-card-channel] .title {
+  -webkit-line-clamp: 1;
+  min-height: 1.3em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  display: block;
+}
+
+/* Market mobile footer: identity remains clickable, rating at the trailing edge. */
+.identityRatingSkeleton { width: 62px; height: 14px; border-radius: 5px; }
+@media (max-width: 1023px) {
+  .identityFooter > svg { display: none; }
+  .identityFooter .identityAvatar { width: 36px; height: 36px; flex-basis: 36px; }
+  .identityFooter .identityContent { gap: 6px; }
+  .identityFooter .identityText { flex: 1; flex-direction: row; align-items: center; gap: 5px; }
+  .identityFooter .identityText > strong { flex: 1; min-width: 0; font-size: 12px; }
+  .identityFooter .identityRating { flex: 0 0 auto; justify-content: flex-end; font-size: 11px; max-width: 65%; min-width: 0; overflow: hidden; }
+  .identityFooter .identityRating > span { min-width: 0; }
+  .identityFooter .identityRatingSkeleton { width: 48px; }
+}
+
+/* A pending identity occupies the same footer/header geometry as the resolved identity. */
+.identityNameSkeleton { width: 86px; max-width: 100%; height: 14px; border-radius: 5px; }
+@media (max-width: 767px) {
+  .identityFooter .identityNameSkeleton { flex: 1 1 64px; min-width: 0; max-width: 86px; }
+}
+
+/* Market cards: avatar/name and trailing rating share one row for both channels. */
+.identityFooter .identityText { flex: 1; flex-direction: row; align-items: center; gap: 6px; }
+.identityFooter .identityText > strong { flex: 1; min-width: 0; }
+.identityFooter .identityRating { flex: 0 0 auto; margin-left: auto; justify-content: flex-end; min-width: 0; }
+.identityFooter .identityRatingSkeleton { margin-left: auto; }

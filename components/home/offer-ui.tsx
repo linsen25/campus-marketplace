@@ -1,3 +1,4 @@
+import { LoadingLine } from '@/components/ui/data-loading-skeletons'
 import { X } from 'lucide-react'
 
 import ShiningButton from '@/components/animata/button/shining-button'
@@ -7,6 +8,7 @@ import { ListingMedia } from '@/components/listings/listing-media'
 import { ActionRow } from '@/components/ui/action-row'
 import { FadingDialog } from '@/components/ui/fading-dialog'
 import { offerAmount } from '@/lib/offer-amount'
+import { displayDeliveryDate } from '@/lib/offer-delivery-dates'
 import { offerEconomics } from '@/lib/offer-economics'
 import { offerPaymentLabel } from '@/lib/offer-payment-method'
 import { readOrderFlow } from '@/lib/order-flow-api'
@@ -41,15 +43,15 @@ function OfferMedia({ listing, orderId }: { listing: ChatListing; orderId?: stri
   }, [orderId])
   const resolved = snapshot?.orderId === orderId ? snapshot : null
   const photos = orderId ? resolved?.photos || [] : listing.photoUrls
-  const placeholder = orderId && !resolved
-    ? 'Loading photos…'
-    : resolved?.failed
+  const placeholder = resolved?.failed
     ? 'Unable to load Order photos'
     : 'No photo available'
   return (
     <div className={styles.media}>
       {photos.length ? (
         <ListingMedia images={photos} alt={listing.title} />
+      ) : orderId && !resolved ? (
+        <LoadingLine label="Loading photos" width="100%" height={120} />
       ) : (
         <span className={workspace.photoPlaceholder} role={resolved?.failed ? 'alert' : 'status'}>{placeholder}</span>
       )}
@@ -65,9 +67,13 @@ function offerExplanation(status: Offer['status']) {
 export function OfferTermsSummary({
   terms,
   showItemOffer = true,
+  showDeliveryFee = true,
+  showDeliveryArea = true,
 }: {
   terms: OfferTerms
   showItemOffer?: boolean
+  showDeliveryFee?: boolean
+  showDeliveryArea?: boolean
 }) {
   return (
     <dl className={styles.terms}>
@@ -87,7 +93,7 @@ export function OfferTermsSummary({
           <dd>{terms.meetupLocation}</dd>
           {terms.meetingLocationDetail && (
             <>
-              <dt>Location details</dt>
+              <dt>Destination detail</dt>
               <dd>{terms.meetingLocationDetail}</dd>
             </>
           )}
@@ -103,15 +109,18 @@ export function OfferTermsSummary({
         </>
       ) : (
         <>
-          <dt>Delivery fee</dt>
-          <dd>{offerAmount(terms.deliveryFeeCents)}</dd>
+          {showDeliveryFee && <><dt>Delivery fee</dt><dd>{offerAmount(terms.deliveryFeeCents)}</dd></>}
           <dt>Delivery method</dt>
           <dd>
             {terms.deliveryMethod === 'courier'
               ? 'Courier / shipping'
               : 'Seller delivery'}
           </dd>
-          {terms.deliveryArea && (
+          <dt>Dispatch date</dt>
+          <dd>{displayDeliveryDate(terms.dispatchDate)}</dd>
+          <dt>Estimated arrival date</dt>
+          <dd>{displayDeliveryDate(terms.estimatedArrivalDate)}</dd>
+          {showDeliveryArea && terms.deliveryArea && (
             <>
               <dt>Delivery area</dt>
               <dd>
@@ -233,7 +242,7 @@ export function OfferCard({
     ? listing.provenance.shopName
     : listing.live?.shop?.shopName
   const actionVariant = shopOffer ? 'green' : 'purple'
-  const fields = offer.changedFields || []
+  const fields = Array.from(new Set(offer.changedFields || []))
   const invalidAcceptedOrder =
     offer.status === 'Accepted' &&
     linkedAgreement?.id === offer.linkedOrderId &&
@@ -255,7 +264,7 @@ export function OfferCard({
       if (!commands.current[kind]) commands.current[kind] = crypto.randomUUID()
       const command = commands.current[kind] as string
       await action(offer, command)
-      if (kind === 'accept') accepted.current = true
+      if (kind === 'accept' && !offer.sharedAgreement) accepted.current = true
       setOpen(false)
     } catch (failure) {
       setError(

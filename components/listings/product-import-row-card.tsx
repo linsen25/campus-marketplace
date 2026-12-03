@@ -95,9 +95,17 @@ export function ImportRowCard({
             .join(' · ') || 'Details unavailable'}
         </p>
         <p className={styles.productMeta}>
-          {[row.fulfillment, row.paymentMethod].filter(Boolean).join(' · ') ||
+          {[row.fulfillment, row.paymentMethod, row.deliveryMethod].filter(Boolean).join(' · ') ||
             'Fulfillment unavailable'}
         </p>
+        {row.fulfillment === 'DELIVERY' && (
+          <p className={styles.productMeta}>
+            Estimated delivery fee: {Number.isSafeInteger(row.estimatedDeliveryFeeCents) && row.estimatedDeliveryFeeCents >= 0
+              ? `CA$${(row.estimatedDeliveryFeeCents / 100).toFixed(2)}`
+              : 'Invalid delivery fee'}
+          </p>
+        )}
+        {row.destination && <p className={styles.productMeta}>Destination: {row.destination.city ? `${row.destination.city}, ${row.destination.provinceCode} · ${row.destination.postalCode}` : 'Google Place ID supplied'} · {published ? 'Imported' : 'Checked against Google during import'}</p>}
         <p className={styles.imageCount}>
           {row.imageUrls.length}{' '}
           {row.imageUrls.length === 1 ? 'image' : 'images'}

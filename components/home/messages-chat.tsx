@@ -1,3 +1,4 @@
+import { ContentReadError } from '@/components/listings/content-state-error'
 import {
   ArrowUp,
   BadgeDollarSign,
@@ -11,10 +12,8 @@ import { useRouter } from 'next/router'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import darkInput from '@/components/@ui/input/light-input.module.css'
-import { ConversationChannelBadge } from '@/components/shops/shop-pro-badge'
 import ShiningButton from '@/components/animata/button/shining-button'
-import { ConversationListingProvenance } from '@/components/conversation-listing-provenance'
-import { ListingMedia } from '@/components/listings/listing-media'
+import { useConversationPanel } from '@/components/client-card'
 import { RequestTimelineSkeleton } from '@/components/ui/workspace-skeletons'
 import { StatefulButton } from '@/components/velora/stateful-button'
 import { SmoothDropdownAnimatedItem } from '@/components/smooth-dropdown'
@@ -26,6 +25,7 @@ import {
   sendOffer,
   withdrawOffer,
   acceptOffer,
+  confirmOfferAgreement,
   denyOffer,
 } from '@/lib/offers-api'
 import {
@@ -40,11 +40,13 @@ import type { Message } from '@/types/message'
 import type { Offer } from '@/types/offer'
 import type { FormalOrder } from '@/types/order'
 
-import { AgreementCard } from './agreement-card'
+import { AgreementCard, PendingAgreementCard, SharedAgreementDialog, FadingAgreementResult } from './agreement-card'
 import { MessageAttachments } from './message-attachments'
 import { MessageHistory } from './message-history'
+import { MessagesChatHeader } from './messages-chat-header'
 import styles from './messages-chat.module.css'
 import { MessagesListingOverlay } from './messages-listing-overlay'
+import { getListing } from '@/lib/listings-api'
 import { OfferCard, OfferEditor } from './offer-ui'
 import { OrderPreviewControls } from './order-preview-controls'
 import {
@@ -115,6 +117,7 @@ export function MessagesChat({
   historyStatus?: React.ReactNode
   olderControl?: React.ReactNode
 }) {
+  const panel = useConversationPanel()
   const [draft, setDraft] = useState('')
   const orderVisuals = useOrderVisual()
   // A Shop-only conversation intentionally has no Listing, Offer, or Order path.
@@ -125,6 +128,7 @@ export function MessagesChat({
   const [offerEditor, setOfferEditor] = useState<{
     initial?: Offer
     reference?: Offer
+    listing?: ChatListing
   } | null>(null)
   const offerIntent = useRef<{ digest: string; id: string }>()
   const withdrawalIntent = useRef<{ id: string; key: string }>()
@@ -147,6 +151,10 @@ export function MessagesChat({
         : a.createdAt.localeCompare(b.createdAt)
     )
   const activeOffer = activeOffers.at(-1)
+  const [agreementOfferId,setAgreementOfferId] = useState<string | null>(null)
+  const agreementOffer = offers.history?.offers.find(item=>item.id===agreementOfferId)
+  const agreementRecord = offers.history?.agreements?.find(item=>item.offerId===agreementOfferId)
+  useEffect(()=>{setAgreementOfferId(null)},[conversationId,currentUserId,active])
   const ownActiveOffer = activeOffers
     .filter((item) => item.senderId === currentUserId)
     .at(-1)
@@ -303,7 +311,7 @@ export function MessagesChat({
       payoutChecking.current = false
     }
   }
-  const openOfferEditor = (requestedOffer?: Offer) => {
+  const openOfferEditor = async (requestedOffer?: Offer) => {
     setPayoutArtifact('Offer')
     setAddMenu(false)
     // One shared negotiation baseline: the newest active Offer from either party.
@@ -319,6 +327,18 @@ export function MessagesChat({
             : a.createdAt.localeCompare(b.createdAt)
         )
         .at(-1)
+    if (!reference && listing?.liveId) {
+      const scope = contextVersion.current
+      try {
+        const live = await getListing(listing.liveId)
+        if (scope !== contextVersion.current) return
+        if (!live || live.status !== 'available') throw new Error('Listing is no longer available.')
+        setOfferEditor({ initial, reference, listing: {...listing,live} })
+      } catch {
+        if (scope === contextVersion.current) setSendError('Unable to refresh product preferences. Please retry Make Offer.')
+      }
+      return
+    }
     setOfferEditor({ initial, reference })
   }
   const offerEntryKey = `${currentUserId}:${conversationId}:${String(
@@ -393,6 +413,7 @@ export function MessagesChat({
     setAddMenu(false)
     setOrderEditor(false)
     setPayoutBlocked(null)
+    setAgreementOfferId(null)
     composing.current = false
   }, [conversationId, destination, active])
   useLayoutEffect(() => {
@@ -458,48 +479,8 @@ export function MessagesChat({
   }, [active])
   return (
     <section className={styles.panel} data-chat-channel={shop ? 'shop' : listing?.provenance?.channel} aria-label="Chat panel">
-      <header className={styles.header}>
-        <div className={styles.identity}>
-          <div className={styles.avatar}>
-            {listing ? (
-              listing.photoUrls.length ? (
-                <ListingMedia
-                  images={listing.photoUrls.slice(0, 1)}
-                  alt={listing.title}
-                />
-              ) : (
-                <span className={styles.noPhoto}>No photo</span>
-              )
-            ) : shop?.logoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element -- controlled Shop logo route.
-              <img src={shop.logoUrl} alt={`${shop.name} logo`} />
-            ) : (
-              <span className={styles.noPhoto}>Shop</span>
-            )}
-          </div>
-          <div className={styles.identityText}>
-            <h3 title={listing ? listing.title : shop?.name}>
-              {listing ? listing.title : shop?.name}
-            </h3>
-            <span title={time}>{name}</span>
-            {listing ? (
-              <ConversationListingProvenance provenance={listing.provenance} />
-            ) : (
-              <small><ConversationChannelBadge channel="shop" /></small>
-            )}
-          </div>
-        </div>
-        {listing && (
-          <span className={styles.listingAction}>
-            <ShiningButton
-              variant={listing.provenance?.channel === 'shop' ? 'white' : 'purple'}
-              onClick={() => setShowListingPreview(true)}
-            >
-              View listing
-            </ShiningButton>
-          </span>
-        )}
-      </header>
+      <MessagesChatHeader name={name} image={image} time={time} listing={listing} shop={shop} otherParticipantId={otherParticipantId}
+        onExpandConversations={panel && !panel.expanded ? panel.expand : undefined} onViewListing={() => setShowListingPreview(true)} />
       <div className={styles.contentViewport} data-chat-content="true">
         <div
           ref={normalChat}
@@ -512,9 +493,12 @@ export function MessagesChat({
             currentUsername={currentUsername}
             offers={formal ? offers.history?.offers || [] : []}
             agreements={formal ? offers.history?.agreements || [] : []}
+            renderPendingAgreement={(offer) => listing && <PendingAgreementCard offer={offer} listing={listing} viewerId={currentUserId} onOpen={()=>setAgreementOfferId(offer.id)}/>}
             renderAgreement={(agreement) => (
               <AgreementCard
                 agreement={agreement}
+                viewerId={currentUserId}
+                channel={listing?.provenance?.channel ?? listing?.live?.listingChannel}
                 onView={() =>
                   router
                     .push(
@@ -578,6 +562,7 @@ export function MessagesChat({
                 onAccept={async (value, command) => {
                   if (offers.isBlocked())
                     throw new Error('Refresh the Offer before continuing.')
+                  if (value.sharedAgreement) { setAgreementOfferId(value.id); return }
                   const result = await acceptOffer(value.id, command)
                   offers.markAcceptSucceeded(value.id, result.orderId)
                   window.dispatchEvent(
@@ -743,21 +728,11 @@ export function MessagesChat({
                   </p>
                 )}
                 {formal && offers.error && (
-                  <div role="alert">
-                    <p>{offers.error}</p>
-                    <button type="button" onClick={() => offers.refresh()}>
-                      Retry Offers
-                    </button>
-                  </div>
+                  <ContentReadError compact title="Offer status unavailable" message={offers.error} retryLabel="Retry Offers" onRetry={() => offers.refresh()} />
                 )}
                 {formal && requests.loading && <RequestTimelineSkeleton />}
                 {formal && requests.error && (
-                  <div role="alert">
-                    <p>{requests.error}</p>
-                    <button type="button" onClick={() => requests.refresh()}>
-                      Retry Order Requests
-                    </button>
-                  </div>
+                  <ContentReadError compact title="Order request status unavailable" message={requests.error} retryLabel="Retry Order Requests" onRetry={() => requests.refresh()} />
                 )}
               </>
             }
@@ -929,6 +904,7 @@ export function MessagesChat({
               key={`${destination}-${conversationId}`}
               sendClassName={styles.send}
               conversationId={conversationId}
+              channel={listing?.provenance?.channel ?? listing?.live?.listingChannel ?? (shop ? 'shop' : 'resale')}
               sendEnabled={imageSendingEnabled}
               onCancel={() => setAttachments(false)}
               onSend={onImageSent || (() => Promise.resolve())}
@@ -1001,19 +977,19 @@ export function MessagesChat({
       {active && offerEditor && (
         <OfferEditor
           key={offerEditor.initial?.id || conversationId}
-          listing={listing!}
+          listing={offerEditor.listing ?? listing!}
           initial={offerEditor.initial}
           reference={offerEditor.reference}
           viewerId={currentUserId}
           buyer={!realSeller}
           newRound={Boolean(offers.history?.offers.length)}
           onClose={() => setOfferEditor(null)}
-          onSend={async (terms) => {
+          onSend={async (terms, deliverySelection) => {
             if (!canEditOffer(offerEditor.initial) || offers.isBlocked())
               throw new Error(
                 'Refresh and review the current Offer before sending.'
               )
-            const digest = JSON.stringify([conversationId, terms])
+            const digest = JSON.stringify([conversationId, terms, deliverySelection ?? null])
             if (offerIntent.current?.digest !== digest)
               offerIntent.current = { digest, id: crypto.randomUUID() }
             const result = await sendOffer(
@@ -1028,7 +1004,8 @@ export function MessagesChat({
                         ? 'revise'
                         : 'counter',
                   }
-                : undefined
+                : undefined,
+              deliverySelection
             )
             offers.markSucceeded(result)
             offerIntent.current = undefined
@@ -1036,6 +1013,14 @@ export function MessagesChat({
           }}
         />
       )}
+      {active && listing && agreementOfferId && (agreementRecord ? (
+        <FadingAgreementResult agreement={agreementRecord} userId={currentUserId} channel={listing.provenance?.channel ?? listing.live?.listingChannel} onClose={()=>setAgreementOfferId(null)} onOrder={()=>{setAgreementOfferId(null);void router.push({pathname:'/home',query:{section:'orders',destination:currentUserId===agreementRecord.buyerId?'purchases':'sales',order:agreementRecord.id}},undefined,{shallow:true})}}/>
+      ) : agreementOffer && <SharedAgreementDialog key={agreementOffer.id} offer={agreementOffer} listing={listing} viewerId={currentUserId} loading={offers.loading || Boolean(offers.error) || offers.blocked} onClose={()=>setAgreementOfferId(null)} onRefresh={offers.refresh} onConfirm={async (offer,command)=>{
+        if (offers.isBlocked()) throw new Error('Refresh and review the Offer before confirming.')
+        const result = await confirmOfferAgreement(offer.id,command)
+        if(result.orderId) offers.markAcceptSucceeded(offer.id,result.orderId)
+        await offers.refresh()
+      }}/>) }
       {active && payoutBlocked && (
         <SellerPayoutDialog
           status={payoutBlocked}

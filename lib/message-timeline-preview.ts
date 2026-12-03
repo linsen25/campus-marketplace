@@ -37,6 +37,7 @@ export type MessageTimelineItem =
   | OfferTimelineItem
   | RequestTimelineItem
   | { kind: 'agreement'; id: string; createdAt: string; agreement: Agreement }
+  | { kind: 'pending-agreement'; id: string; createdAt: string; offer: Offer }
 
 /** Render-only merge. Local requests never acquire a durable message sequence. */
 // eslint-disable-next-line max-params -- Merge the existing five timeline inputs with immutable per-Order milestones, preserving callers.
@@ -48,7 +49,10 @@ export function mergeMessageTimeline(
   offers: readonly Offer[] = [],
   agreements: readonly Agreement[] = []
 ): MessageTimelineItem[] {
+  const latest = offers.filter((offer) => offer.status === 'Active' && offer.sharedAgreement)
+    .slice().sort((a,b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)).at(-1)
   return [
+    ...(latest ? [{ kind: 'pending-agreement' as const, id: `pending-agreement:${latest.id}`, createdAt: latest.createdAt, offer: latest }] : []),
     ...agreements.map((agreement) => ({
       kind: 'agreement' as const,
       id: `agreement:${agreement.id}`,
@@ -93,7 +97,7 @@ export function groupMessageTimeline(timeline: readonly MessageTimelineItem[]) {
   const groups: Array<
     | Extract<
         MessageTimelineItem,
-        { kind: 'agreement' | 'event' | 'offer' | 'order-request' }
+        { kind: 'agreement' | 'pending-agreement' | 'event' | 'offer' | 'order-request' }
       >
     | { kind: 'messages'; messages: Message[] }
   > = []

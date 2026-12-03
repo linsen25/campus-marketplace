@@ -16,6 +16,8 @@ export async function requireMarketplaceUser(client: MarketplaceClient) {
   } = await client.auth.getUser()
   if (error || !user)
     throw new ListingApiError('Log in with your UU account to continue.', 401)
+  if (user.role === 'uu_admin_operator' || /@admin\.uu\.invalid$/i.test(user.email || ''))
+    throw new ListingApiError('Use the independent administrator sign-in.', 403)
   if (!isValidEmail(user.email) || !user.email_confirmed_at) {
     throw new ListingApiError('A verified email is required.', 403)
   }

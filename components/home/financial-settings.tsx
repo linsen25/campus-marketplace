@@ -13,7 +13,6 @@ import { FadingDialog } from '@/components/ui/fading-dialog'
 import { DialogActions } from '@/components/ui/dialog-actions'
 import sortStyles from '@/components/filter-interaction.module.css'
 import ShiningButton from '@/components/animata/button/shining-button'
-import { ActionRow } from '@/components/ui/action-row'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useFinancialCapabilities } from '@/hooks/use-financial-capabilities'
 import { marketplaceRequest } from '@/lib/listings-api'
@@ -23,6 +22,9 @@ import styles from './profile.module.css'
 import { ProfileStatus } from './profile-status'
 import type { ProfileStatusTone } from './profile-status'
 import { StripeCardSetup, stripeSetupAvailable } from './stripe-card-setup'
+import { StripePayoutSetup, clearPayoutInstance } from './stripe-payout-setup'
+import MultiStepForm from '@/components/multi-step-form'
+import type { FinancialCapabilities } from '@/types/financial-capabilities'
 
 const labels = {
   unset: 'Unset',
@@ -71,24 +73,25 @@ function CapabilityAction({
   failed,
   pending,
   onClick,
+  label,
 }: {
   configured: boolean
   failed: boolean
   pending?: boolean
   onClick: () => unknown
+  label?: string
 }) {
-  const outline = configured || failed
   return (
     <span className={financialStyles.setupAction}>
       <ShiningButton
-        variant={outline ? 'outline' : 'purple'}
+        variant="purple"
         size="compact"
         showArrow={false}
         disabled={pending}
         loading={pending}
         onClick={() => void onClick()}
       >
-        {failed ? 'Retry' : configured ? 'Manage' : 'Set up'}
+        {failed ? 'Retry' : label || (configured ? 'Manage' : 'Set up')}
       </ShiningButton>
     </span>
   )
@@ -100,18 +103,21 @@ export function FinancialCapabilitySection({
   summary,
   action,
   showAction = true,
+  payoutDetail,
 }: {
   capability: Capability
   status: keyof typeof labels
   summary?: string
   action: SetupAction
   showAction?: boolean
+  payoutDetail?: 'unset' | 'ready' | 'under_review' | 'action_required'
 }) {
   const ready = status === 'set' || status === 'ready'
   const attention = status === 'needs_attention'
   const failed = Boolean(action.error)
   const title = capabilityTitle(capability)
   const state = capabilityState(status, failed)
+  const reviewing = !failed && capability === 'payout_account' && attention && payoutDetail === 'under_review'
   const handleStart = () => action.onStart()
   return (
     <section
@@ -145,7 +151,7 @@ export function FinancialCapabilitySection({
         </p>
         {summary && <p className={financialStyles.summary}>{summary}</p>}
         <ProfileStatus tone={state.tone} alert={failed}>
-          {state.label}
+          {reviewing ? 'Under review' : state.label}
         </ProfileStatus>
       </div>
       {showAction && (
@@ -154,20 +160,25 @@ export function FinancialCapabilitySection({
           failed={failed}
           pending={action.pending}
           onClick={handleStart}
+          label={reviewing ? 'Check status' : undefined}
         />
       )}
     </section>
   )
 }
 
-function InteracReceivingEmail({
+export function InteracReceivingEmail({
   userId,
   settings,
   onManage,
+  dialogOnly = false,
+  onDialogClose,
 }: {
   userId?: string | null
   settings: boolean
   onManage?: () => void
+  dialogOnly?: boolean
+  onDialogClose?: () => void
 }) {
   const [data, setData] = useState<InteracSettings | null>(null)
   const [loading, setLoading] = useState(true)
@@ -212,6 +223,13 @@ function InteracReceivingEmail({
     setOpen(false)
     setDraft('')
   }, [userId])
+  useEffect(() => {
+    if (dialogOnly && !loading && data && !error) {
+      setDraft(data.receivingEmail || '')
+      setOpen(true)
+    }
+  }, [dialogOnly, loading, data, error])
+  const closeDialog = () => { setOpen(false); onDialogClose?.() }
   const configured = Boolean(data?.receivingEmail)
   const openDialog = () => {
     setDraft(data?.receivingEmail || '')
@@ -232,7 +250,8 @@ function InteracReceivingEmail({
         receivingEmail: result.receivingEmail || null,
         verified: result.verified === true,
       })
-      setOpen(false)
+      closeDialog()
+      window.dispatchEvent(new Event('marketplace-financial-changed'))
     } catch (reason) {
       setError(
         reason instanceof Error
@@ -254,7 +273,7 @@ function InteracReceivingEmail({
     status = { label: 'Email needs verification', tone: 'warning' }
   return (
     <>
-      <section
+      {!dialogOnly && <section
         className={financialStyles.setupSection}
         aria-label="Interac e-Transfer email"
         data-financial-capability="interac_etransfer"
@@ -286,7 +305,7 @@ function InteracReceivingEmail({
         ) : (
           <span className={financialStyles.setupAction}>
             <ShiningButton
-              variant={error || configured ? 'outline' : 'purple'}
+              variant="purple"
               size="compact"
               showArrow={false}
               onClick={
@@ -307,15 +326,31 @@ function InteracReceivingEmail({
             </ShiningButton>
           </span>
         ))}
-      </section>
+      </section>}
+      {dialogOnly && (loading || (!open && error)) && (
+        <FadingDialog className={`${styles.dialog} ${financialStyles.setupDialog}`} aria-label="e-Transfer setup" onRequestClose={closeDialog}>
+          <p role="status">{error || 'Loading e-Transfer settings…'}</p>
+          {error && <ShiningButton onClick={() => void load()}>Retry</ShiningButton>}
+          <ShiningButton variant="outline" onClick={closeDialog}>Back</ShiningButton>
+        </FadingDialog>
+      )}
       <AnimatePresence>
         {open && (
           <FadingDialog
-            className={`${styles.dialog} ${financialStyles.setupDialog}`}
+            className={`${styles.dialog} ${financialStyles.setupDialog} ${financialStyles.interacDialog}`}
             aria-labelledby={titleId}
             aria-describedby={descriptionId}
-            onRequestClose={() => !saving && setOpen(false)}
+            onRequestClose={() => !saving && closeDialog()}
           >
+            <button
+              type="button"
+              className={financialStyles.stripeWizardClose}
+              aria-label="Close e-Transfer settings"
+              disabled={saving}
+              onClick={closeDialog}
+            >
+              <X size={20} aria-hidden="true" />
+            </button>
             <h3 id={titleId}>Set up e-Transfer email</h3>
             <p id={descriptionId}>
               This email is used to receive direct Interac e-Transfers from
@@ -342,18 +377,18 @@ function InteracReceivingEmail({
             <DialogActions>
               <span>
                 <ShiningButton
-                  variant="red"
+                  variant="outline"
                   size="compact"
                   showArrow={false}
                   disabled={saving}
-                  onClick={() => setOpen(false)}
+                  onClick={closeDialog}
                 >
                   Cancel
                 </ShiningButton>
               </span>
               <span>
                 <ShiningButton
-                  variant="green"
+                  variant="purple"
                   size="compact"
                   showArrow={false}
                   disabled={saving || !draft.trim()}
@@ -372,7 +407,7 @@ function InteracReceivingEmail({
 }
 
 // Presentation-only shells: no inputs, form controls, or card-data collection.
-function CardFormPreview() {
+export function CardFormPreview() {
   return (
     <div
       className={financialStyles.cardPreview}
@@ -431,16 +466,18 @@ export function FinancialSettings({
   const { data, error, refresh, loading, userId } = useFinancialCapabilities()
   const [surface, setSurface] = useState<Capability | null>(null)
   const [showPaymentInfo, setShowPaymentInfo] = useState(false)
-  const [payoutPending, setPayoutPending] = useState(false)
-  const [payoutError, setPayoutError] = useState('')
+  const [cardResult, setCardResult] = useState<FinancialCapabilities['paymentMethod'] | null>(null)
+  const [payoutManage, setPayoutManage] = useState(false)
+  const surfaceOwner = useRef(userId)
+  const [payoutDetail, setPayoutDetail] = useState<'unset' | 'ready' | 'under_review' | 'action_required'>('unset')
+  const surfaceRef = useRef(surface)
+  surfaceRef.current = surface
   const [reconcileErrors, setReconcileErrors] = useState<
     Record<Capability, string>
   >({ payment_method: '', payout_account: '' })
   const currentOwner = useRef(userId)
   currentOwner.current = userId
   const mounted = useRef(true)
-  const currentSettings = useRef(settings)
-  currentSettings.current = settings
   useEffect(() => {
     mounted.current = true
     return () => {
@@ -463,8 +500,9 @@ export function FinancialSettings({
   }, [focusToken, settings])
   useEffect(() => {
     setSurface(null)
-    setPayoutError('')
-    setPayoutPending(false)
+    setCardResult(null)
+    clearPayoutInstance(userId)
+    setPayoutDetail('unset')
     setReconcileErrors({ payment_method: '', payout_account: '' })
   }, [userId])
   useEffect(() => {
@@ -487,10 +525,12 @@ export function FinancialSettings({
       )
     }
     const reconcile = () => {
-      for (const kind of ['payment_method', 'payout_account'] as const)
-        marketplaceRequest('/api/stripe/reconcile', 'POST', { kind })
-          .then(() => {
+      for (const kind of ['payment_method', 'payout_account'] as const) {
+        if (surfaceRef.current === kind) continue
+        marketplaceRequest<{ payoutStatus?: typeof payoutDetail }>('/api/stripe/reconcile', 'POST', { kind, expectedUserId: userId })
+          .then((result) => {
             if (lifecycle.active) {
+              if (kind === 'payout_account' && result.payoutStatus) setPayoutDetail(result.payoutStatus)
               setReconcileErrors((current) => ({ ...current, [kind]: '' }))
               refresh().catch(() => {})
             }
@@ -503,6 +543,7 @@ export function FinancialSettings({
                   'Unable to refresh this setup. Return to Settings to retry.',
               }))
           })
+      }
     }
     reconcile()
     window.addEventListener('focus', reconcile)
@@ -511,49 +552,36 @@ export function FinancialSettings({
       window.removeEventListener('focus', reconcile)
     }
   }, [settings, userId, refresh])
-  const handleCardComplete = async () => {
+  const handleCardComplete = async (method: FinancialCapabilities['paymentMethod']) => {
+    if (!mounted.current || currentOwner.current !== userId || method.status !== 'set') return
+    setCardResult(method)
     await refresh()
-    window.dispatchEvent(new Event('marketplace-financial-changed'))
-    setSurface(null)
+    if (mounted.current && currentOwner.current === userId)
+      window.dispatchEvent(new Event('marketplace-financial-changed'))
   }
-  const handlePayoutContinue = async () => {
-    if (payoutPending) return
-    setPayoutPending(true)
-    setPayoutError('')
-    const owner = userId
-    try {
-      const result = await marketplaceRequest<{ url: string }>(
-        '/api/stripe/payout-setup',
-        'POST',
-        {}
-      )
-      if (
-        !mounted.current ||
-        !currentSettings.current ||
-        currentOwner.current !== owner
-      )
-        return
-      const destination = new URL(result.url)
-      if (
-        destination.protocol !== 'https:' ||
-        destination.hostname !== 'connect.stripe.com'
-      )
-        throw Error('Invalid setup link')
-      window.location.assign(destination.href)
-    } catch {
-      if (mounted.current && currentOwner.current === owner)
-        setPayoutError('Unable to start payout setup. Please try again.')
-    } finally {
-      if (mounted.current && currentOwner.current === owner)
-        setPayoutPending(false)
-    }
-  }
+  const handlePayoutStatus = useCallback(async (status?: typeof payoutDetail) => {
+    if (!mounted.current || currentOwner.current !== userId) return
+    if (status) setPayoutDetail(status)
+    setReconcileErrors((old) => ({ ...old, payout_account: '' }))
+    await refresh()
+    if (mounted.current && currentOwner.current === userId)
+      window.dispatchEvent(new Event('marketplace-financial-changed'))
+  }, [refresh, userId])
   const payment = surface === 'payment_method'
   const paymentMode = data?.paymentMethod.status === 'set' ? 'change' : 'setup'
   const paymentTitle =
     paymentMode === 'change' ? 'Change payment method' : 'Set up payment method'
   const close = () => {
-    if (!payoutPending) setSurface(null)
+    const closing = surface
+    setSurface(null)
+    setCardResult(null)
+    if (closing === 'payout_account' && userId && stripeSetupAvailable())
+      void marketplaceRequest<{ payoutStatus?: typeof payoutDetail }>('/api/stripe/reconcile', 'POST', { kind: closing, expectedUserId: userId })
+        .then((result) => handlePayoutStatus(result.payoutStatus))
+        .catch(() => {
+          if (mounted.current && currentOwner.current === userId)
+            setReconcileErrors((old) => ({ ...old, payout_account: 'Unable to refresh payout status. Retry in Settings.' }))
+        })
   }
   const handleDialogKeyDown = (
     event: React.KeyboardEvent<HTMLDialogElement>
@@ -561,7 +589,7 @@ export function FinancialSettings({
     if (event.key !== 'Tab') return
     const controls = Array.from(
       event.currentTarget.querySelectorAll<HTMLElement>(
-        'iframe:not([tabindex="-1"]), button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]'
+        'a[href], iframe:not([tabindex="-1"]), button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]'
       )
     ).filter(
       (control) =>
@@ -610,36 +638,96 @@ export function FinancialSettings({
           >
             <X size={20} aria-hidden="true" />
           </button>
-          <h3>About payment &amp; transfer setup</h3>
+          <h3>How payment &amp; transfer setup works</h3>
           <div className={financialStyles.infoBody}>
-            <p>
-              Manage how you pay for purchases and receive money from sales.
+            <p className={financialStyles.infoLead}>
+              These options support different jobs in UU. Paying for a purchase
+              and receiving money from a sale are separate flows.
             </p>
-            <div>
-              <h4>Stripe payment method</h4>
-              <p>
-                Save a payment method for eligible UU purchases. Setup does not
-                charge you immediately.
-              </p>
+            <div className={financialStyles.infoCards}>
+              <section className={financialStyles.infoCard}>
+                <div className={financialStyles.infoCardHeader}>
+                  <h4>Stripe payment method</h4>
+                  <span className={financialStyles.infoBadge}>
+                    Buyer payments
+                  </span>
+                </div>
+                <p>
+                  Save a card for eligible UU purchases made through Stripe.
+                </p>
+                <ul className={financialStyles.infoList}>
+                  <li>
+                    Your card details are handled by Stripe, our third-party
+                    payment provider.
+                  </li>
+                  <li>
+                    Saving a payment method does not charge you immediately.
+                  </li>
+                  <li>
+                    Use this when you want to pay inside supported UU Stripe
+                    checkout flows.
+                  </li>
+                </ul>
+              </section>
+              <section className={financialStyles.infoCard}>
+                <div className={financialStyles.infoCardHeader}>
+                  <h4>Stripe payouts</h4>
+                  <span className={financialStyles.infoBadge}>
+                    Seller payouts
+                  </span>
+                </div>
+                <p>
+                  Set up a separate seller payout account for eligible UU Pay
+                  proceeds.
+                </p>
+                <ul className={financialStyles.infoList}>
+                  <li>
+                    Stripe handles identity checks, onboarding, and payout bank
+                    account details on its own platform.
+                  </li>
+                  <li>
+                    Complete setup in UU using Stripe’s secure embedded form.
+                    Stripe may open a separate verification window if needed.
+                  </li>
+                  <li>
+                    UU checks your Stripe status after setup and only shows
+                    payouts as ready when Stripe says the account is usable.
+                  </li>
+                </ul>
+              </section>
+              <section className={financialStyles.infoCard}>
+                <div className={financialStyles.infoCardHeader}>
+                  <h4>Interac e-Transfer email</h4>
+                  <span className={financialStyles.infoBadge}>
+                    Direct transfer
+                  </span>
+                </div>
+                <p>
+                  Save the email you want buyers to use for direct Interac
+                  e-Transfers.
+                </p>
+                <ul className={financialStyles.infoList}>
+                  <li>
+                    This mainly makes direct transfers more convenient between
+                    users.
+                  </li>
+                  <li>
+                    UU does not hold these funds, protect this payment flow, or
+                    confirm that the transfer was actually sent or received.
+                  </li>
+                  <li>
+                    Saving the email also does not enable bank Autodeposit by
+                    itself.
+                  </li>
+                </ul>
+              </section>
             </div>
-            <div>
-              <h4>Stripe payouts</h4>
-              <p>
-                Set up a separate seller payout account for eligible UU Pay
-                proceeds. Stripe may require identity and bank account
-                verification.
-              </p>
+            <div className={financialStyles.infoNote}>
+              <strong>Important:</strong> Stripe payment methods, Stripe
+              payouts, and Interac e-Transfer are separate. A buyer card does
+              not create a seller payout account, and an Interac email is not a
+              Stripe payout method.
             </div>
-            <div>
-              <h4>Interac e-Transfer email</h4>
-              <p>
-                Set an email for receiving direct Interac e-Transfers. Saving it
-                does not enable bank Autodeposit or confirm payment.
-              </p>
-            </div>
-            <p>
-              Buying and receiving seller payouts are separate payment flows.
-            </p>
           </div>
         </FadingDialog>
       )}
@@ -654,7 +742,7 @@ export function FinancialSettings({
           const summary =
             value && value.status !== 'unset' && (display || value.last4)
               ? `${display || (isPayment ? 'Payment method' : 'Bank account')}${
-                  value.last4 ? ` 閳モ懇鈧懇鈧懇鈧?${value.last4}` : ''
+                  value.last4 ? ` •••• ${value.last4}` : ''
                 }`
               : undefined
           return (
@@ -664,13 +752,27 @@ export function FinancialSettings({
               status={value?.status || 'unset'}
               summary={settings ? summary : undefined}
               showAction={settings}
+              payoutDetail={isPayment ? undefined : payoutDetail}
               action={{
                 onStart: () => {
                   if (!settings) {
                     onManage?.()
                     return
                   }
-                  if (capabilityError) return refresh()
+                  if (capabilityError || (!isPayment && payoutDetail === 'under_review' && value?.status === 'needs_attention')) {
+                    if (!stripeSetupAvailable()) return refresh()
+                    return marketplaceRequest<{ payoutStatus?: typeof payoutDetail }>('/api/stripe/reconcile', 'POST', { kind: capability, expectedUserId: userId })
+                      .then((result) => {
+                        if (!mounted.current || currentOwner.current !== userId) return
+                        if (capability === 'payout_account' && result.payoutStatus) setPayoutDetail(result.payoutStatus)
+                        setReconcileErrors((old) => ({ ...old, [capability]: '' }))
+                        return refresh()
+                      })
+                      .catch(() => {})
+                  }
+                  surfaceOwner.current = userId
+                  setCardResult(null)
+                  setPayoutManage(data?.payoutAccount.status === 'ready')
                   setSurface(capability)
                 },
                 error: capabilityError,
@@ -705,64 +807,45 @@ export function FinancialSettings({
         onManage={onManage}
       />
       <AnimatePresence>
-        {settings && surface && (
+        {settings && surface && surfaceOwner.current === userId && (
           <FadingDialog
-            className={`${styles.dialog} ${financialStyles.setupDialog} ${
-              payment ? financialStyles.paymentDialog : ''
-            }`}
+            key={`${userId || 'anonymous'}:${surface}`}
+            className={`${styles.dialog} ${financialStyles.setupDialog} ${financialStyles.stripeWizardDialog} ${payment ? financialStyles.paymentDialog : financialStyles.payoutWizardDialog}`}
             aria-labelledby={titleId}
             aria-describedby={descriptionId}
+            focusAtTop
+            allowExternalOverlays={!payment}
+            dismissOnBackdrop={false}
             onRequestClose={close}
-            onKeyDownCapture={handleDialogKeyDown}
+            onKeyDownCapture={payment ? handleDialogKeyDown : undefined}
           >
-            <h3 id={titleId}>
-              {payment ? paymentTitle : 'Continue to Stripe'}
-            </h3>
-            <p id={descriptionId}>
-              {payment
-                ? 'Your payment information will be securely handled by Stripe.'
-                : "Stripe securely handles your payout account and verification details. You'll return to Usual & Unusual when you're done."}
-            </p>
+            <h3 id={titleId} className={financialStyles.stripeSrOnly}>{payment ? paymentTitle : payoutManage ? 'Manage payouts' : 'Set up payouts'}</h3>
+            <p id={descriptionId} className={financialStyles.stripeSrOnly}>Stripe secure account setup</p>
+            <button type="button" className={financialStyles.stripeWizardClose} aria-label="Close setup" onClick={close}><X size={20} aria-hidden="true" /></button>
             {payment ? (
-              <StripeCardSetup
-                mode={paymentMode}
-                preview={<CardFormPreview />}
-                onCancel={close}
-                onComplete={handleCardComplete}
-              />
+              <div data-stripe-setup-wizard="payment">
+                <MultiStepForm controlledStep={cardResult ? 1 : 0} hideFooter naturalHeight progressLabel="Payment setup progress" steps={[
+                  { title: paymentTitle, description: 'Add or change a card for eligible UU purchases.', content: <div className={financialStyles.stripeSetupContent}>
+                    <p className={financialStyles.stripePrivacy}><CreditCard size={18} aria-hidden="true" /><span>Your full card details are submitted directly to Stripe, our third-party payment provider. UU does not collect or store them. UU receives limited payment information, such as the card brand, last four digits and status. <a href="https://stripe.com/privacy" target="_blank" rel="noreferrer">Stripe privacy policy</a>.</span></p>
+                    <StripeCardSetup mode={paymentMode} preview={<CardFormPreview />} onCancel={close} onComplete={handleCardComplete} />
+                  </div> },
+                  { title: 'Payment method saved', description: 'Confirmed by Stripe and UU.', content: <div className={financialStyles.stripeResult}>
+                    <CreditCard size={48} aria-hidden="true" />
+                    <h3>Your payment method is saved</h3>
+                    <p>Saving your card does not charge you.</p>
+                    {cardResult?.last4 && <p className={financialStyles.stripeResultSummary}>{cardResult.brand || 'Card'} •••• {cardResult.last4}</p>}
+                    <ShiningButton variant="purple" showArrow={false} onClick={close}>Done</ShiningButton>
+                  </div> },
+                ]} onContinue={async () => false} publishAction={null} />
+              </div>
+            ) : userId && stripeSetupAvailable() ? (
+              <StripePayoutSetup user={userId} manage={payoutManage} onClose={close} onStatus={handlePayoutStatus} />
             ) : (
-              <>
-                {payoutError && (
-                  <p className={styles.error} role="alert">
-                    {payoutError}
-                  </p>
-                )}
-                <ActionRow align="between" compactBetween>
-                  <span>
-                    <ShiningButton
-                      variant="red"
-                      size="compact"
-                      showArrow={false}
-                      disabled={payoutPending}
-                      onClick={close}
-                    >
-                      Cancel
-                    </ShiningButton>
-                  </span>
-                  <span>
-                    <ShiningButton
-                      variant="green"
-                      size="compact"
-                      showArrow={false}
-                      disabled={!stripeSetupAvailable() || payoutPending}
-                      loading={payoutPending}
-                      onClick={() => void handlePayoutContinue()}
-                    >
-                      Continue
-                    </ShiningButton>
-                  </span>
-                </ActionRow>
-              </>
+              <div className={financialStyles.stripeSetupContent}>
+                <h3>Set up payouts</h3>
+                <p role="alert">Secure Stripe setup is unavailable in this session. Return to Settings and try again.</p>
+                <ShiningButton variant="outline" showArrow={false} onClick={close}>Close</ShiningButton>
+              </div>
             )}
           </FadingDialog>
         )}

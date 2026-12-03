@@ -226,3 +226,6 @@
   display: flex;
   margin-left: auto;
 }
+
+.children button { display: flex; align-items: center; }
+.children .childBadge { margin-left: auto; height: auto; }

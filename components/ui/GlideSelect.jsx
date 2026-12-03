@@ -138,8 +138,13 @@ export default function GlideSelect({
     const position = () => {
       const trigger = triggerRef.current
       const menu = menuRef.current
-      if (!trigger || !menu) return
-      const box = trigger.getBoundingClientRect()
+      const root = rootRef.current
+      if (!trigger || !menu || !root) return
+      // The trigger scales on pointer press. Measure its untransformed layout
+      // against the stationary root so the popover width and right edge never jump.
+      const anchor = root.getBoundingClientRect()
+      const top = anchor.top + trigger.offsetTop
+      const box = { left: anchor.left + trigger.offsetLeft, top, bottom: top + trigger.offsetHeight, width: anchor.width }
       const below = window.innerHeight - box.bottom - 14
       const above = box.top - 14
       const preferTop =
@@ -150,10 +155,13 @@ export default function GlideSelect({
         ? above >= 180 || above > below
         : below < 180 && above > below
       const available = Math.max(40, topSide ? above : below)
-      menu.style.width = `${Math.min(box.width, window.innerWidth - 16)}px`
+      // Light product sheets opt in to a wider menu; other callers retain their trigger width.
+      const minWidth = Number.parseFloat(window.getComputedStyle(root).getPropertyValue('--gs-overlay-min-width')) || 0
+      const menuWidth = Math.min(Math.max(box.width, minWidth), window.innerWidth - 16)
+      menu.style.width = `${menuWidth}px`
       menu.style.left = `${Math.max(
         8,
-        Math.min(box.left, window.innerWidth - box.width - 8)
+        Math.min(box.left, window.innerWidth - menuWidth - 8)
       )}px`
       menu.style.setProperty(
         '--gs-list-height',

@@ -31,7 +31,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright-core')
       assert(await page.evaluate(()=>window.searchBlurFrames.some(n=>n>0&&n<1)),'Blur enters progressively')
       assert.equal(await input.inputValue(),query)
     }
-    for(const [width,columns] of [[390,2],[768,3],[834,3],[1280,4],[1536,5]].filter(([width])=>!process.env.TEST_WIDTHS||process.env.TEST_WIDTHS.split(',').includes(String(width)))) {
+    for(const [width,columns] of [[390,2],[768,3],[834,3],[1280,5],[1536,6]].filter(([width])=>!process.env.TEST_WIDTHS||process.env.TEST_WIDTHS.split(',').includes(String(width)))) {
       await page.setViewportSize({width,height:900});await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));await page.waitForTimeout(1000)
       const url=page.url(), originalCount=await cards.count()
       await button('Favorites').click()

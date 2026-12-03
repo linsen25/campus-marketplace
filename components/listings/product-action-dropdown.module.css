@@ -38,10 +38,12 @@
   z-index: 40;
   width: min(290px, calc(100vw - 24px));
   overflow: hidden;
-  border: 1px solid rgb(202 173 230 / 34%);
-  border-radius: 16px;
-  background: linear-gradient(145deg, #2d1c3d, #18111f);
-  box-shadow: 0 18px 42px rgb(7 3 11 / 55%);
+  padding: 6px;
+  box-sizing: border-box;
+  border: 1px solid #dedde2;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 14px 32px rgb(7 3 11 / 20%);
   opacity: 0;
   transform: translateY(var(--dropdown-panel-offset))
     scale(var(--dropdown-panel-scale));
@@ -68,12 +70,12 @@
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 70px;
-  padding: 13px 14px;
+  min-height: 56px;
+  padding: 10px 12px;
   border: 0;
-  border-bottom: 1px solid rgb(216 189 240 / 14%);
+  border-radius: 10px;
   background: transparent;
-  color: #f5edfb;
+  color: #18181b;
   text-align: left;
   cursor: pointer;
   opacity: 0;
@@ -103,24 +105,23 @@
 
 .item:hover,
 .item:focus-visible {
-  background: rgb(118 68 150 / 34%);
+  background: var(--product-menu-tint, #ede9fe);
   outline: none;
 }
 
 .item:focus-visible {
-  box-shadow: inset 0 0 0 2px #caa7e7;
+  box-shadow: inset 0 0 0 2px var(--product-menu-accent, #7c3aed);
 }
 
 .icon {
   display: grid;
-  width: 36px;
-  height: 36px;
-  flex: 0 0 36px;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
   place-items: center;
-  border: 1px solid rgb(220 189 243 / 24%);
-  border-radius: 11px;
-  background: rgb(113 57 148 / 28%);
-  color: #d9baf2;
+  border-radius: 50%;
+  background: var(--product-menu-accent, #7c3aed);
+  color: #fff;
 }
 
 .copy {
@@ -130,13 +131,13 @@
 }
 
 .copy strong {
-  color: #fbf7ff;
+  color: #18181b;
   font-size: 13px;
   line-height: 18px;
 }
 
 .copy small {
-  color: #b9aac8;
+  color: #52525b;
   font-size: 11px;
   line-height: 16px;
 }
@@ -251,22 +252,6 @@
   }
 }
 
-/* Channel-specific hover; preserve menu geometry and motion. */
-.root[data-product-action-dropdown='resale'] .item:is(:hover, :focus-visible) {
-  background: var(--color-primary-purple, #7c3aed);
-  color: #fff;
-}
-.root[data-product-action-dropdown='resale'] .item:is(:hover, :focus-visible) :is(.copy strong, .copy small, .icon) {
-  color: #fff;
-}
-.root[data-product-action-dropdown='shop'] .item:is(:hover, :focus-visible) {
-  background: #fff;
-  color: #18181b;
-}
-.root[data-product-action-dropdown='shop'] .item:is(:hover, :focus-visible) :is(.copy strong, .copy small, .icon) {
-  color: #18181b;
-}
-.root[data-product-action-dropdown='shop'] .item:is(:hover, :focus-visible) .icon {
-  background: transparent;
-  border-color: var(--color-light-purple-border, #76509266);
-}
+/* Same light menu interaction as Messages +; preserve channel and keyboard behavior. */
+.root[data-product-action-dropdown='resale'] { --product-menu-accent: #7c3aed; --product-menu-tint: #ede9fe; }
+.root[data-product-action-dropdown='shop'] { --product-menu-accent: #008c19; --product-menu-tint: #d1f2d5; }

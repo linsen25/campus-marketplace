@@ -38,13 +38,17 @@ function intent(overrides = {}) {
     currency: 'cad',
     customer: 'cus_Buyer',
     payment_method: 'pm_Card',
-    on_behalf_of: 'acct_Seller',
+    on_behalf_of: null,
+    transfer_data: null,
+    application_fee_amount: null,
     transfer_group: baseRow.provider_transfer_group,
     metadata: {
       uu_order: baseRow.order_id,
       uu_attempt: baseRow.id,
       uu_kind: 'marketplace_order',
       uu_environment: 'staging',
+      uu_seller_account: baseRow.provider_seller_account_ref,
+      uu_funds_flow: 'platform_charge_separate_transfer_v1',
     },
     status: 'requires_confirmation',
     client_secret: 'pi_Order_secret_synthetic',
@@ -68,15 +72,32 @@ function loadAdapter(state) {
         id
           ? {
               id,
-              charges_enabled: state.sellerReady !== false,
+              charges_enabled: false,
               country: state.sellerCountry || 'CA',
-              capabilities: {
-                card_payments:
-                  state.sellerReady === false ? 'inactive' : 'active',
+              payouts_enabled: state.payoutsEnabled !== false,
+              external_accounts: {
+                data: state.noBank ? [] : [{
+                  object: 'bank_account', currency: 'cad',
+                  default_for_currency: true, status: state.bankStatus || 'new',
+                }],
               },
             }
-          : { id: 'acct_TestPlatform', country: 'CA' },
+          : { id: 'acct_TestPlatform', country: 'CA', charges_enabled: state.platformReady !== false },
     },
+    v2: { core: { accounts: {
+      retrieve: async (id, params) => {
+        assert.deepEqual(params.include, ['configuration.recipient', 'requirements', 'identity'])
+        return {
+          id, livemode: state.sellerLive === true,
+          identity: { country: (state.sellerCountry || 'CA').toLowerCase() },
+          configuration: { recipient: { capabilities: { stripe_balance: {
+            stripe_transfers: { status: state.sellerReady === false ? 'inactive' : 'active' },
+            payouts: { status: state.recipientPayouts === false ? 'inactive' : 'active' },
+          } } } },
+          requirements: { summary: { minimum_deadline: state.due ? { status: state.due } : null } },
+        }
+      },
+    } } },
     paymentIntents: {
       create: async (params, options) => {
         state.creates.push({ params, options })
@@ -188,15 +209,19 @@ async function main() {
     assert.equal(params.capture_method, 'automatic')
     assert.equal(params.confirmation_method, 'automatic')
     assert.equal(params.confirm, false)
-    assert.equal(params.on_behalf_of, 'acct_Seller')
+    assert(!('on_behalf_of' in params))
+    assert.equal(params.metadata.uu_seller_account, 'acct_Seller')
+    assert.equal(params.metadata.uu_funds_flow, 'platform_charge_separate_transfer_v1')
     assert.equal(params.transfer_group, baseRow.provider_transfer_group)
     assert(!('transfer_data' in params))
     assert(!('application_fee_amount' in params))
     assert.deepEqual(Object.keys(params.metadata).sort(), [
       'uu_attempt',
       'uu_environment',
+      'uu_funds_flow',
       'uu_kind',
       'uu_order',
+      'uu_seller_account',
     ])
     assert.throws(() =>
       adapter.buildOrderPaymentIntentParams({
@@ -291,6 +316,11 @@ async function main() {
       { customer: 'cus_Other' },
       { payment_method: 'pm_Other' },
       { on_behalf_of: 'acct_Other' },
+      { transfer_data: { destination: 'acct_Seller' } },
+      { application_fee_amount: 100 },
+      { metadata: { ...intent().metadata, uu_seller_account: 'acct_Other' } },
+      { metadata: { ...intent().metadata, uu_seller_account: undefined } },
+      { metadata: { ...intent().metadata, uu_funds_flow: 'wrong' } },
       { transfer_group: 'wrong' },
       { livemode: true },
     ]) {
@@ -307,16 +337,26 @@ async function main() {
       )
     }
 
-    const notReady = state({ sellerReady: false })
+    for (const blocked of [
+      { sellerReady: false }, { recipientPayouts: false },
+      { payoutsEnabled: false }, { noBank: true }, { bankStatus: 'errored' },
+      { due: 'currently_due' }, { due: 'past_due' },
+      { sellerCountry: 'US' }, { sellerLive: true },
+    ]) {
+      const notReady = state(blocked)
+      await assert.rejects(
+        () => loadAdapter(notReady).prepareOrderPaymentConfirmation(baseRow.id, baseRow.buyer_id),
+        (error) => error.status === 409
+      )
+      assert.equal(notReady.creates.length, 0)
+    }
+    const platformBlocked = state({ platformReady: false })
     await assert.rejects(
-      () =>
-        loadAdapter(notReady).prepareOrderPaymentConfirmation(
-          baseRow.id,
-          baseRow.buyer_id
-        ),
-      (error) => error.status === 409
+      () => loadAdapter(platformBlocked).prepareOrderPaymentConfirmation(baseRow.id, baseRow.buyer_id),
+      (error) => error.status === 503
     )
-    assert.equal(notReady.creates.length, 0)
+    assert.equal(platformBlocked.creates.length, 0)
+    assert.equal(platformBlocked.rpc.length, 0)
 
     const wrongCustomer = state({ paymentCustomer: 'cus_Other' })
     await assert.rejects(

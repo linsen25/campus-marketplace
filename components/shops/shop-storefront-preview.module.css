@@ -86,7 +86,7 @@
   line-height: 1.2;
 }
 
-.nameLine > span:not([data-shop-pro-badge]) {
+.nameLine > span:not([data-shop-pro-badge]):not([data-public-identity-badge]) {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -671,3 +671,26 @@
   .actions { grid-template-columns: minmax(0,2fr) minmax(0,1fr); }
   .actions :global(.shining-button__body) { font-size: 11px; padding-inline: 6px; }
 }
+
+/* Only public Detail avatars are round; setup preview retains its approved logo shape. */
+.hero[data-public-storefront-hero='true'] .avatar { border: 0; border-radius: 50%; width: 112px; height: 112px; }
+.hero[data-public-storefront-hero='true'] .identityCopy { gap: 7px; }
+.publicTrustLine { flex-wrap: wrap; gap: 6px; }
+.publicMemberSince { font-size: 12px; color: #d3c7dc; line-height: 1.4; }
+@media (max-width: 1023px) {
+  .hero[data-public-storefront-hero='true'] .avatar { width: 80px; height: 80px; }
+}
+@media (max-width: 380px) {
+  .hero[data-public-storefront-hero='true'] .avatar { width: 64px; height: 64px; }
+}
+
+/* Public identity only: name, real membership and verification share the heading row. */
+.hero[data-public-storefront-hero='true'] .nameLine .trustEmail {
+  background: #fff; color: #18181b; border-color: transparent;
+}
+.hero[data-public-storefront-hero='true'][data-storefront-subject='resale'] .nameLine .trustEmail {
+  background: var(--color-primary-purple, #7c3aed); color: #fff;
+}
+.hero[data-public-storefront-hero='true'] .nameLine .trustEmail svg { color: inherit; flex-shrink: 0; }
+.hero[data-public-storefront-hero='true'] .nameLine { gap: 5px 7px; }
+.hero[data-public-storefront-hero='true'] .identityCopy { flex: 1; min-width: 0; }

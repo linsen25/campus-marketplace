@@ -7,7 +7,7 @@ import { lunaStudioDemo } from '@/components/shops/shop-demo-data'
 import styles from './welcome-demo-cards.module.css'
 
 /** Local prototype; no public Shop or Favorite authority. */
-export function WelcomeShopDemoCard() {
+export function WelcomeShopDemoCard({ onOpen }: { onOpen?: () => void } = {}) {
   const [favorite, setFavorite] = useState(false)
   return (
     <ShopCardPresentation
@@ -24,7 +24,7 @@ export function WelcomeShopDemoCard() {
       favorite={favorite}
       action={
         <div className={styles.shopActionWrapper}>
-          <ShiningButton variant="green" onClick={() => undefined}>
+          <ShiningButton variant="green" onClick={onOpen ?? (() => document.getElementById('welcome-transaction')?.scrollIntoView({ block: 'start' }))}>
             Go to shop
           </ShiningButton>
         </div>

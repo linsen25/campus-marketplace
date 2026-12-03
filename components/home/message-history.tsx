@@ -56,6 +56,7 @@ export function MessageRow({
   currentUserId,
   avatarUsername,
   avatarImage,
+  avatarUserId,
   children,
   ...props
 }: React.HTMLAttributes<HTMLDivElement> & {
@@ -63,12 +64,13 @@ export function MessageRow({
   currentUserId: string
   avatarUsername?: string
   avatarImage?: string
+  avatarUserId?: string
   children: React.ReactNode
 }) {
   const sent = senderId === currentUserId
   const avatar = avatarUsername ? (
     <div className={styles.messageAvatar}>
-      <UserAvatar username={avatarUsername} image={avatarImage} tone="purple" />
+      <UserAvatar username={avatarUsername} userId={avatarUserId} image={avatarImage} />
     </div>
   ) : null
   return (
@@ -114,7 +116,10 @@ export function MessageHistory({
   renderOffer,
   agreements = [],
   renderAgreement,
+  renderPendingAgreement,
+  localExample,
 }: {
+  localExample?: { buyerAvatarUrl: string }
   conversationId: string
   messages: readonly Message[]
   currentUserId: string
@@ -133,6 +138,7 @@ export function MessageHistory({
   renderOffer?: (offer: Offer) => React.ReactNode
   agreements?: readonly Agreement[]
   renderAgreement?: (agreement: Agreement) => React.ReactNode
+  renderPendingAgreement?: (offer: Offer) => React.ReactNode
   formalRequests?: boolean
   renderOrderRequest?: (request: PreviewRequest) => React.ReactNode
 }) {
@@ -303,6 +309,8 @@ export function MessageHistory({
       {status}
       {olderControl}
       {groupMessageTimeline(timeline).map((item) => {
+        if (item.kind === 'pending-agreement')
+          return <section key={item.id} className={styles.messageGroup} data-timeline-agreement={item.offer.id}>{renderPendingAgreement?.(item.offer)}</section>
         if (item.kind === 'agreement')
           return (
             <section
@@ -335,7 +343,8 @@ export function MessageHistory({
                 senderId={item.offer.senderId}
                 currentUserId={currentUserId}
                 avatarUsername={item.offer.senderId === currentUserId ? currentUsername : name}
-                avatarImage={item.offer.senderId === currentUserId ? undefined : image}
+                avatarUserId={item.offer.senderId}
+                avatarImage={item.offer.senderId === currentUserId ? (localExample ? localExample.buyerAvatarUrl : `/api/profile/avatar/${encodeURIComponent(currentUserId)}`) : image}
                 data-timeline-id={item.id}
               >
                 {renderOffer?.(item.offer)}
@@ -457,7 +466,8 @@ export function MessageHistory({
                     senderId={displayedSender}
                     currentUserId={perspectiveUserId}
                     avatarUsername={sent ? currentUsername : automatic ? 'Usual & Unusual' : name}
-                    avatarImage={!sent && !automatic ? image : undefined}
+                    avatarUserId={automatic ? undefined : message.senderId}
+                    avatarImage={sent ? (localExample ? localExample.buyerAvatarUrl : `/api/profile/avatar/${encodeURIComponent(currentUserId)}`) : !automatic ? image : undefined}
                     data-timeline-id={`message:${message.id}`}
                     data-message-id={message.id}
                     data-message-sequence={message.sequence}
@@ -470,12 +480,13 @@ export function MessageHistory({
                       <MessagePayload>
                         <WithdrawContext
                           enabled={
-                            sent &&
+                            !localExample && sent &&
                             message.type === 'TEXT' &&
                             Boolean(message.canWithdraw)
                           }
                           createdAt={message.createdAt}
                           onWithdraw={async () => {
+                            if (localExample) return
                             const receipt = await withdrawMessage(message.id)
                             setWithdrawalReceipts((receipts) => ({
                               ...receipts,

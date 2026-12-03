@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useReducedMotion } from 'motion/react'
+import { Search } from 'lucide-react'
 
 import {
   dropdownMotion,
@@ -38,7 +39,9 @@ async function places<T>(
   })
   if (!response.ok)
     throw new Error(
-      'Location search unavailable. Retry to choose a Google Place.'
+      action === 'delivery-details' && response.status === 422
+        ? 'Choose a street address with a complete Canadian postal code.'
+        : 'Location search unavailable. Retry to choose a Google Place.'
     )
   return response.json()
 }
@@ -55,6 +58,8 @@ export function MeetingLocationInput({
   helper,
   required = false,
   inputAppearance = 'default',
+  searchPillClassName,
+  purpose = 'meeting',
 }: {
   value: string
   meetingArea?: MeetingArea | null
@@ -67,6 +72,8 @@ export function MeetingLocationInput({
   helper?: string
   required?: boolean
   inputAppearance?: 'default' | 'light'
+  searchPillClassName?: string
+  purpose?: 'meeting' | 'delivery'
 }) {
   const id = useId()
   const input = useRef<HTMLInputElement>(null)
@@ -254,24 +261,26 @@ export function MeetingLocationInput({
     setActive(-1)
     try {
       const place = await places<PlaceDetails>(
-        'details',
+        purpose === 'delivery' ? 'delivery-details' : 'details',
         { placeId: suggestion.placeId, sessionToken },
         controller.signal
       )
       if (version !== generation.current) return
+      if (place.placeId !== suggestion.placeId || (purpose === 'delivery' && !place.deliveryAddress))
+        throw new Error('Choose a complete street address from Google Places.')
       token.current = undefined
       setQuery(null)
       setOpen(false)
       setFeedback('')
       onChange(
-        suggestion.primaryText || place.displayName || suggestion.displayText
+        purpose === 'delivery' && place.deliveryAddress
+          ? place.deliveryAddress.street
+          : suggestion.primaryText || place.displayName || suggestion.displayText
       )
       onSelect(place)
-    } catch {
+    } catch (error) {
       if (version === generation.current)
-        setFeedback(
-          'Location search unavailable. Retry to choose a Google Place.'
-        )
+        setFeedback(error instanceof Error ? error.message : 'Location search unavailable. Retry to choose a Google Place.')
     } finally {
       if (version === generation.current) {
         setLoading(false)
@@ -280,10 +289,8 @@ export function MeetingLocationInput({
     }
   }
   const hint = error || feedback || helper
-  return (
-    <div className={`${workspace.field} ${styles.root}${inputAppearance === 'light' ? ` ${light.field}` : ''}`}>
-      <label htmlFor={id}>{label}</label>
-      <input
+  const inputControl = (
+    <input
         ref={input}
         className={inputAppearance === 'light' ? light.control : undefined}
         id={id}
@@ -297,6 +304,7 @@ export function MeetingLocationInput({
         aria-describedby={hint ? `${id}-feedback` : undefined}
         aria-invalid={Boolean(error)}
         aria-busy={loading || undefined}
+        placeholder={purpose === 'delivery' ? 'Search street address...' : searchPillClassName ? "Search a place..." : undefined}
         autoComplete="off"
         maxLength={120}
         required={required}
@@ -336,6 +344,16 @@ export function MeetingLocationInput({
           }
         }}
       />
+  )
+  return (
+    <div className={`${workspace.field} ${styles.root}${inputAppearance === 'light' ? ` ${light.field}` : ''}`}>
+      <label htmlFor={id}>{label}</label>
+      {searchPillClassName ? (
+        <div className={searchPillClassName}>
+          <Search size={18} aria-hidden="true" />
+          {inputControl}
+        </div>
+      ) : inputControl}
       {hint && (
         <p
           id={`${id}-feedback`}
@@ -361,7 +379,7 @@ export function MeetingLocationInput({
           <div
             role="listbox"
             id={`${id}-list`}
-            aria-label="Meeting location suggestions"
+            aria-label={purpose === 'delivery' ? 'Delivery address suggestions' : 'Meeting location suggestions'}
             aria-busy={loading}
           >
             {suggestions.map((s, i) => (

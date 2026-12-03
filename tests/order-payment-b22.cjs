@@ -24,13 +24,17 @@ const intent = {
   currency: 'cad',
   customer: 'cus_Buyer',
   payment_method: 'pm_Card',
-  on_behalf_of: 'acct_Seller',
+  on_behalf_of: null,
+  transfer_data: null,
+  application_fee_amount: null,
   transfer_group: 'uu_order_order-1',
   metadata: {
     uu_order: 'order-1',
     uu_attempt: 'attempt-1',
     uu_kind: 'marketplace_order',
     uu_environment: 'staging',
+    uu_seller_account: 'acct_Seller',
+    uu_funds_flow: 'platform_charge_separate_transfer_v1',
   },
 }
 
@@ -139,6 +143,30 @@ async function main() {
   assert.equal(applied.p_value.providerStatus, 'succeeded')
   assert.equal(applied.p_value.amountReceived, 10825)
   assert.equal(applied.p_value.metadataKind, 'marketplace_order')
+  assert.equal(applied.p_value.sellerAccount, 'acct_Seller')
+
+  // Malformed or old provider contracts must not supply positive seller evidence.
+  const valid = { ...intent, metadata: { ...intent.metadata } }
+  for (const malformed of [
+    { on_behalf_of: 'acct_Seller' },
+    { transfer_data: { destination: 'acct_Seller' } },
+    { application_fee_amount: 10 },
+    { metadata: { ...valid.metadata, uu_funds_flow: 'old' } },
+    { metadata: { ...valid.metadata, uu_seller_account: '' } },
+  ]) {
+    Object.assign(intent, valid, malformed)
+    rpcCalls = []
+    claims.claim_due.push({ claimKind: 'due', attemptId: 'attempt-1', providerReference: 'pi_B22', lease: 'lease-due' })
+    await service.drainStripeOrderPayments(1)
+    assert.equal(rpcCalls.find(call => call.p_action === 'apply_due').p_value.sellerAccount, null)
+  }
+  Object.assign(intent, valid)
+  Object.assign(intent, { metadata: { ...valid.metadata, uu_seller_account: 'acct_Other' } })
+  rpcCalls = []
+  claims.claim_due.push({ claimKind: 'due', attemptId: 'attempt-1', providerReference: 'pi_B22', lease: 'lease-due' })
+  await service.drainStripeOrderPayments(1)
+  assert.equal(rpcCalls.find(call => call.p_action === 'apply_due').p_value.sellerAccount, 'acct_Other')
+  Object.assign(intent, valid)
 
   rpcCalls = []
   retrieveError = true

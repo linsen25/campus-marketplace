@@ -1,5 +1,6 @@
 import { orderNumber } from '@/lib/order-presentation'
 import { offerPaymentLabel } from '@/lib/offer-payment-method'
+import { displayDeliveryDate } from '@/lib/offer-delivery-dates'
 import type { OfferTerms } from '@/types/offer'
 import type { FormalOrder } from '@/types/order'
 
@@ -62,7 +63,7 @@ export function openAgreementPrint(args: {
     : 'UU Pay'
   const fulfillment = terms.fulfillment === 'on_campus'
     ? ['Meeting location', terms.meetupLocation || 'Not set', 'Meeting time', date(terms.scheduledAt)]
-    : ['Delivery area', `${terms.deliveryArea?.cityLabel || 'Not set'}, ${terms.deliveryArea?.provinceCode || ''}`, 'Delivery method', terms.deliveryMethod || 'Delivery']
+    : ['Delivery area', terms.deliveryArea ? `${terms.deliveryArea.cityLabel}, ${terms.deliveryArea.provinceCode} · ${terms.deliveryArea.postalPrefix}` : 'Not recorded', 'Delivery method', terms.deliveryMethod === 'courier' ? 'Courier / shipping' : terms.deliveryMethod === 'seller_delivery' ? 'Seller delivery' : 'Not recorded']
   // No buyer/seller real name or email is inferred from IDs; do not leak private addresses.
   const sheet = `<!doctype html><html lang="en"><head><meta charset="utf-8" />
     <title>Agreement-${html(orderNumber(order.id))}</title>
@@ -73,7 +74,7 @@ export function openAgreementPrint(args: {
     <div class="parties"><div class="party"><div class="overline">Seller</div><b>✓ Confirmed</b><div class="muted">${html(date(sellerConfirmedAt))}</div></div><div class="party"><div class="overline">Buyer</div><b>✓ Confirmed</b><div class="muted">${html(date(buyerConfirmedAt))}</div></div></div>
     <section class="section"><h2>Item &amp; Payment</h2><div class="item"><div><b>${html(listing.title)}</b><div class="muted">Condition: ${html(order.v2.condition)} · ${html(listing.category)}</div></div><span class="price">${html(money(order.economics.itemCents))}</span></div>
     ${line('Agreed item price', money(order.economics.itemCents))}${terms.fulfillment === 'delivery' ? line('Delivery fee',money(order.economics.deliveryCents)) : ''}${line('Buyer total',money(order.economics.buyerTotalCents))}${line('Payment method',payment)}${line('Fulfillment',terms.fulfillment === 'on_campus' ? 'In-person meeting' : 'Delivery')}</section>
-    <section class="section meet"><h2>Fulfillment Details</h2>${line(fulfillment[0],fulfillment[1])}${line(fulfillment[2],fulfillment[3])}${'meetingLocationDetail' in terms && terms.meetingLocationDetail ? line('Location details',terms.meetingLocationDetail) : ''}${terms.note ? line('Agreement note',terms.note) : ''}</section>
+    <section class="section meet"><h2>Fulfillment Details</h2>${line(fulfillment[0],fulfillment[1])}${line(fulfillment[2],fulfillment[3])}${terms.fulfillment === 'delivery' ? line('Dispatch date',displayDeliveryDate(terms.dispatchDate))+line('Estimated arrival date',displayDeliveryDate(terms.estimatedArrivalDate)) : ''}${'meetingLocationDetail' in terms && terms.meetingLocationDetail ? line('Location details',terms.meetingLocationDetail) : ''}${terms.note ? line('Agreement note',terms.note) : ''}</section>
     <section class="section"><h2>Important Information</h2><p class="notice">This document records the confirmed terms of the Order. It does not prove that payment was made, the item was handed over, or the Order is complete. ${terms.paymentMode === 'external' ? 'Payments outside UU are not verified, protected or refunded by UU.' : 'Payment and protection status must be checked in the Order itself.'} Meeting details may be changed later; consult the current Order before meeting.</p></section>
     <footer><span>Generated ${html(date(new Date().toISOString()))} · Usual &amp; Unusual</span><strong>AGREEMENT · NOT A RECEIPT</strong></footer></main>
     </body></html>`
@@ -125,7 +126,9 @@ export function openCompletedOrderPrint(args: {
       ...(terms.meetingLocationDetail ? [line('Location details', terms.meetingLocationDetail)] : []),
       line('Scheduled meeting time', date(terms.scheduledAt)),
     ] : [
-      line('Delivery method', terms.deliveryMethod === 'courier' ? 'Courier' : 'Seller delivery'),
+      line('Delivery method', terms.deliveryMethod === 'courier' ? 'Courier / shipping' : terms.deliveryMethod === 'seller_delivery' ? 'Seller delivery' : 'Not recorded'),
+      line('Dispatch date', displayDeliveryDate(terms.dispatchDate)),
+      line('Estimated arrival date', displayDeliveryDate(terms.estimatedArrivalDate)),
       line('Delivery area', terms.deliveryArea ? `${terms.deliveryArea.cityLabel}, ${terms.deliveryArea.provinceCode} · ${terms.deliveryArea.postalPrefix}` : 'Not recorded'),
     ]),
     ...(terms.note ? [line('Agreement note', terms.note)] : []),

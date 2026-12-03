@@ -1,3 +1,4 @@
+import { LoadingLine } from '@/components/ui/data-loading-skeletons'
 import { AnimatePresence } from 'framer-motion'
 import { useEffect, useId, useRef, useState } from 'react'
 
@@ -167,7 +168,7 @@ export function ShopSettings({
     if (status === 'anonymous') setEditing(null)
   }, [status])
   const feedback = {
-    loading: 'Loading Shop settings…',
+    loading: '',
     anonymous: 'Log in to manage your Shop.',
     error: 'Unable to load Shop settings. Reopen Settings to retry.',
     ready: '',
@@ -192,7 +193,7 @@ export function ShopSettings({
                 field === 'description' ? styles.description : undefined
               }
             >
-              {active ? shop?.[field] : '—'}
+              {status === 'loading' ? <LoadingLine label={`Loading ${labels[field]}`} width="12rem" /> : active ? shop?.[field] : '—'}
             </p>
           </div>
           {active && (
@@ -212,12 +213,13 @@ export function ShopSettings({
         <div>
           <span className={profile.fieldLabel}>Shop URL</span>
           <p>
-            {active && username ? <ShopPublicURL username={username} /> : '—'}
+            {status === 'loading' ? <LoadingLine label="Loading Shop URL" width="12rem" /> : active && username ? <ShopPublicURL username={username} /> : '—'}
           </p>
           {active && <p className={profile.caption}>Based on your username</p>}
         </div>
       </div>
-      {(!active || status === 'error') && (
+      {status === 'loading' && <LoadingLine label="Loading Shop settings" width="9rem" />}
+      {status !== 'loading' && (!active || status === 'error') && (
         <p className={styles.inactive}>{feedback}</p>
       )}
       <AnimatePresence>

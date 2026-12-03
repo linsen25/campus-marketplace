@@ -7,8 +7,11 @@ import {
   Banknote,
   CreditCard,
   Landmark,
+  Trash2,
+  X,
 } from 'lucide-react'
-import type { SetStateAction } from 'react'
+import type { RefObject, SetStateAction } from 'react'
+import { createPortal } from 'react-dom'
 /* eslint jsx-a11y/no-onchange: off -- Form controls update only the local preview. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { FormProvider, useForm, useWatch } from 'react-hook-form'
@@ -43,9 +46,12 @@ import {
   reconcileListingPublication,
 } from '@/lib/listing-publication'
 import type { PublicationResult } from '@/lib/listing-publication'
+import { productDestinationFromPlace } from '@/lib/product-destination'
 import { listingLimits } from '@/lib/listing-validation'
 import { listingWizardModes } from '@/lib/listing-wizard'
-import { abandonListing, updateListing } from '@/lib/listings-api'
+import { abandonListing, marketplaceRequest, updateListing } from '@/lib/listings-api'
+import { validateResalePreferences } from '@/lib/resale-listing-preferences'
+import type { ResaleListingPreferences } from '@/lib/resale-listing-preferences'
 import {
   isMarketCategory,
   isMarketPair,
@@ -63,12 +69,13 @@ import { ListingConfirmation } from './listing-confirmation'
 import { ListingMedia } from './listing-media'
 import uploaderStyles from './listing-uploader.module.css'
 import styles from './listing-workspace.module.css'
+import sheetStyles from './listing-creation-sheet.module.css'
 import { useMarketplaceSession } from './marketplace-session'
 import { MeetingLocationInput } from './meeting-location-input'
 import { ListingDetails } from './published-listing-card'
 import { PublishedListingDetails } from './published-listing-details'
 
-export type ListingLeaveGuard = (leave: () => void) => void
+export type ListingLeaveGuard = (leave: () => void, confirmClean?: boolean) => void
 export type ListingFormProps = {
   presentation?: 'page' | 'sheet'
   createLabel?: string
@@ -79,6 +86,7 @@ export type ListingFormProps = {
   onCancel?: () => void
   onSaved?: (listing: Listing) => void
   onGuardChange?: (guard: ListingLeaveGuard | null) => void
+  closeMenuHost?: RefObject<HTMLDivElement | null>
 }
 const message = (reason: unknown) =>
   reason instanceof Error ? reason.message : 'Unable to save. Please try again.'
@@ -93,6 +101,7 @@ export function ListingForm({
   onCancel,
   onSaved,
   onGuardChange,
+  closeMenuHost,
 }: ListingFormProps) {
   const {
     seller,
@@ -100,11 +109,26 @@ export function ListingForm({
     error: sessionError,
   } = useMarketplaceSession()
   const channel = listing?.listingChannel ?? mode
+  const preferenceOwner = !listing && channel === 'resale' && !previewOnly ? seller?.id : undefined
+  const [preferenceResult, setPreferenceResult] = useState<{ owner: string; value?: ResaleListingPreferences; error?: string } | null>(null)
   const initial = useMemo(
-    () => initialListingFields(listing, channel),
-    [channel, listing]
+    () => ({ ...initialListingFields(listing, channel), ...(preferenceOwner && preferenceResult?.owner === preferenceOwner ? preferenceResult.value : undefined) }),
+    [channel, listing, preferenceOwner, preferenceResult]
   )
   const form = useForm<ListingFields>({ defaultValues: initial })
+  useEffect(() => {
+    if (!preferenceOwner) return undefined
+    let active = true
+    marketplaceRequest<ResaleListingPreferences>(`/api/profile/resale-preferences?owner=${encodeURIComponent(preferenceOwner)}`, 'GET').then(result => {
+      if (!active) return
+      const value = validateResalePreferences(result)
+      form.reset({ ...initialListingFields(undefined, 'resale'), ...value })
+      setPreferenceResult({ owner: preferenceOwner, value })
+    }).catch(() => {
+      if (active) { form.reset(initialListingFields(undefined, 'resale')); setPreferenceResult({ owner: preferenceOwner, error: 'Unable to load saved resale preferences. You can still choose your settings manually.' }) }
+    })
+    return () => { active = false }
+  }, [preferenceOwner, form])
   const fields = useWatch({ control: form.control }) as ListingFields
   const setFields = useCallback(
     (action: SetStateAction<ListingFields>) => {
@@ -118,6 +142,8 @@ export function ListingForm({
     [form]
   )
   const wizardPresentation = !listing || presentation === 'sheet'
+  const lightSheet = presentation === 'sheet'
+  const compactPhoto = lightSheet && !listing
   const resaleUpload =
     channel === 'resale' && presentation === 'sheet'
   const shopCreationIllustrations =
@@ -198,6 +224,17 @@ export function ListingForm({
       parseOfferAmount(value.trim() || '0', true) !== null ||
       'Enter a non-negative estimated delivery fee with up to two decimal places.',
   })
+  form.register('preferredDeliveryMethod', {
+    validate: (value) => form.getValues('preferredFulfillment') !== 'DELIVERY' ||
+      value === 'courier' || value === 'seller_delivery' ||
+      (listing?.preferredFulfillment === 'DELIVERY' && !listing.preferredDeliveryMethod &&
+        form.getValues('preferredPaymentMode') === listing.preferredPaymentMode &&
+        parseOfferAmount(form.getValues('estimatedDeliveryFee').trim() || '0', true) === (listing.estimatedDeliveryFeeCents ?? 0)) ||
+      'Choose a preferred delivery method.',
+  })
+  form.register('deliveryDestinationQuery', {
+    validate: value => form.getValues('preferredFulfillment') !== 'DELIVERY' || !value.trim() || Boolean(form.getValues('preferredDestination')) || 'Choose a suggested Google Destination or clear the field.',
+  })
   form.register('preferredPaymentMode', {
     validate: (value) =>
       (['external', 'in_person', 'interac_etransfer', 'uu_pay'].includes(
@@ -205,8 +242,10 @@ export function ListingForm({
       ) &&
         (form.getValues('preferredFulfillment') !== 'DELIVERY' ||
           value === 'uu_pay' ||
-          value === 'interac_etransfer')) ||
-      'Delivery supports Interac e-Transfer or UU Pay.',
+          (listing?.preferredFulfillment === 'DELIVERY' && value === listing.preferredPaymentMode &&
+            (form.getValues('preferredDeliveryMethod') || null) === (listing.preferredDeliveryMethod ?? null) &&
+            parseOfferAmount(form.getValues('estimatedDeliveryFee').trim() || '0', true) === (listing.estimatedDeliveryFeeCents ?? 0)))) ||
+      'Delivery requires UU Pay.',
   })
   const [files, setFiles] = useState<File[]>([])
   const [urls, setUrls] = useState<string[]>([])
@@ -235,7 +274,7 @@ export function ListingForm({
         : [
             {
               id: 'empty',
-              color: '#2a2134',
+              color: lightSheet ? '#f4f4f5' : '#2a2134',
               content: (
                 <span className={uploaderStyles.choose}>
                   No photos selected
@@ -243,7 +282,7 @@ export function ListingForm({
               ),
             },
           ],
-    [displayedPhotoUrls]
+    [displayedPhotoUrls, lightSheet]
   )
   const photosRef = useRef<HTMLDivElement>(null)
   const [previewRect, setPreviewRect] = useState({
@@ -270,6 +309,38 @@ export function ListingForm({
   const submitting = useRef(false)
   const leaveAfterExit = useRef<(() => void) | null>(null)
   const [leave, setLeave] = useState<(() => void) | null>(null)
+  const inlineCreateLeave = !listing && presentation === 'sheet' && Boolean(closeMenuHost)
+  const cancelLeave = () => {
+    if (submitting.current) return
+    setLeave(null)
+    closeMenuHost?.current?.querySelector<HTMLButtonElement>('button')?.focus()
+  }
+  useEffect(() => {
+    if (!inlineCreateLeave || !leave || busy) return
+    const host = closeMenuHost?.current
+    if (!host) return
+    const cancel = () => {
+      setLeave(null)
+      host.querySelector<HTMLButtonElement>('button')?.focus()
+    }
+    host.querySelector<HTMLButtonElement>('[data-create-leave-cancel]')?.focus()
+    const pointer = (event: PointerEvent) => {
+      if (!submitting.current && event.target instanceof Node && !host.contains(event.target)) setLeave(null)
+    }
+    const keyboard = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !submitting.current) {
+        event.preventDefault()
+        event.stopPropagation()
+        cancel()
+      }
+    }
+    document.addEventListener('pointerdown', pointer, true)
+    document.addEventListener('keydown', keyboard, true)
+    return () => {
+      document.removeEventListener('pointerdown', pointer, true)
+      document.removeEventListener('keydown', keyboard, true)
+    }
+  }, [inlineCreateLeave, leave, busy, closeMenuHost])
   const dirty =
     files.length > 0 ||
     JSON.stringify(fields) !== JSON.stringify(initial) ||
@@ -280,12 +351,13 @@ export function ListingForm({
     return () => next.forEach((url) => URL.revokeObjectURL(url))
   }, [files])
   const requestLeave = useCallback(
-    (next: () => void) => {
+    (next: () => void, confirmClean = false) => {
       if (submitting.current || created) return
-      if (dirty) setLeave(() => next)
+      if (inlineCreateLeave && confirmClean && leave) { setLeave(null); return }
+      if (dirty || (inlineCreateLeave && confirmClean)) setLeave(() => next)
       else next()
     },
-    [dirty, created]
+    [dirty, created, inlineCreateLeave, leave]
   )
   const previewPresence = useCallback((active: boolean) => {
     if (!active) setPreviewOpen(false)
@@ -303,13 +375,23 @@ export function ListingForm({
   }
   const disabled = !input || Boolean(photoError) || busy || !seller
   const change = (name: keyof ListingFields, value: string) => {
+    if (name === 'preferredFulfillment' && value !== form.getValues('preferredFulfillment')) {
+      form.clearErrors(['meetingArea', 'meetingLocation', 'meetingLocationDetail', 'estimatedDeliveryFee', 'preferredDeliveryMethod', 'deliveryDestinationQuery'])
+      setStepError('')
+    } else if (name === 'meetingArea' && value !== form.getValues('meetingArea')) {
+      form.clearErrors(['meetingArea', 'meetingLocation'])
+      setStepError('')
+    } else if (name === 'preferredDeliveryMethod' || name === 'estimatedDeliveryFee' || name === 'meetingLocationDetail') {
+      setStepError('')
+    }
     setFields((current) =>
       name === 'category'
         ? changeBuilderCategory(current, value)
         : {
             ...current,
             [name]: value,
-            ...(name === 'preferredFulfillment' && value === 'DELIVERY'
+            ...((name === 'preferredFulfillment' && value === 'DELIVERY') ||
+                (name === 'preferredDeliveryMethod' && current.preferredFulfillment === 'DELIVERY' && value !== '')
               ? { preferredPaymentMode: 'uu_pay' as const }
               : {}),
           }
@@ -321,8 +403,8 @@ export function ListingForm({
   } catch {
     /* Empty preview starts at Free. */
   }
-  const { subcategory: previewSubcategory, ...previewFields } = fields
-  void previewSubcategory
+  const { subcategory: previewSubcategory, preferredDestination: privateDestination, deliveryDestinationQuery: privateQuery, ...previewFields } = fields
+  void previewSubcategory; void privateDestination; void privateQuery
   const preview: Listing = {
     ...(listing ?? {
       listingChannel: channel,
@@ -333,6 +415,7 @@ export function ListingForm({
       publishedAt: null,
     }),
     ...previewFields,
+    preferredDeliveryMethod: fields.preferredFulfillment === 'DELIVERY' ? fields.preferredDeliveryMethod || null : null,
     estimatedDeliveryFeeCents:
       parseOfferAmount(fields.estimatedDeliveryFee.trim() || '0', true) ?? 0,
     price,
@@ -372,6 +455,8 @@ export function ListingForm({
           meetingLocation: input.meetingLocation,
           meetingLocationDetail: input.meetingLocationDetail,
           estimatedDeliveryFeeCents: input.estimatedDeliveryFeeCents,
+          preferredDeliveryMethod: input.preferredDeliveryMethod,
+          preferredDestination: input.preferredDestination,
         })
         if (leave) {
           leaveAfterExit.current = leave
@@ -465,11 +550,12 @@ export function ListingForm({
         setCreated(null)
         setPhotoIndex(0)
       }
-      if (!publicationCompleted) leaveAfterExit.current = leave
+      if (!publicationCompleted && !inlineCreateLeave) leaveAfterExit.current = leave
       setLeave(null)
       onGuardChange?.(null)
       submitting.current = false
       setBusy(false)
+      if (!publicationCompleted && inlineCreateLeave) leave()
     }
   }
   const previewProps = {
@@ -487,45 +573,47 @@ export function ListingForm({
     ),
     children: <ListingDetails listing={preview} />,
   }
+  const photoUploadField = (
+    <div
+      className={`${wizard.photoUpload} ${
+        compactPhoto || shopCreationIllustrations
+          ? styles.shopPhotoUpload
+          : ''
+      }`}
+      data-resale-photo-upload={resaleUpload || undefined}
+      data-product-photo-upload={compactPhoto || undefined}
+    >
+      {!compactPhoto && <span>Photos</span>}
+      {!listing && (
+        <FileDrop
+          stopFileDialogCancelPropagation={
+            shopCreationIllustrations || compactPhoto
+          }
+          accept="image/jpeg,image/png,image/webp"
+          inputRef={fileInputRef}
+          files={files}
+          showFiles={false}
+          disabled={busy || Boolean(pending)}
+          onFiles={selectPhotos}
+        />
+      )}
+      <p data-photo-requirements={true}>
+        {listing
+          ? 'Photos cannot be changed after publishing.'
+          : '1-6 photos. JPEG, PNG or WebP. Maximum 3 MB each.'}
+      </p>
+    </div>
+  )
   const photosField = (
     <>
       <div
         className={`${styles.field} ${
           wizardPresentation ? wizard.photos : ''
         } ${
-          resaleUpload || shopCreationIllustrations ? styles.shopPhotoStep : ''
-        } ${resaleUpload ? styles.resaleLayoutPhotos : ''}`}
+          compactPhoto || shopCreationIllustrations ? styles.shopPhotoStep : ''
+        } ${compactPhoto ? styles.resaleLayoutPhotos : ''}`}
       >
-        <div
-          className={`${wizard.photoUpload} ${
-            resaleUpload || shopCreationIllustrations
-              ? styles.shopPhotoUpload
-              : ''
-          }`}
-          data-resale-photo-upload={resaleUpload || undefined}
-        >
-          <span>Photos</span>
-          {!listing && (
-            <FileDrop
-              stopFileDialogCancelPropagation={
-                shopCreationIllustrations || resaleUpload
-              }
-              accept="image/jpeg,image/png,image/webp"
-              inputRef={fileInputRef}
-              files={files}
-              showFiles={false}
-              disabled={busy || Boolean(pending)}
-              onFiles={selectPhotos}
-            />
-          )}
-          <p data-photo-requirements={true}>
-            {listing
-              ? 'Photos cannot be changed after publishing.'
-              : '1-6 photos. JPEG, PNG or WebP. Maximum 3 MB each.'}
-          </p>
-          {/* UU Resale Create V4 — delete Step 1 decorative phone illustration
-          render. */}
-        </div>
+        {!compactPhoto && photoUploadField}
         {listing ? (
           <div ref={photosRef} className={styles.photos}>
             {listing.photoUrls.map((url, index) => (
@@ -537,12 +625,12 @@ export function ListingForm({
             ref={photosRef}
             data-selected-photos={true}
             className={
-              shopCreationIllustrations || resaleUpload
+              shopCreationIllustrations || compactPhoto
                 ? styles.shopPhotoGallery
                 : undefined
             }
           >
-            {shopCreationIllustrations || resaleUpload ? (
+            {shopCreationIllustrations || compactPhoto ? (
               <div
                 className={styles.shopPhotoCard}
                 aria-label="Product photo album"
@@ -552,8 +640,9 @@ export function ListingForm({
                     items={photoCards}
                     activeIndex={photoIndex}
                     maxVisible={6}
-                    cardWidth={300}
-                    cardHeight={300}
+                    cardWidth={compactPhoto ? '100%' : 300}
+                    cardHeight={compactPhoto ? '100%' : 300}
+                    cardClassName={compactPhoto ? styles.resalePhotoSurface : undefined}
                   />
                 </div>
                 {urls.length > 0 && (
@@ -597,7 +686,7 @@ export function ListingForm({
                 />
               </div>
             )}
-            {urls.length > 0 && !shopCreationIllustrations && !resaleUpload && (
+            {urls.length > 0 && !shopCreationIllustrations && !compactPhoto && (
               <div className={uploaderStyles.controls}>
                 <WorkButton
                   appearance="pagination"
@@ -632,7 +721,7 @@ export function ListingForm({
                 </WorkButton>
               </div>
             )}
-            {(shopCreationIllustrations || resaleUpload) && (
+            {(shopCreationIllustrations || compactPhoto) && (
               <div
                 className={styles.shopPhotoThumbnails}
                 aria-label="Selected product photos, six slots"
@@ -696,6 +785,7 @@ export function ListingForm({
             )}
           </div>
         )}
+        {compactPhoto && photoUploadField}
         {photoError && <p role="alert">{photoError}</p>}
       </div>
     </>
@@ -756,9 +846,10 @@ export function ListingForm({
               radius={999}
               menuRadius={20}
               optionRadius={12}
-              menuSurfaceColor="#201a29"
-              surfaceColor="#2a2134"
-              highlightColor="#443451"
+              menuSurfaceColor={lightSheet ? '#ffffff' : '#201a29'}
+              surfaceColor={lightSheet ? '#ffffff' : '#2a2134'}
+              highlightColor={lightSheet ? (channel === 'shop' ? '#d1f2d5' : '#ede9fe') : '#443451'}
+              accentColor={lightSheet ? (channel === 'shop' ? '#008c19' : '#7c3aed') : '#f5f5f5'}
               value={fields.category}
               disabled={busy || Boolean(pending)}
               options={[
@@ -778,9 +869,10 @@ export function ListingForm({
               radius={999}
               menuRadius={20}
               optionRadius={12}
-              menuSurfaceColor="#201a29"
-              surfaceColor="#2a2134"
-              highlightColor="#443451"
+              menuSurfaceColor={lightSheet ? '#ffffff' : '#201a29'}
+              surfaceColor={lightSheet ? '#ffffff' : '#2a2134'}
+              highlightColor={lightSheet ? (channel === 'shop' ? '#d1f2d5' : '#ede9fe') : '#443451'}
+              accentColor={lightSheet ? (channel === 'shop' ? '#008c19' : '#7c3aed') : '#f5f5f5'}
               value={fields.subcategory}
               disabled={!fields.category || busy || Boolean(pending)}
               options={[
@@ -805,9 +897,10 @@ export function ListingForm({
           radius={999}
           menuRadius={20}
           optionRadius={12}
-          menuSurfaceColor="#201a29"
-          surfaceColor="#2a2134"
-          highlightColor="#443451"
+          menuSurfaceColor={lightSheet ? '#ffffff' : '#201a29'}
+          surfaceColor={lightSheet ? '#ffffff' : '#2a2134'}
+          highlightColor={lightSheet ? (channel === 'shop' ? '#d1f2d5' : '#ede9fe') : '#443451'}
+          accentColor={lightSheet ? (channel === 'shop' ? '#008c19' : '#7c3aed') : '#f5f5f5'}
           value={fields.condition}
           disabled={busy || Boolean(pending)}
           options={[
@@ -860,6 +953,7 @@ export function ListingForm({
             </>
           )}
           {fields.preferredFulfillment === 'DELIVERY' && (
+            <>
             <label className={styles.field}>
               Estimated delivery fee (CA$)
               <input
@@ -876,6 +970,27 @@ export function ListingForm({
                 }
               />
             </label>
+            <div className={styles.field}>
+              <span>Preferred delivery method</span>
+              <GlideSelect
+                overlay={wizardPresentation}
+                ariaLabel="Preferred delivery method"
+                size="lg"
+                radius={999}
+                menuRadius={20}
+                optionRadius={12}
+                menuSurfaceColor={lightSheet ? '#ffffff' : '#201a29'}
+                surfaceColor={lightSheet ? '#ffffff' : '#2a2134'}
+                highlightColor={lightSheet ? (channel === 'shop' ? '#d1f2d5' : '#ede9fe') : '#443451'}
+                accentColor={lightSheet ? (channel === 'shop' ? '#008c19' : '#7c3aed') : '#f5f5f5'}
+                value={fields.preferredDeliveryMethod}
+                disabled={busy || Boolean(pending)}
+                options={[{ value: '', label: 'Choose a method' }, { value: 'courier', label: 'Courier' }, { value: 'seller_delivery', label: 'Seller delivery' }]}
+                onChange={(value: string) => change('preferredDeliveryMethod', value)}
+              />
+              {listing?.preferredFulfillment === 'DELIVERY' && listing.preferredPaymentMode !== 'uu_pay' && <small>Previous preference is retained if unchanged. New Delivery offers require UU Pay.</small>}
+            </div>
+            </>
           )}
         </div>
       )}
@@ -885,6 +1000,7 @@ export function ListingForm({
     fields.preferredFulfillment === 'ON_CAMPUS' ? (
       <MeetingLocationInput
         required={true}
+        inputAppearance={lightSheet ? 'light' : 'default'}
         meetingArea={fields.meetingArea}
         label="Place"
         helper="Choose a Google Place from the suggestions."
@@ -901,13 +1017,17 @@ export function ListingForm({
         error={
           form.formState.errors.meetingLocation?.message as string | undefined
         }
-        onChange={(value) =>
+        onChange={(value) => {
+          form.clearErrors('meetingLocation')
+          setStepError('')
           setFields((current) => ({
             ...current,
             meetingLocation: value.trim() ? { label: value } : null,
           }))
-        }
-        onSelect={(place) =>
+        }}
+        onSelect={(place) => {
+          form.clearErrors('meetingLocation')
+          setStepError('')
           setFields((current) => ({
             ...current,
             meetingLocation: place
@@ -922,34 +1042,68 @@ export function ListingForm({
                 }
               : null,
           }))
-        }
+        }}
       />
     ) : null
   const deliveryDestinationField =
     fields.preferredFulfillment === 'DELIVERY' ? (
-      <>
-        <label className={styles.field}>
-          Delivery destination
-          <input
-            disabled={true}
-            value="Confirmed when arranging the transaction"
-            aria-describedby="delivery-destination-help"
-            readOnly={true}
-          />
-        </label>
-        <label className={styles.field}>
-          Destination details
-          <textarea disabled={true} rows={3} value="" readOnly={true} />
-        </label>
-        <p id="delivery-destination-help" className={styles.deliveryHint}>
-          Delivery address is confirmed when arranging the transaction.
-        </p>
-      </>
+      <div className={styles.field}>
+        <MeetingLocationInput
+          purpose="delivery"
+          label="Destination (Optional)"
+          helper="Select a Google address to fill the fields below, or leave the entire destination blank."
+          inputAppearance={lightSheet ? 'light' : 'default'}
+          disabled={busy || Boolean(pending)}
+          value={fields.deliveryDestinationQuery}
+          selected={fields.preferredDestination ? {provider:'google',placeId:fields.preferredDestination.placeId} : null}
+          error={form.formState.errors.deliveryDestinationQuery?.message as string | undefined}
+          onChange={value => {
+            form.clearErrors('deliveryDestinationQuery')
+            setStepError('')
+            setFields(current => ({...current,deliveryDestinationQuery:value,preferredDestination:null}))
+          }}
+          onSelect={place => {
+            setStepError('')
+            if (!place?.deliveryAddress) { setFields(current => ({...current,preferredDestination:null})); return }
+            try {
+              const destination = productDestinationFromPlace(place.placeId,place.deliveryAddress)
+              setFields(current => ({...current,preferredDestination:destination,deliveryDestinationQuery:place.deliveryAddress!.street}))
+              form.clearErrors('deliveryDestinationQuery')
+            } catch (reason) { form.setError('deliveryDestinationQuery',{type:'manual',message:message(reason)}) }
+          }}
+        />
+        <div className={styles.productDestinationFields}>
+          {([['Postal code','postalCode'],['Province / territory','provinceCode'],['City','city']] as const).map(([label,key]) => (
+            <label className={styles.field} key={key}>
+              {label}
+              <input value={fields.preferredDestination?.[key] ?? ''} readOnly placeholder="—" />
+            </label>
+          ))}
+          <label className={styles.field}>
+            Unit (Optional)
+            <input
+              value={fields.preferredDestination?.unit ?? ''}
+              maxLength={80}
+              disabled={!fields.preferredDestination || busy || Boolean(pending)}
+              placeholder="Unit / Apt."
+              onChange={event => setFields(current => ({...current,preferredDestination:current.preferredDestination ? {...current.preferredDestination,unit:event.target.value} : null}))}
+            />
+          </label>
+        </div>
+        {(fields.preferredDestination || fields.deliveryDestinationQuery.trim()) && (
+          <ShiningButton type="button" variant={channel === 'shop' ? 'green' : 'purple'} widthMode="full" showArrow={false} disabled={busy || Boolean(pending)} onClick={() => {
+            setFields(current => ({...current,preferredDestination:null,deliveryDestinationQuery:''}))
+            form.clearErrors('deliveryDestinationQuery')
+            setStepError('')
+          }}>Clear destination</ShiningButton>
+        )}
+        <p className={styles.deliveryHint}>Optional product preference. Only city, province and postal area are shared. The Buyer must still verify their own address for the Offer.</p>
+      </div>
     ) : null
   const locationDetailField =
     fields.preferredFulfillment === 'ON_CAMPUS' ? (
       <label className={styles.field}>
-        Location detail
+        Destination detail (Optional)
         <textarea
           {...form.register('meetingLocationDetail')}
           name="meetingLocationDetail"
@@ -987,6 +1141,8 @@ export function ListingForm({
       'meetingLocation',
       'meetingLocationDetail',
       'estimatedDeliveryFee',
+      'preferredDeliveryMethod',
+      'deliveryDestinationQuery',
     ],
     ['preferredPaymentMode'],
   ]
@@ -1006,11 +1162,18 @@ export function ListingForm({
       }
     }
 
-    const valid = await form.trigger(stepFields[step], { shouldFocus: true })
+    const fulfillmentAtStart = fields.preferredFulfillment
+    const activeFields = step === 2
+      ? fulfillmentAtStart === 'DELIVERY'
+        ? stepFields[step].filter(name => !['meetingArea', 'meetingLocation', 'meetingLocationDetail'].includes(name))
+        : stepFields[step].filter(name => !['estimatedDeliveryFee', 'preferredDeliveryMethod', 'deliveryDestinationQuery'].includes(name))
+      : stepFields[step]
+    const valid = await form.trigger(activeFields, { shouldFocus: true })
+    if (step === 2 && form.getValues('preferredFulfillment') !== fulfillmentAtStart) return false
 
     if (!valid) {
       const errors = form.formState.errors
-      const first = stepFields[step]
+      const first = activeFields
         .map((key) => form.getFieldState(key).error?.message)
         .find(Boolean)
 
@@ -1026,6 +1189,10 @@ export function ListingForm({
       (fields.meetingArea === 'ON_CAMPUS' || fields.meetingArea === 'OTHER')
     ) {
       const placeId = fields.meetingLocation?.placeId
+      const meetingStillCurrent = () => form.getValues('preferredFulfillment') === fulfillmentAtStart &&
+        form.getValues('meetingArea') === fields.meetingArea &&
+        form.getValues('meetingLocation')?.placeId === placeId
+      if (!meetingStillCurrent()) return false
 
       if (fields.meetingLocation?.provider !== 'google' || !placeId) {
         const error = 'Choose a suggested Google Place.'
@@ -1057,6 +1224,7 @@ export function ListingForm({
         }
 
         const result: { valid?: boolean } = await response.json()
+        if (!meetingStillCurrent()) return false
 
         if (result.valid !== true) {
           const error =
@@ -1074,6 +1242,7 @@ export function ListingForm({
 
         form.clearErrors('meetingLocation')
       } catch {
+        if (!meetingStillCurrent()) return false
         const error = 'Unable to verify this location right now. Please retry.'
 
         form.setError('meetingLocation', {
@@ -1107,6 +1276,7 @@ export function ListingForm({
       title: 'Interac e-Transfer',
       description: 'Arrange an Interac e-Transfer directly with the buyer.',
       Icon: Landmark,
+      disabled: fields.preferredFulfillment === 'DELIVERY',
     },
     {
       value: 'uu_pay',
@@ -1118,7 +1288,7 @@ export function ListingForm({
   ]
   const paymentField = (
     <div className={wizard.payment}>
-      {paymentOptions.map(({ Icon, ...option }) => (
+      {paymentOptions.filter(option => fields.preferredFulfillment !== 'DELIVERY' || option.value === 'uu_pay').map(({ Icon, ...option }) => (
         <label key={option.value}>
           <span>
             {shopCreationIllustrations || resaleUpload ? (
@@ -1182,7 +1352,7 @@ export function ListingForm({
     </div>
   )
   const reviewField =
-    (shopCreationIllustrations && previewOnly) || resaleUpload ? (
+    lightSheet ? (
       <div
         className={`${styles.shopReview} ${
           resaleUpload ? styles.resaleLayoutReview : ''
@@ -1202,6 +1372,7 @@ export function ListingForm({
                 items={photoCards}
                 activeIndex={photoIndex}
                 maxVisible={6}
+                cardClassName={lightSheet ? styles.resalePhotoSurface : undefined}
               />
             </div>
             {displayedPhotoUrls.length > 0 && (
@@ -1281,7 +1452,13 @@ export function ListingForm({
             {price === 0 ? 'Free' : formatListingPrice(price)}
           </strong>
           <dl className={styles.shopReviewFacts}>
-            {shopCreationIllustrations && (
+            {channel === 'shop' && !previewOnly && (
+              <>
+                <div><dt>Seller</dt><dd>{preview.seller.displayName}{preview.seller.uwoEmailVerified ? ' · UWO verified' : ''}</dd></div>
+                {preview.shop?.shopName && <div><dt>Shop</dt><dd>{preview.shop.shopName}</dd></div>}
+              </>
+            )}
+            {shopCreationIllustrations && previewOnly && (
               <div>
                 <dt>Inventory</dt>
                 <dd>{shopPreviewQuantity}</dd>
@@ -1324,9 +1501,15 @@ export function ListingForm({
                   </dd>
                 </div>
                 <div>
-                  <dt>Destination</dt>
-                  <dd>Confirmed when arranging the transaction</dd>
+                  <dt>Preferred delivery method</dt>
+                  <dd>{fields.preferredDeliveryMethod === 'courier' ? 'Courier' : fields.preferredDeliveryMethod === 'seller_delivery' ? 'Seller delivery' : 'Not specified'}</dd>
                 </div>
+                {fields.preferredDestination && (
+                  <div>
+                    <dt>Destination</dt>
+                    <dd>{`${fields.preferredDestination.streetNumber} ${fields.preferredDestination.streetName}, ${fields.preferredDestination.city}, ${fields.preferredDestination.provinceCode} ${fields.preferredDestination.postalCode}${fields.preferredDestination.unit ? ` · Unit ${fields.preferredDestination.unit}` : ''}`}</dd>
+                  </div>
+                )}
               </>
             ) : (
               <>
@@ -1342,7 +1525,7 @@ export function ListingForm({
                 </div>
                 {!!fields.meetingLocationDetail.trim() && (
                   <div>
-                    <dt>Location detail</dt>
+                    <dt>Destination detail</dt>
                     <dd>{fields.meetingLocationDetail}</dd>
                   </div>
                 )}
@@ -1376,7 +1559,7 @@ export function ListingForm({
   if (listing) publishLabel = 'Save Changes'
   const publishAction = (
     <ShiningButton
-      variant="purple"
+      variant={lightSheet && channel === 'shop' ? 'green' : 'purple'}
       desktopAppearance
       loading={busy}
       disabled={disabled || Boolean(created) || previewOnly || busy}
@@ -1428,19 +1611,6 @@ export function ListingForm({
       {conditionField}
       {categoryField}
       {descriptionField}
-      {(resaleUpload || shopCreationIllustrations) && (
-        <img
-          className={styles.resaleIllustrationDetails}
-          src={
-            shopCreationIllustrations
-              ? '/static/images/create-product/shop-listing-details.png'
-              : '/static/images/create-product/listing-details.png'
-          }
-          alt=""
-          aria-hidden="true"
-          loading="lazy"
-        />
-      )}
     </>,
     <div
       key="fulfillment-description"
@@ -1448,19 +1618,6 @@ export function ListingForm({
     >
       <div className={styles.resaleFulfillmentLeft}>
         {fulfillmentField}
-        {(resaleUpload || shopCreationIllustrations) && (
-          <img
-            className={styles.resaleIllustrationFulfillment}
-            src={
-              shopCreationIllustrations
-                ? '/static/images/create-product/shop-fulfillment-location.png'
-                : '/static/images/create-product/fulfillment-location.png'
-            }
-            alt=""
-            aria-hidden="true"
-            loading="lazy"
-          />
-        )}
       </div>
       <div className={styles.descriptionColumn}>
         {meetingLocationField}
@@ -1492,6 +1649,7 @@ export function ListingForm({
   const creationWizard = (
     <MultiStepForm
       embedded={presentation === 'sheet'}
+      buttonVariant={lightSheet && channel === 'shop' ? 'green' : 'purple'}
       contentSizedDesktop={false}
       key={createGeneration}
       disabled={busy || Boolean(pending) || Boolean(created)}
@@ -1523,7 +1681,20 @@ export function ListingForm({
       onContinue={(step) => validateStep(wizardStepIndices[step])}
     />
   )
-  if (sessionLoading)
+  if ((sessionLoading || (preferenceOwner && preferenceResult?.owner !== preferenceOwner)) && compactPhoto)
+    return (
+      <div className={styles.creationPhotoLoading} role="status" aria-label="Loading listing editor" data-listing-photos-loading="true">
+        <Skeleton style={{ width: 100, height: 22 }} />
+        <Skeleton style={{ width: '72%', height: 16 }} />
+        <Skeleton className={styles.creationPhotoLoadingPreview} />
+        <div className={styles.creationPhotoLoadingSlots}>
+          {Array.from({ length: 6 }, (_, index) => <Skeleton key={index} style={{ aspectRatio: '1 / 1' }} />)}
+        </div>
+        <Skeleton style={{ height: 112, width: '100%', borderRadius: 16 }} />
+        <Skeleton style={{ height: 14, width: '85%', marginInline: 'auto' }} />
+      </div>
+    )
+  if (sessionLoading || (preferenceOwner && preferenceResult?.owner !== preferenceOwner))
     return (
       <div
         className={listing ? styles.builder : wizard.host}
@@ -1562,6 +1733,7 @@ export function ListingForm({
     )
   return (
     <FormProvider {...form}>
+      {preferenceOwner && preferenceResult?.owner === preferenceOwner && preferenceResult.error && <p role="alert">{preferenceResult.error}</p>}
       <div
         ref={builderRef}
         className={wizardPresentation ? wizard.creation : styles.builder}
@@ -1606,7 +1778,8 @@ export function ListingForm({
               {conditionField}
               {fulfillmentField}
               {meetingLocationField}
-              {locationDetailField}
+              {fields.preferredFulfillment === 'DELIVERY' ? deliveryDestinationField : locationDetailField}
+              {paymentField}
               {descriptionField}
             </fieldset>
           )}
@@ -1691,7 +1864,7 @@ export function ListingForm({
             workspace={builderRef.current}
             onReset={() => {
               setCreateGeneration((current) => current + 1)
-              setFields(initialListingFields(undefined, channel))
+              setFields(initial)
               setFiles([])
               setUrls([])
               setPhotoIndex(0)
@@ -1717,7 +1890,7 @@ export function ListingForm({
             destination?.()
           }}
         >
-          {leave && (
+          {leave && !inlineCreateLeave && (
             <ListingConfirmation
               title={listing ? 'Discard changes?' : 'Discard this listing?'}
               confirm="Discard"
@@ -1734,6 +1907,18 @@ export function ListingForm({
             </ListingConfirmation>
           )}
         </AnimatePresence>
+        {inlineCreateLeave && leave && closeMenuHost?.current && createPortal(
+          <div className={sheetStyles.closeMenu} role="group" aria-label="Discard listing draft?">
+            <button type="button" className={sheetStyles.closeMenuCancel} data-create-leave-cancel disabled={busy} onClick={cancelLeave}>
+              <X size={18} aria-hidden="true" />
+              <span>Cancel</span>
+            </button>
+            <button type="button" className={sheetStyles.closeMenuDiscard} disabled={busy} onClick={() => void discard()}>
+              <Trash2 size={18} aria-hidden="true" />
+              <span>{busy ? 'Discarding…' : 'Discard'}</span>
+            </button>
+          </div>, closeMenuHost.current
+        )}
       </div>
     </FormProvider>
   )

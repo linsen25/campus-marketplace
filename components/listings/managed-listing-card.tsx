@@ -48,6 +48,7 @@ export function ManagedListingCard({
               pending: 'Pending transaction',
               reserved: 'Reserved',
               sold: 'Sold',
+              moderated: 'Removed by UU',
               available: 'Available',
             }[listing.status]
           }{' '}

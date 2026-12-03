@@ -1,5 +1,6 @@
 import { isWithinWesternCampus } from '@/lib/geo/western-campus'
 import { ListingApiError } from '@/lib/listing-validation'
+import { parseDeliveryAddress } from '@/lib/delivery-destination'
 import { configuredUuProjectRef } from '@/lib/marketplace-test-environment'
 import type {
   MeetingArea,
@@ -113,7 +114,8 @@ export async function searchPlaces(
   value: string,
   sessionToken: string,
   transport: typeof fetch = fetch,
-  includeCoordinates = false
+  includeCoordinates = false,
+  includeDeliveryAddress = false
 ): Promise<InternalPlaceDetails | PlaceSuggestion[]> {
   requirePlacesEnvironment()
 
@@ -138,6 +140,8 @@ export async function searchPlaces(
         'X-Goog-Api-Key': process.env.GOOGLE_PLACES_API_KEY!,
         'X-Goog-FieldMask': autocomplete
           ? 'suggestions.placePrediction.placeId,suggestions.placePrediction.text.text,suggestions.placePrediction.structuredFormat'
+          : includeDeliveryAddress
+          ? 'id,formattedAddress,addressComponents'
           : includeCoordinates
           ? 'id,displayName,formattedAddress,location'
           : 'id,displayName,formattedAddress',
@@ -212,6 +216,13 @@ export async function searchPlaces(
       formattedAddress: text(data.formattedAddress),
     }
 
+    if (includeDeliveryAddress) {
+      if (placeId !== value) throw new ListingApiError('Invalid address selection.', 422)
+      const address = parseDeliveryAddress(data.addressComponents)
+      if (!address) throw new ListingApiError('Choose a street address with a complete Canadian postal code.', 422)
+      details.deliveryAddress = address
+    }
+
     if (includeCoordinates) {
       const latitude = data.location?.latitude
       const longitude = data.location?.longitude
@@ -232,7 +243,8 @@ export async function searchPlaces(
     }
 
     return details
-  } catch {
+  } catch (error) {
+    if (error instanceof ListingApiError) throw error
     throw new ListingApiError(
       'Location search is temporarily unavailable. Retry to choose a Google Place.',
       503

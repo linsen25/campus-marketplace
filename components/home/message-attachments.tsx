@@ -27,6 +27,7 @@ export function MessageAttachments({
   onComplete,
   sendEnabled = true,
   conversationId,
+  channel = 'resale',
 }: {
   onCancel: () => void
   onSend: (message: Message) => Promise<void>
@@ -35,6 +36,7 @@ export function MessageAttachments({
   sendClassName?: string
   sendEnabled?: boolean
   conversationId: string
+  channel?: 'shop' | 'resale'
 }) {
   const [photos, setPhotos] = useState<PendingPhoto[]>([])
   const pending = useRef<PendingPhoto[]>([])
@@ -78,7 +80,7 @@ export function MessageAttachments({
         : [
             {
               id: 'empty',
-              color: '#2a2134',
+              color: '#f4f4f5',
               content: (
                 <span className={uploaderStyles.choose}>
                   No photos selected
@@ -208,6 +210,7 @@ export function MessageAttachments({
   return (
     <FadingDialog
       className={styles.modal}
+      data-channel={channel}
       aria-label="Attach photos"
       onRequestClose={() => {
         void cancel()
@@ -231,17 +234,8 @@ export function MessageAttachments({
         </header>
         <div className={styles.actions}>
           <ShiningButton
-            variant="red"
-            showArrow={false}
-            disabled={sending || reserved}
-            onClick={() => {
-              void cancel()
-            }}
-          >
-            Discard
-          </ShiningButton>
-          <ShiningButton
-            variant="purple"
+            variant={channel === 'shop' ? 'green' : 'purple'}
+            widthMode="full"
             showArrow={false}
             loading={sending}
             disabled={!sendEnabled || !photos.length || sending}
@@ -264,6 +258,7 @@ export function MessageAttachments({
               <div className={`${uploaderStyles.action} ${styles.photoArea}`}>
                 <AccessibleAction
                   items={cards}
+                  cardClassName={styles.lightPhotoCard}
                   activeIndex={index}
                   randomRotation={photos.length === 0}
                   maxVisible={messageImageLimit}

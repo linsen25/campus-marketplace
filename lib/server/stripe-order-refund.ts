@@ -195,7 +195,11 @@ function validatePaymentIntent(
     intent.currency !== 'cad' ||
     providerId(intent.customer) !== claim.provider_customer_ref ||
     providerId(intent.payment_method) !== claim.provider_instrument_ref ||
-    providerId(intent.on_behalf_of) !== claim.provider_seller_account_ref ||
+    intent.on_behalf_of !== null ||
+    intent.transfer_data !== null ||
+    intent.application_fee_amount !== null ||
+    intent.metadata.uu_seller_account !== claim.provider_seller_account_ref ||
+    intent.metadata.uu_funds_flow !== 'platform_charge_separate_transfer_v1' ||
     intent.transfer_group !== claim.provider_transfer_group ||
     intent.metadata.uu_kind !== 'marketplace_order' ||
     intent.metadata.uu_order !== claim.order_id ||

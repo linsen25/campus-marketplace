@@ -194,7 +194,7 @@
   .listingDemoRow .cardShell {
     width: var(--welcome-demo-media-height);
   }
-  .listingDemoRow [aria-label='Create Listing Demo video placeholder'] {
+  .listingDemoRow [aria-label='Campus life photography'] {
     height: var(--welcome-demo-media-height);
   }
 }
@@ -226,7 +226,7 @@
     align-items: start;
   }
   .shopDemoRow .shopMedia,
-  .shopDemoRow [aria-label='Create Shop Demo video placeholder'] {
+  .shopDemoRow [aria-label='Independent market stall photography'] {
     height: var(--welcome-shop-demo-media-height);
     aspect-ratio: auto;
   }

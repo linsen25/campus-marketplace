@@ -1,6 +1,7 @@
 /* eslint-disable no-nested-ternary -- Loading, error, empty and chart are exclusive request states. */
 'use client'
 
+import { ContentReadError } from '@/components/listings/content-state-error'
 import type { MutableRefObject } from 'react'
 import { useEffect, useId, useRef, useState } from 'react'
 import {
@@ -162,14 +163,9 @@ export function ProfileAnalytics({ replayToken, replayHistory }: ReplayProps) {
           <AnalyticsPeriodControl period={period} onChange={setPeriod} />
         </div>
         {error && (
-          <p role="alert" className={styles.notice}>
-            {error}
-            <button type="button" onClick={() => setAttempt((n) => n + 1)}>
-              Retry
-            </button>
-          </p>
+          <ContentReadError compact title="Unable to load activity" message={error} onRetry={() => setAttempt((n) => n + 1)} />
         )}
-        {!series ? (
+        {!series ? error ? null : (
           <div
             style={{ height: 260 }}
             role={loading ? 'status' : undefined}
@@ -298,12 +294,7 @@ function MarketplaceTrends({ replayToken, replayHistory }: ReplayProps) {
       <p className={styles.caption}>Active listings by category</p>
       <div className={styles.categoryRegion}>
         {error ? (
-          <div className={`${styles.notice} ${reveal}`} role="alert">
-            {error}
-            <button type="button" onClick={() => setAttempt((n) => n + 1)}>
-              Retry
-            </button>
-          </div>
+          <ContentReadError className={reveal} title="Unable to load marketplace trends" message={error} onRetry={() => setAttempt((n) => n + 1)} />
         ) : !data ? (
           <div
             className={styles.categorySkeleton}

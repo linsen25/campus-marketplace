@@ -1,14 +1,13 @@
 'use client'
 
 import cn from 'classnames'
-import { ArrowLeft, ArrowRight, ChevronRight } from 'lucide-react'
+import { ArrowLeft, ArrowRight, PanelLeftClose } from 'lucide-react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import type { ReactNode } from 'react'
-import { useState } from 'react'
+import { createContext, useContext, useState } from 'react'
 
 import { Input } from '@/components/@ui/input/input'
 import { ConversationChannelBadge } from '@/components/shops/shop-pro-badge'
-import { ListingMedia } from '@/components/listings/listing-media'
 import { UserAvatar } from '@/components/ui/user-avatar'
 import type { Conversation } from '@/types/conversation'
 
@@ -17,12 +16,19 @@ import { ConversationListingProvenance } from './conversation-listing-provenance
 
 export type { Conversation } from '@/types/conversation'
 
+const ConversationPanelContext = createContext<{
+  expanded: boolean
+  expand: () => void
+} | null>(null)
+export const useConversationPanel = () => useContext(ConversationPanelContext)
+
 /** Conversation-list indicator only; chat/profile avatars keep UserAvatar directly. */
 function ConversationAvatar({ conversation }: { conversation: Conversation }) {
   return (
     <span className={styles.conversationAvatar}>
       <UserAvatar
         username={conversation.person.name}
+        userId={conversation.person.id}
         image={conversation.person.avatar}
       />
       {conversation.unreadCount > 0 && (
@@ -74,21 +80,8 @@ export function ConversationList({
           aria-pressed={conversation.id === selectedId}
           onClick={() => onSelect(conversation)}
         >
-          <span
-            className={
-              expandedRows ? styles.productThumbnail : styles.avatarSlot
-            }
-          >
-            {expandedRows &&
-            conversation.subject.kind === 'listing' &&
-            conversation.subject.listing.photoUrls.length ? (
-              <ListingMedia
-                images={conversation.subject.listing.photoUrls.slice(0, 1)}
-                alt={conversation.subject.listing.title}
-              />
-            ) : (
-              <ConversationAvatar conversation={conversation} />
-            )}
+          <span className={styles.avatarSlot}>
+            <ConversationAvatar conversation={conversation} />
           </span>
           <span className={styles.rowText}>
             <strong>{conversation.person.name}</strong>
@@ -164,6 +157,7 @@ export function ClientCard({
     ].some((text) => text.toLocaleLowerCase().includes(query))
   )
   return (
+    <ConversationPanelContext.Provider value={{ expanded: isExpanded, expand: () => setIsExpanded(true) }}>
     <div
       className={cn(styles.wrapper, className)}
       data-client-card="true"
@@ -173,44 +167,15 @@ export function ClientCard({
         className={styles.contactsRegion}
         data-contacts-region="true"
         initial={false}
-        animate={{ width: isExpanded ? 'var(--contacts-expanded-width)' : 64 }}
+        animate={{ width: isExpanded ? 'var(--contacts-expanded-width)' : 0 }}
+        aria-hidden={!isExpanded}
+        inert={isExpanded ? undefined : ''}
         transition={
           reduced
             ? { duration: 0 }
             : { duration: 0.26, ease: [0.22, 1, 0.36, 1] }
         }
       >
-        {!isExpanded && (
-          <div className={styles.stack}>
-            <button
-              type="button"
-              className={styles.counter}
-              aria-label="Expand conversations"
-              aria-expanded={false}
-              onClick={() => setIsExpanded(true)}
-            >
-              <ChevronRight size={18} aria-hidden="true" />
-            </button>
-            {conversations.map((conversation) => (
-              <button
-                type="button"
-                key={conversation.id}
-                className={styles.avatarSlot}
-                data-conversation-channel={conversation.subject.kind === 'shop' ? 'shop' : conversation.subject.listing.provenance?.channel}
-          data-conversation-id={conversation.id}
-                aria-label={`${conversation.person.name}: ${
-                  conversation.subject.kind === 'listing'
-                    ? conversation.subject.listing.title
-                    : conversation.subject.shop.name
-                }${conversation.unreadCount > 0 ? ', unread messages' : ''}`}
-                aria-pressed={conversation.id === selectedId}
-                onClick={() => onSelect(conversation)}
-              >
-                <ConversationAvatar conversation={conversation} />
-              </button>
-            ))}
-          </div>
-        )}
         <AnimatePresence>
           {isExpanded && (
             <motion.div
@@ -226,12 +191,12 @@ export function ClientCard({
                   <strong>{mode}</strong>
                   <button
                     type="button"
-                    className={styles.back}
+                    className={styles.toggle}
                     aria-label="Collapse conversations"
                     aria-expanded={true}
                     onClick={() => setIsExpanded(false)}
                   >
-                    <ArrowLeft size={18} aria-hidden="true" />
+                    <PanelLeftClose size={22} aria-hidden="true" />
                   </button>
                 </div>
                 <Input
@@ -256,6 +221,7 @@ export function ClientCard({
       </motion.div>
       {children}
     </div>
+    </ConversationPanelContext.Provider>
   )
 }
 

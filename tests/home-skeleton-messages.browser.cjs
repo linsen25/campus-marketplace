@@ -1,8 +1,8 @@
 /* global Navigator, getComputedStyle, document, innerWidth */
 /* eslint-disable no-inner-declarations -- Each viewport owns isolated network gates. */
 const assert = require('node:assert/strict')
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE)
-const base = process.env.HOME_TEST_URL || 'http://localhost:3100'
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright-core')
+const base = process.env.BASE_URL || process.env.HOME_TEST_URL || 'http://localhost:3100'
 const categories = [
   'Electronics',
   'Home & Dorm',
@@ -93,9 +93,18 @@ const categories = [
       async function select(group, child) {
         if (width < 1024) {
           const menu = page.locator('[data-smooth-dropdown]')
-          await menu
-            .getByRole('button', { name: 'Show more', exact: true })
-            .click()
+          let opened = false
+          for (let attempt = 0; attempt < 5 && !opened; attempt++) {
+            try {
+              await menu
+                .getByRole('button', { name: 'Open Home navigation', exact: true })
+                .click({ timeout: 5000 })
+              opened = true
+            } catch (error) {
+              if (attempt === 4) throw error
+              await page.waitForTimeout(150)
+            }
+          }
           if (
             child &&
             !(await menu
@@ -135,7 +144,7 @@ const categories = [
           )
         console.log(width, label, 'shift 0px', after)
       }
-      await page.goto(base + '/home', {
+      await page.goto(base + '/home?section=profile', {
         waitUntil: 'domcontentloaded',
         timeout: 60000,
       })

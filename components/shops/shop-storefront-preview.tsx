@@ -17,6 +17,7 @@ import ShiningButton from '@/components/animata/button/shining-button'
 import PulseHeart from '@/components/react-bits/pulse-heart'
 
 import { ShopProBadge } from './shop-pro-badge'
+import { PublicIdentityBadge, PublicOwnerVerificationBadge } from './public-identity-badge'
 import styles from './shop-storefront-preview.module.css'
 
 export type ShopStorefrontPreviewData = {
@@ -47,6 +48,9 @@ export function ShopStorefrontHero({
   headingLevel = 'h4',
   showFavorite = true,
   ratingDisplay,
+  subjectKind = 'shop',
+  publicDetail = false,
+  verificationOwnerId,
 }: {
   shop: ShopStorefrontDisplayData
   imageUrl: string
@@ -60,30 +64,20 @@ export function ShopStorefrontHero({
   headingLevel?: 'h1' | 'h4'
   showFavorite?: boolean
   ratingDisplay?: ReactNode
+  subjectKind?: 'shop' | 'resale'
+  publicDetail?: boolean
+  verificationOwnerId?: string
 }) {
   const [imageFailed, setImageFailed] = useState(false)
   useEffect(() => setImageFailed(false), [imageUrl, fallbackImage])
-  const visibleImage = imageFailed ? fallbackImage : imageUrl
+  const [fallbackFailed, setFallbackFailed] = useState(false)
+  const [defaultFailed, setDefaultFailed] = useState(false)
+  useEffect(() => { setFallbackFailed(false); setDefaultFailed(false) }, [imageUrl, fallbackImage])
+  const secondaryImage = fallbackImage && fallbackImage !== imageUrl ? fallbackImage : undefined
+  const visibleImage = (imageFailed || !imageUrl ? (fallbackFailed ? undefined : secondaryImage) : imageUrl)
+    || (subjectKind === 'resale' && !defaultFailed ? '/static/images/default-avatar.png' : undefined)
   const Heading = headingLevel
-  return (
-    <header className={styles.hero}>
-      <div className={styles.identity}>
-        {visibleImage ? (
-          // eslint-disable-next-line @next/next/no-img-element -- The caller supplies either a local preview URL or the controlled Shop logo endpoint.
-          <img
-            className={styles.avatar}
-            src={visibleImage}
-            alt={`${shop.name} Shop Image`}
-            onError={() => setImageFailed(true)}
-          />
-        ) : (
-          <div className={styles.avatar} aria-hidden="true">
-            {shop.name.slice(0, 1).toUpperCase()}
-          </div>
-        )}
-        <div className={styles.identityCopy}>
-          <div className={styles.nameLine}>
-            <Heading>{shop.name}</Heading>
+  const badges = (<>
             {shop.uwoVerified && (
               <span className={styles.trustUwo}>
                 <Check size={13} aria-hidden="true" />
@@ -97,6 +91,30 @@ export function ShopStorefrontHero({
               </span>
             )}
             {shop.membershipTier && <ShopProBadge tier={shop.membershipTier} />}
+  </>)
+  return (
+    <header className={styles.hero} data-public-storefront-hero={publicDetail || undefined} data-storefront-subject={publicDetail ? subjectKind : undefined}>
+      <div className={styles.identity}>
+        {visibleImage ? (
+          // eslint-disable-next-line @next/next/no-img-element -- The caller supplies either a local preview URL or the controlled Shop logo endpoint.
+          <img
+            className={styles.avatar}
+            src={visibleImage}
+            alt={`${shop.name} ${subjectKind === 'resale' ? 'Profile Image' : 'Shop Image'}`}
+            onError={() => { if (visibleImage === "/static/images/default-avatar.png") setDefaultFailed(true); else if (visibleImage === imageUrl) setImageFailed(true); else setFallbackFailed(true) }}
+          />
+        ) : (
+          <div className={styles.avatar} aria-hidden="true">
+            {shop.name.slice(0, 1).toUpperCase()}
+          </div>
+        )}
+        <div className={styles.identityCopy}>
+          <div className={styles.nameLine}>
+            <Heading>{shop.name}</Heading>
+            {publicDetail ? <>
+              {subjectKind === 'shop' && shop.membershipTier && <ShopProBadge tier={shop.membershipTier} />}
+              {verificationOwnerId ? <PublicOwnerVerificationBadge ownerId={verificationOwnerId} emailVerified={shop.emailVerified} uwoVerified={shop.uwoVerified}/> : <PublicIdentityBadge emailVerified={shop.emailVerified} uwoVerified={shop.uwoVerified}/>}
+            </> : badges}
           </div>
           <p>{shop.category}</p>
           {ratingDisplay ?? (
@@ -404,12 +422,16 @@ export function ShopStorefrontBackdrop({
 }) {
   const [failed, setFailed] = useState(false)
   useEffect(() => setFailed(false), [imageUrl, fallbackImage])
-  const source = failed ? fallbackImage : imageUrl
+  const [fallbackFailed, setFallbackFailed] = useState(false)
+  useEffect(() => setFallbackFailed(false), [imageUrl, fallbackImage])
+  const source = failed || !imageUrl
+    ? (!fallbackFailed && fallbackImage !== imageUrl ? fallbackImage : undefined)
+    : imageUrl
   return (
     <div className={styles.surfaceBackdrop} aria-hidden="true">
       {source && (
         // eslint-disable-next-line @next/next/no-img-element -- Controlled Shop image URL or local preview blob.
-        <img src={source} alt="" onError={() => setFailed(true)} />
+        <img src={source} alt="" onError={() => { if (source === imageUrl) setFailed(true); else setFallbackFailed(true) }} />
       )}
     </div>
   )

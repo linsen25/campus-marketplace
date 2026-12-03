@@ -78,6 +78,7 @@ export function ListingSortFilter({
       {showFilter && (
         <FilterInteraction
           label="Filter"
+          panelTheme="light"
           panelClassName={panelClassName}
           topLayer={overlaySelects}
           triggerClassName={triggerClassName}
@@ -91,6 +92,8 @@ export function ListingSortFilter({
             applied={applied}
             onDismiss={() => toggle('filter', false)}
             includeCondition={true}
+            lightPanel={true}
+            actionVariant="purple"
             overlaySelects={overlaySelects}
             onConfirm={(values) => {
               onFilter(values)

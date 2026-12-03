@@ -130,7 +130,7 @@ export async function executeListingImportRow(
   if (claimed.state === 'created') return claimed
   if (
     typeof claimed.actionId !== 'string' ||
-    typeof claimed.channel !== 'string' ||
+    (claimed.channel !== 'shop' && claimed.channel !== 'resale') ||
     !claimed.input ||
     typeof claimed.input !== 'object'
   )
@@ -147,17 +147,24 @@ export async function executeListingImportRow(
     pickupArea: row.pickupArea,
     preferredFulfillment: row.fulfillment,
     preferredPaymentMode: row.paymentMethod,
+    preferredDeliveryMethod: row.deliveryMethod,
+    preferredDestination: row.destination,
     estimatedDeliveryFeeCents: row.estimatedDeliveryFeeCents,
     expectedImageCount: row.imageUrls.length,
     photoUrls: [],
   }
-  let listingId: string | null = null
+  let listingId: string | null = typeof claimed.listingId === 'string' ? claimed.listingId : null
   try {
     const repository = createSupabaseListingsRepository(context)
-    const listing =
-      claimed.channel === 'shop'
+    const legacy = row.paymentMethod !== 'uu_pay' || !['courier', 'seller_delivery'].includes(row.deliveryMethod)
+    const existing = legacy ? await repository.findImportListing(claimed.channel, claimed.actionId) : null
+    if (legacy && listingId && existing?.id !== listingId)
+      throw new ListingApiError('The existing import draft could not be verified.', 409)
+    if (legacy && !existing)
+      throw new ListingApiError('This legacy CSV row needs UU Pay and a delivery_method. Upload the corrected row using the current template.', 409)
+    const listing = existing ?? (claimed.channel === 'shop'
         ? await repository.createShopListing(input, claimed.actionId)
-        : await repository.createListing(input, claimed.actionId)
+        : await repository.createListing(input, claimed.actionId))
     listingId = listing.id
     // Persist the row-to-listing identity before the Shop-only inventory RPC.
     // That RPC intentionally fail-closes unless the claimed row already owns
@@ -266,6 +273,8 @@ function normalizeRows(
       'condition',
       'fulfillment',
       'paymentMethod',
+      'deliveryMethod',
+      'destination',
       'pickupArea',
       'estimatedDeliveryFeeCents',
       'imageUrls',
@@ -313,6 +322,8 @@ function normalizeRows(
       pickupArea: row.pickupArea,
       preferredFulfillment: row.fulfillment,
       preferredPaymentMode: row.paymentMethod,
+      preferredDeliveryMethod: row.deliveryMethod,
+      preferredDestination: row.destination,
       estimatedDeliveryFeeCents: row.estimatedDeliveryFeeCents,
       expectedImageCount: imageUrls.length,
       photoUrls: [],
@@ -320,10 +331,11 @@ function normalizeRows(
     if (channel === 'shop' && validated.condition !== 'new')
       throw new ListingApiError('Shop products must use the New condition.')
     const paymentMethod = validated.preferredPaymentMode
-    if (paymentMethod !== 'interac_etransfer' && paymentMethod !== 'uu_pay')
-      throw new ListingApiError(
-        'Delivery supports Interac e-Transfer or UU Pay.'
-      )
+    if (paymentMethod !== 'uu_pay')
+      throw new ListingApiError('Delivery requires UU Pay.')
+    const deliveryMethod = validated.preferredDeliveryMethod
+    if (deliveryMethod !== 'courier' && deliveryMethod !== 'seller_delivery')
+      throw new ListingApiError('Choose a delivery method.')
     return {
       line: row.line as number,
       title: validated.title,
@@ -334,6 +346,8 @@ function normalizeRows(
       condition: validated.condition || (channel === 'shop' ? 'new' : 'good'),
       fulfillment: 'DELIVERY',
       paymentMethod,
+      deliveryMethod,
+      ...(validated.preferredDestination ? {destination:validated.preferredDestination} : {}),
       ...(validated.pickupArea ? { pickupArea: validated.pickupArea } : {}),
       estimatedDeliveryFeeCents: validated.estimatedDeliveryFeeCents || 0,
       imageUrls,

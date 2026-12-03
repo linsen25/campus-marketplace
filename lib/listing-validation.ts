@@ -1,3 +1,4 @@
+import { parseProductDestination } from '@/lib/product-destination'
 import { listingConditions } from '@/lib/listing-metadata'
 import {
   isMarketCategory,
@@ -5,7 +6,7 @@ import {
   isMarketSubcategory,
 } from '@/lib/market-taxonomy'
 import { parseMeetingLocation } from '@/lib/meeting-location'
-import type { CreateListingInput, ListingPaymentMode } from '@/types/listing'
+import type { CreateListingInput, Listing, ListingPaymentMode } from '@/types/listing'
 
 const listingPaymentModes: readonly ListingPaymentMode[] = [
   'uu_pay',
@@ -36,7 +37,7 @@ export function listingInputRecord(input: unknown): Record<string, unknown> {
   return input as Record<string, unknown>
 }
 
-export function validateListingInput(input: unknown): CreateListingInput {
+export function validateListingInput(input: unknown, existing?: Listing): CreateListingInput {
   const data = listingInputRecord(input)
   rejectClientChannel(data)
   const title = typeof data.title === 'string' ? data.title.trim() : ''
@@ -55,11 +56,26 @@ export function validateListingInput(input: unknown): CreateListingInput {
     throw new ListingApiError('Choose a valid payment preference.')
   const preferredPaymentMode = (data.preferredPaymentMode ??
     'uu_pay') as ListingPaymentMode
-  if (
+  let preferredDestination
+  try { preferredDestination = preferredFulfillment === 'DELIVERY' ? parseProductDestination(data.preferredDestination) : null }
+  catch (error) { throw new ListingApiError(error instanceof Error ? error.message : 'Invalid Destination.') }
+  const preferredDeliveryMethod = preferredFulfillment === 'DELIVERY'
+    ? data.preferredDeliveryMethod || null : null
+  if (preferredDeliveryMethod !== null && preferredDeliveryMethod !== 'courier' && preferredDeliveryMethod !== 'seller_delivery')
+    throw new ListingApiError('Choose Courier or Seller delivery.')
+  // Old published preferences remain readable and may be left unchanged for price-only edits.
+  const unchangedLegacy = existing?.preferredFulfillment === 'DELIVERY' &&
     preferredFulfillment === 'DELIVERY' &&
-    !['uu_pay', 'interac_etransfer'].includes(preferredPaymentMode)
-  )
-    throw new ListingApiError('Delivery supports Interac e-Transfer or UU Pay.')
+    preferredPaymentMode === existing.preferredPaymentMode &&
+    preferredDeliveryMethod === (existing.preferredDeliveryMethod ?? null) &&
+    (data.estimatedDeliveryFeeCents ?? 0) === (existing.estimatedDeliveryFeeCents ?? 0) &&
+    JSON.stringify(preferredDestination) === JSON.stringify(existing.preferredDestination ?? null)
+  if (preferredFulfillment === 'DELIVERY' && !unchangedLegacy) {
+    if (preferredPaymentMode !== 'uu_pay')
+      throw new ListingApiError('Delivery requires UU Pay.')
+    if (!preferredDeliveryMethod)
+      throw new ListingApiError('Choose a preferred delivery method.')
+  }
   const meetingArea = validateMeetingArea(
     data.meetingArea,
     preferredFulfillment
@@ -134,6 +150,8 @@ export function validateListingInput(input: unknown): CreateListingInput {
     meetingLocation,
     meetingLocationDetail,
     estimatedDeliveryFeeCents,
+    preferredDeliveryMethod,
+    ...(preferredDestination || data.preferredDestination !== undefined ? {preferredDestination} : {}),
     preferredPaymentMode,
     preferredFulfillment: preferredFulfillment as 'DELIVERY' | 'ON_CAMPUS',
     photoUrls: Array.from(new Set(photoUrls)),
@@ -230,6 +248,8 @@ export function validateListingPatch(input: unknown): Record<string, unknown> {
     'meetingLocation',
     'meetingLocationDetail',
     'estimatedDeliveryFeeCents',
+    'preferredDeliveryMethod',
+    'preferredDestination',
   ]
   if (Object.keys(patch).some((key) => !allowed.includes(key)))
     throw new ListingApiError(

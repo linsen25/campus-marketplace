@@ -279,3 +279,14 @@ button.avatarSlot {
 .conversation[aria-pressed='true'][data-conversation-channel='resale'] { background: #7c3aed33; border-color: var(--color-primary-purple, #7c3aed); }
 .stack .avatarSlot[aria-pressed='true'][data-conversation-channel='shop'] { outline-color: var(--color-shop-green, #008c19); }
 .stack .avatarSlot[aria-pressed='true'][data-conversation-channel='resale'] { outline-color: var(--color-primary-purple, #7c3aed); }
+
+/* Shared Messages navigation: no collapsed avatar rail. */
+.toggle { display:grid; place-items:center; width:44px; height:44px; border:1px solid #ffffff40; border-radius:10px; color:#fff; background:#ffffff0b; cursor:pointer; flex:none; }
+.toggle:hover { background:#ffffff16; }
+.toggle:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+.conversation { border:1px solid transparent; }
+.conversation[aria-pressed='true'] { background:#ffffff0b; border-color:#fff; }
+.conversation[aria-pressed='true'][data-conversation-channel='shop'] { background:#ffffff0b; border-color:var(--color-shop-green, #008c19); }
+.conversation[aria-pressed='true'][data-conversation-channel='resale'] { background:#ffffff0b; border-color:var(--color-primary-purple, #7c3aed); }
+.productRow .avatarSlot { width:44px; height:44px; }
+.wrapper[data-contacts-expanded='false'] .contactsRegion { pointer-events:none; }

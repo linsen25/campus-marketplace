@@ -96,6 +96,11 @@
 .scrollAreaTransitioning::-webkit-scrollbar-thumb {
   background: transparent;
 }
+/* Welcome demo only: the hidden source cannot contribute to a crossfade.
+   Override the projection node opacity during the opening handoff, not its geometry. */
+.opaqueOpeningMedia {
+  opacity: 1 !important;
+}
 .dialog .media {
   aspect-ratio: 4 / 5;
   align-self: start;
@@ -276,4 +281,53 @@
     margin-top: 0;
     z-index: 5;
   }
+}
+
+/* Opt-in Market product: fixed identity header, scrolling body, existing footer. */
+.marketDialog {
+  padding-top: 20px;
+}
+.marketHeader {
+  flex-shrink: 0;
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid rgb(255 255 255 / 12%);
+  min-width: 0;
+}
+.marketMediaColumn {
+  display: flex;
+  flex-direction: column;
+  align-self: center;
+  min-width: 0;
+  gap: 12px;
+}
+.marketDialog .info {
+  padding-top: 0;
+}
+@media (min-width: 768px) {
+  /* Bound long descriptions/reviews to the visible body rather than pushing the
+     centered photo column below the first viewport. Keep the shared scroll area. */
+  .marketDialog .info { align-self: stretch; min-height: 0; grid-column: 2; grid-row: 1; display: flex; flex-direction: column; }
+  .marketDialog .marketMediaColumn { grid-column: 1; grid-row: 1; }
+  .marketDialog .marketInlineActions { margin-top: auto; min-width: 0; padding: 24px 0 0; align-items: start; }
+  .marketDialog { width: min(100%, 1040px, calc((100dvh - 260px) * 1.33 + 90px)); }
+}
+@media (max-width: 767px) and (min-width: 360px) {
+  .marketDialog .actions.actions { flex-wrap: nowrap; }
+}
+@media (max-width: 767px) {
+  .marketDialog { padding-top: 12px; }
+  .marketDialog .scrollArea { display: flex; flex-direction: column; gap: 16px; }
+  .marketDialog .marketMediaColumn { width: 100%; align-self: start; flex-shrink: 0; }
+  .marketDialog .media { aspect-ratio: auto; background: transparent; overflow: visible; }
+  .marketDialog .info { padding: 0 0 8px; flex-shrink: 0; }
+  .marketDialog .info > .price { padding-right: 0; }
+}
+
+/* Keep the existing action controls in normal flow, never over the information. */
+@media (min-width: 768px) {
+  .marketInlineActions > :global(.shining-button),
+  .marketInlineActions > [data-market-offer-action] { min-width: 0; flex: 1 1 0; width: auto; }
+  .marketInlineActions > [data-market-offer-action] > :global(.shining-button) { width: 100%; }
+  .marketInlineActions :global(.shining-button__body) { padding-inline: 8px; white-space: normal; }
 }

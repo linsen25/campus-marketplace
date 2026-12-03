@@ -4,10 +4,12 @@ export function RatingStars({
   rating,
   count,
   emptyLabel = 'New',
+  compact = false,
 }: {
   rating: number | null
   count: number
   emptyLabel?: string
+  compact?: boolean
 }) {
   if (!count || rating === null)
     return <span aria-label={emptyLabel}>{emptyLabel}</span>
@@ -21,12 +23,12 @@ export function RatingStars({
         color: '#f3c86b',
       }}
     >
-      {Array.from({ length: 5 }, (_, index) => (
+      {Array.from({ length: compact ? 1 : 5 }, (_, index) => (
         <Star
           key={index}
           size={15}
           fill={
-            rating >= index + 1
+            compact || rating >= index + 1
               ? 'currentColor'
               : rating >= index + 0.5
               ? 'currentColor'

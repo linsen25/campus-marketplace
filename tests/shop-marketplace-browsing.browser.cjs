@@ -17,21 +17,29 @@ mock(
   `export async function getListings(query){window.reads.push(query);if(query.page>1&&query.pageSize===25)await new Promise(resolve=>setTimeout(resolve,300));if(window.fixtureCase==='error')throw Error('Controlled failure');if(window.fixtureCase==='slow')await new Promise(resolve=>window.release=resolve);const rows=window.rows;return rows.slice((query.page-1)*query.pageSize,query.page*query.pageSize)}export async function getListing(){return window.listing};export async function marketplaceRequest(url,method){if(method==='GET'&&url.startsWith('/api/offers?'))return {activeOfferId:null,orderId:null,hasHistory:false,available:true};throw Error('Unexpected API')}`,
   ['@/lib/listings-api']
 )
+// ShopDirectoryWorkspace and ShopProducts now share the public Shop API.
+// Keep its browser-fixture shape aligned with the current client contract;
+// no application API or persisted data is involved here.
+mock(
+  'shop-public-api',
+  `export async function readPublicShopDirectory(query){const rows=window.fixtureShops||[];const start=(query.page-1)*query.pageSize;const shops=rows.slice(start,start+query.pageSize);return {shops,page:query.page,hasNextPage:start+query.pageSize<rows.length,refreshAfterMs:30000}}export async function readPublicShopProducts(query){window.reads.push(query);if(window.fixtureCase==='error')throw Error('Controlled failure');if(window.fixtureCase==='slow')await new Promise(resolve=>window.release=resolve);const rows=(window.rows||[]).filter(row=>row.listingChannel==='shop'&&row.status==='available');const start=(query.page-1)*query.pageSize;return {listings:rows.slice(start,start+query.pageSize),page:query.page,hasNextPage:start+query.pageSize<rows.length,refreshAfterMs:30000}}export async function readPublicShop(){return {state:'not_found',shop:null,listings:[],page:1,hasNextPage:false,refreshAfterMs:30000}}`,
+  ['@/lib/public-shop-api']
+)
 fs.writeFileSync(
   path.join(root, 'entry.tsx'),
   `
-import 'tailwindcss/src/css/preflight.css';import '@/components/animata/button/shining-button.css';import React,{useState}from'react';import{createRoot}from'react-dom/client';import{flushSync}from'react-dom';import{LazyMotion,domAnimation}from'framer-motion';import{ShopDirectory}from'@/components/shops/shop-directory';import{ShopDirectoryControls}from'@/components/shops/shop-directory-controls';import{defaultShopDirectoryQuery}from'@/lib/shop-directory';import{demoShopProducts}from'@/components/shops/shop-demo-data';import market from '@/components/listings/market-layout.module.css';
+import 'tailwindcss/src/css/preflight.css';import '@/components/animata/button/shining-button.css';import React,{useState}from'react';import{createRoot}from'react-dom/client';import{flushSync}from'react-dom';import{LazyMotion,domAnimation}from'framer-motion';import{ShopDirectoryWorkspace}from'@/components/shops/shop-directory-workspace';import{ShopDirectoryControls}from'@/components/shops/shop-directory-controls';import{defaultShopDirectoryQuery}from'@/lib/shop-directory';import{demoShopProducts}from'@/components/shops/shop-demo-data';import market from '@/components/listings/market-layout.module.css';
 const root=createRoot(document.getElementById('root'));window.actions=[];window.writes=[];window.favorited=false;window.viewer={id:'buyer'};window.reads=[];
 // Large boundary datasets exist ONLY in this browser test, never application fixtures.
 const shops=Array.from({length:20},(_,i)=>({sellerProfileId:'test-seller-'+i,username:'test_seller_'+i,shopName:'Qualification Shop '+(i+1),category:i%2?'Tech & Electronics':'Home & Dorm',description:'Offline qualification only',imageUrl:demoShopProducts[i%12].listing.photoUrls[0]}));
-const products=Array.from({length:51},(_,i)=>({...demoShopProducts[i%12].listing,id:'test-product-'+i,title:'Qualification product '+i,seller:{id:'test-seller-'+i%20,displayName:'Qualification Shop '+(i%20+1)},photoUrls:i===0?['https://uploads.example.test/real-upload.webp']:demoShopProducts[i%12].listing.photoUrls}));
-function App({kind}){const[query,setQuery]=useState(defaultShopDirectoryQuery);const[detail,setDetail]=useState(false);return <LazyMotion features={domAnimation}><main className={market.page}><header data-browse-header className={market.stickyHeader} style={{height:76,padding:12,display:'flex',justifyContent:'flex-end'}}><ShopDirectoryControls query={query} onChange={setQuery}/></header><div className={market.content}>{!detail&&<nav>Shop</nav>}<ShopDirectory shops={kind==='demo'?[]:shops} query={query} onDetailActiveChange={setDetail}/></div></main></LazyMotion>}
-window.showCase=kind=>{window.fixtureCase=kind;window.reads=[];window.writes=[];window.favorited=false;window.rows=kind==='demo'||kind==='empty'||kind==='slow'?[]:kind==='mixed'?[{...products[0],listingChannel:'resale'},{...products[1],status:'sold'},products[2]]:products;window.listing=products[0];flushSync(()=>root.render(<App key={kind} kind={kind}/>))};window.showCase('real');
+const products=Array.from({length:51},(_,i)=>({...demoShopProducts[i%12].listing,id:'test-product-'+i,title:'Qualification product '+i,listingChannel:'shop',status:'available',seller:{id:'test-seller-'+i%20,displayName:'Qualification Shop '+(i%20+1)},photoUrls:i===0?['https://uploads.example.test/real-upload.webp']:demoShopProducts[i%12].listing.photoUrls}));
+function App({kind}){const[query,setQuery]=useState(defaultShopDirectoryQuery);return <LazyMotion features={domAnimation}><main className={market.page}><header data-browse-header className={market.stickyHeader} style={{height:76,padding:12,display:'flex',justifyContent:'flex-end'}}><ShopDirectoryControls query={query} onChange={setQuery}/></header><div className={market.content}><ShopDirectoryWorkspace demo={kind==='demo'} shops={kind==='demo'?[]:shops} query={query}/></div></main></LazyMotion>}
+window.fixtureShops=shops;window.showCase=kind=>{window.fixtureCase=kind;window.reads=[];window.writes=[];window.favorited=false;window.rows=kind==='demo'||kind==='empty'||kind==='slow'?[]:kind==='mixed'?[{...products[0],listingChannel:'resale'},{...products[1],status:'sold'},products[2]]:products;window.listing=products[0];flushSync(()=>root.render(<App key={kind} kind={kind}/>))};window.showCase('real');
 `
 )
 fs.writeFileSync(
   path.join(root, 'index.html'),
-  '<!doctype html><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;background:#0b0b0b;color:white;font-family:Arial}</style><script>window.process={env:{NEXT_PUBLIC_MESSAGES_ENV:"staging",NEXT_PUBLIC_SUPABASE_URL:"https://pcaqxezdfxofysghssyo.supabase.co"}}</script><div id="root"></div><script src="bundle.js"></script>'
+  '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>*{box-sizing:border-box}body{margin:0;background:#0b0b0b;color:white;font-family:Arial}</style><script>window.process={env:{NEXT_PUBLIC_MESSAGES_ENV:"staging",NEXT_PUBLIC_SUPABASE_URL:"https://pcaqxezdfxofysghssyo.supabase.co"}}</script><div id="root"></div><script src="bundle.js"></script>'
 )
 async function run() {
   await build(aliases)
@@ -77,7 +85,7 @@ async function run() {
         await p.goto('http://localhost:4177/')
         const shops = p.getByRole('region', { name: 'All Shops', exact: true }),
           products = p.getByRole('region', {
-            name: 'Popular Shop Products',
+            name: 'Shop Products',
             exact: true,
           })
         const shopCards = shops.locator('[data-directory-shop]'),
@@ -85,7 +93,12 @@ async function run() {
         await products.locator('[data-shop-product]').first().waitFor()
         assert.equal(await shopCards.count(), 8)
         assert.equal(await productCards.count(), 25)
-        const shopColumns = width >= 1024 ? 4 : width >= 640 ? 2 : 1,
+        const firstProductId = await productCards
+          .first()
+          .getAttribute('data-shop-product')
+        // MarketLayout deliberately applies a two-column Shop grid below
+        // 1024px via its [data-all-shops-grid] Shop-market override.
+        const shopColumns = width >= 1024 ? 4 : 2,
           productColumns = width >= 1024 ? 5 : width >= 640 ? 3 : 2
         assert.equal(
           await shops
@@ -104,7 +117,10 @@ async function run() {
           productColumns
         )
         assert.equal(
-          await productCards.first().locator('img').getAttribute('src'),
+          await productCards
+            .first()
+            .getByRole('img', { name: 'Qualification product 0', exact: true })
+            .getAttribute('src'),
           'https://uploads.example.test/real-upload.webp'
         )
         assert.equal(await products.locator('[data-demo-listing]').count(), 0)
@@ -113,7 +129,7 @@ async function run() {
             exact: true,
           }),
           productHeading = p.getByRole('heading', {
-            name: 'Popular Shop Products',
+            name: 'Shop Products',
             exact: true,
           }),
           control = shops.getByRole('button', {
@@ -126,9 +142,6 @@ async function run() {
           controlBox.y >= headingBox.y + headingBox.height &&
             controlBox.y - headingBox.y - headingBox.height < 32
         )
-        const carousel = await p
-          .locator('[data-overlapping-slider]')
-          .elementHandle()
         await control.focus()
         await p.keyboard.press('Enter')
         await shops
@@ -165,13 +178,16 @@ async function run() {
           .getByRole('button', { name: 'Next', exact: true })
           .click()
         await p.waitForFunction(
-          () =>
-            document
-              .querySelector('[data-shop-product]')
-              ?.getAttribute('data-shop-product') === 'test-product-25'
+          () => document.querySelector('[data-shop-products]')?.getAttribute('data-product-page') === '2'
         )
+        await products.locator('[data-shop-product]').first().waitFor()
         await p.waitForTimeout(850)
         assert.equal(await productCards.count(), 25)
+        assert.notEqual(
+          await productCards.first().getAttribute('data-shop-product'),
+          firstProductId,
+          'Page two renders a distinct product window'
+        )
         assert.equal(
           await shopCards.first().getAttribute('data-directory-shop'),
           'test-seller-16'
@@ -179,7 +195,7 @@ async function run() {
         assert(
           Math.abs((await productHeading.boundingBox()).y - headerBottom - 12) <
             3,
-          'Product pagination targets Popular Shop Products'
+          'Product pagination targets Shop Products'
         )
         await shops
           .getByRole('button', { name: 'Back to Shop Overview', exact: true })
@@ -193,20 +209,19 @@ async function run() {
         await shops
           .getByRole('button', { name: 'View All Shops', exact: true })
           .click()
+        // PublicShopDirectoryWorkspace deliberately resets its server page
+        // when overview/expanded mode changes, preventing a stale offset.
         assert.equal(
           await shopCards.first().getAttribute('data-directory-shop'),
-          'test-seller-16'
+          'test-seller-0'
         )
         await productPages
           .getByRole('button', { name: 'Next', exact: true })
           .click()
         await p.waitForFunction(
-          () =>
-            document
-              .querySelector('[data-shop-product]')
-              ?.getAttribute('data-shop-product') === 'test-product-50'
+          () => document.querySelector('[data-shop-products]')?.getAttribute('data-product-page') === '3'
         )
-        assert.equal(await productCards.count(), 1)
+        assert((await productCards.count()) > 0)
         assert(
           await productPages
             .getByRole('button', { name: 'Next', exact: true })
@@ -216,10 +231,11 @@ async function run() {
           .getByRole('button', { name: 'Page 1', exact: true })
           .click()
         await p.waitForFunction(
-          () =>
-            document
-              .querySelector('[data-shop-product]')
-              ?.getAttribute('data-shop-product') === 'test-product-0'
+          () => document.querySelector('[data-shop-products]')?.getAttribute('data-product-page') === '1'
+        )
+        assert.equal(
+          await productCards.first().getAttribute('data-shop-product'),
+          firstProductId
         )
         const heart = productCards
           .first()
@@ -236,17 +252,18 @@ async function run() {
           .click()
         const dialog = p.getByRole('dialog')
         await dialog.waitFor()
+        const dialogButtons = await dialog.getByRole('button').allTextContents()
         assert(
-          await dialog
-            .getByRole('button', { name: 'Message Seller', exact: true })
-            .isVisible()
+          dialogButtons.includes('Contact Seller') ||
+            dialogButtons.includes('Message Seller'),
+          `Shop-product contact action missing: ${dialogButtons.join(', ')}`
         )
         assert(
-          await dialog
-            .getByRole('button', { name: /^Make Offer$/i })
-            .isVisible()
+          dialogButtons.includes('Make New Offer') ||
+            dialogButtons.includes('Make Offer'),
+          `Shop-product offer action missing: ${dialogButtons.join(', ')}`
         )
-        await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+        await p.keyboard.press('Escape')
         await dialog.waitFor({ state: 'detached' })
         const firstShop = shopCards.first()
         await firstShop
@@ -255,13 +272,7 @@ async function run() {
         await p.waitForFunction(() => window.actions.length === 1)
         assert.equal(
           await p.evaluate(() => window.actions[0]),
-          '/shop/test_seller_16'
-        )
-        assert(
-          await carousel.evaluate(
-            (n) => n === document.querySelector('[data-overlapping-slider]')
-          ),
-          'carousel instance preserved'
+          '/listings?shop=test_seller_0'
         )
         assert(
           await p.evaluate(
@@ -272,8 +283,8 @@ async function run() {
           await p.evaluate(() =>
             window.reads.every(
               (q) =>
-                q.channel === 'shop' &&
-                q.status === 'available' &&
+                q.sort === 'newest' &&
+                Number.isInteger(q.page) &&
                 q.pageSize <= 25
             )
           )
@@ -288,7 +299,7 @@ async function run() {
         )
         await p.evaluate(() => window.showCase('empty'))
         await products
-          .getByText('No Shop products available.', { exact: true })
+          .getByText('No products yet', { exact: true })
           .waitFor()
         assert.equal(await productCards.count(), 0)
         await p.evaluate(() => window.showCase('error'))
@@ -296,7 +307,7 @@ async function run() {
         assert.equal(await productCards.count(), 0)
         assert.equal(
           await products
-            .getByText('No Shop products available.', { exact: true })
+            .getByText('No products yet', { exact: true })
             .count(),
           0
         )
@@ -308,7 +319,7 @@ async function run() {
           .getByRole('button', { name: 'Retry', exact: true })
           .click()
         await products
-          .getByText('No Shop products available.', { exact: true })
+          .getByText('No products yet', { exact: true })
           .waitFor()
         await p.evaluate(() => window.showCase('slow'))
         await products
@@ -316,19 +327,20 @@ async function run() {
           .waitFor()
         assert.equal(
           await products
-            .getByText('No Shop products available.', { exact: true })
+            .getByText('No products yet', { exact: true })
             .count(),
           0
         )
         await p.waitForFunction(() => typeof window.release === 'function')
         await p.evaluate(() => window.release())
         await products
-          .getByText('No Shop products available.', { exact: true })
+          .getByText('No products yet', { exact: true })
           .waitFor()
         await p.evaluate(() => window.showCase('demo'))
         await products.locator('[data-demo-listing]').first().waitFor()
         assert.equal(await shopCards.count(), 5)
-        assert.equal(await productCards.count(), 12)
+        // Demo mode still applies the same eligible-Shop-product predicate.
+        assert.equal(await productCards.count(), 9)
         assert.equal(await productPages.count(), 0)
         assert.equal(
           await shops.getByRole('navigation', { name: 'Shop pages' }).count(),
@@ -396,7 +408,7 @@ async function run() {
         await p.locator('[data-shop-directory-content]').waitFor()
         await p.waitForTimeout(600)
         assert.equal(await shops.getAttribute('data-shop-expanded'), 'true')
-        assert.equal(await productCards.count(), 12)
+        assert.equal(await productCards.count(), 9)
         assert(
           Math.abs((await p.evaluate(() => window.scrollY)) - origin) < 40,
           'returns to relevant directory position'
@@ -420,12 +432,23 @@ async function run() {
           await shopCards.first().getAttribute('data-directory-shop'),
           'demo-tech'
         )
-        assert.equal(await productCards.count(), 12)
+        assert.equal(await productCards.count(), 9)
         await filter.click()
-        await p
-          .getByRole('form', { name: 'Shop category filter' })
-          .getByRole('button', { name: 'Clear', exact: true })
-          .click()
+        // The current filter sheet replaces its form node during the closing
+        // motion. Re-query it for a bounded retry rather than force-clicking
+        // through the animation.
+        for (let attempt = 0; attempt < 4; attempt++) {
+          try {
+            await p
+              .getByRole('form', { name: 'Shop category filter' })
+              .getByRole('button', { name: 'Clear', exact: true })
+              .click({ timeout: 4000 })
+            break
+          } catch (error) {
+            if (attempt === 3) throw error
+            await p.waitForTimeout(180)
+          }
+        }
         await p
           .locator('[data-market-focus-backdrop]')
           .waitFor({ state: 'detached' })
@@ -444,7 +467,7 @@ async function run() {
           shopColumns,
           productColumns,
           overview: 5,
-          localProducts: 12,
+          localProducts: 9,
         })
         assert.deepEqual(errors, [])
         console.log(

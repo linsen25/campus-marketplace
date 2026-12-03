@@ -422,3 +422,316 @@
     justify-self: start;
   }
 }
+
+/* UU Stripe card setup: opt-in light surface; other financial dialogs unchanged. */
+.setupDialog.paymentDialog {
+  background: #fff;
+  color: #18181b;
+  border-color: #d4d4d8;
+  color-scheme: light;
+  --uu-skeleton-base: #e4e4e7;
+  --uu-skeleton-shimmer: #ffffffb3;
+}
+.paymentDialog > h3 { color: #18181b; }
+.paymentDialog > p { color: #52525b; }
+.paymentDialog .paymentCountry > p { color: #18181b; }
+.paymentDialog .paymentCountryTrigger {
+  background: #fff;
+  border-color: #d4d4d8;
+  color: #18181b;
+}
+.paymentDialog .paymentCountryTrigger:not(:disabled):hover {
+  background: #f4f4f5;
+  color: #18181b;
+}
+.paymentDialog .elementLoading {
+  background: #fff;
+  color: #52525b;
+}
+.paymentDialog .paymentCaption {
+  margin-top: 8px;
+  color: #52525b;
+  font-size: 12px;
+  line-height: 20px;
+}
+.paymentDialog .paymentError {
+  margin-top: 12px;
+  font-size: 12px;
+  color: #b91c1c;
+}
+.paymentDialog .previewLabel,
+.paymentDialog .country { color: #18181b; }
+.paymentDialog .previewField,
+.paymentDialog .countryPreview {
+  background: #fff;
+  border-color: #d4d4d8;
+  color: #52525b;
+}
+.paymentDialog .previewField svg { color: #71717a; }
+.paymentDialog :global(.shining-button--outline) :global(.shining-button__body) {
+  border-color: #d4d4d8;
+  color: #18181b;
+}
+.paymentDialog :global(.shining-button--outline):hover:not(:disabled) :global(.shining-button__body) {
+  background: #f4f4f5;
+}
+.setupDialog.paymentDialog button:focus-visible {
+  outline-color: #7c3aed;
+}
+/* UU PAYMENT INFO DIALOG LIGHT THEME v1 */
+.infoDialog {
+  position: relative;
+  width: min(720px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  padding: 24px;
+  overflow-y: auto;
+  border: 1px solid #e5e7eb;
+  border-radius: 24px;
+  background: #ffffff;
+  color: #111111;
+  box-shadow: 0 24px 80px rgb(15 23 42 / 18%);
+}
+.infoDialog > h3 {
+  padding-right: 48px;
+  color: #111111;
+}
+.infoClose {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid #e5e7eb;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #111111;
+  cursor: pointer;
+}
+.infoClose:hover {
+  background: #f8fafc;
+  color: #111111;
+}
+.infoButton:focus-visible,
+.infoClose:focus-visible {
+  outline: 2px solid #111111;
+  outline-offset: 3px;
+}
+.infoBody {
+  display: grid;
+  gap: 18px;
+  margin-top: 18px;
+}
+.infoLead {
+  margin: 0;
+  color: #4b5563;
+  font-size: 15px;
+  line-height: 24px;
+}
+.infoCards {
+  display: grid;
+  gap: 14px;
+}
+.infoCard {
+  display: grid;
+  gap: 10px;
+  padding: 18px;
+  border: 1px solid #e5e7eb;
+  border-radius: 20px;
+  background: #ffffff;
+}
+.infoCardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.infoCardHeader h4 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #111111;
+}
+.infoBadge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgb(124 58 237 / 10%);
+  color: #7c3aed;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.infoCard p {
+  margin: 0;
+  color: #374151;
+  font-size: 14px;
+  line-height: 22px;
+}
+.infoList {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+  color: #374151;
+  font-size: 14px;
+  line-height: 22px;
+}
+.infoList li::marker {
+  color: #7c3aed;
+}
+.infoNote {
+  padding: 14px 16px;
+  border: 1px solid #ede9fe;
+  border-radius: 18px;
+  background: #faf7ff;
+  color: #374151;
+  font-size: 14px;
+  line-height: 22px;
+}
+.infoNote strong {
+  color: #111111;
+}
+@media (max-width: 639px) {
+  .infoDialog {
+    width: min(100vw - 16px, 720px);
+    padding: 20px;
+    border-radius: 20px;
+  }
+  .infoCard {
+    padding: 16px;
+  }
+}
+
+/* Stripe-only white wizard surface. Keep all other Settings dialogs unchanged. */
+.setupDialog.stripeWizardDialog {
+  position: relative; width: min(560px, calc(100vw - 32px)); height: auto;
+  max-height: calc(100dvh - 48px); overflow-y: auto; overflow-x: hidden;
+  padding: 24px; border: 1px solid #d4d4d8; border-radius: 20px;
+  color: #18181b; background: #fff; color-scheme: light;
+  --uu-skeleton-base: #e4e4e7; --uu-skeleton-shimmer: #ffffffb3;
+}
+.setupDialog.stripeWizardDialog[open] { display: block; }
+.setupDialog.payoutWizardDialog { width: min(680px, calc(100vw - 32px)); }
+.stripeWizardClose { position: absolute; z-index: 2; top: 16px; right: 16px; width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid #d4d4d8; border-radius: 999px; color: #18181b; background: #fff; cursor: pointer; }
+.stripeWizardClose:hover, .stripeWizardClose:focus-visible { background: var(--color-primary-purple, #7c3aed); border-color: var(--color-primary-purple, #7c3aed); color: #fff; }
+.stripeWizardClose:focus-visible, .setupDialog.stripeWizardDialog button:focus-visible { outline: 2px solid #18181b; outline-offset: 2px; }
+.stripeSrOnly { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.stripeSetupContent { display: grid; gap: 16px; min-width: 0; }
+.stripePrivacy { display: flex; align-items: flex-start; gap: 10px; border: 1px solid #e4e4e7; border-radius: 14px; background: #fafafa; padding: 12px; color: #52525b; font-size: 12px; line-height: 1.6; }
+.stripePrivacy svg { flex-shrink: 0; color: #18181b; }
+.stripePrivacy a { color: #6d28d9; text-decoration: underline; }
+.stripeBankHint { font-size: 13px; line-height: 1.6; color: #52525b; }
+.stripeWizardDialog .paymentBody { margin: 0; padding: 0 4px; overflow: visible; scrollbar-gutter: auto; }
+.stripeWizardDialog .paymentCountryTrigger, .stripeWizardDialog .previewField, .stripeWizardDialog .skeletonInput { border-radius: 999px; }
+.stripeWizardDialog .paymentCountryTrigger:focus-visible { border-color: #18181b; outline: 1px solid #18181b; outline-offset: 0; }
+.stripeWizardActions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.stripeWizardDialog :global(.shining-button--outline) :global(.shining-button__body) { border-color: #d4d4d8; color: #18181b; }
+.stripeResult { display: grid; justify-items: center; gap: 16px; padding: 20px 0; text-align: center; }
+.stripeResult > svg { color: #7c3aed; }
+.stripeResult > p { font-size: 14px; line-height: 1.6; color: #52525b; }
+.stripeResult .stripeResultSummary { width: 100%; color: #18181b; border: 1px solid #d4d4d8; border-radius: 14px; padding: 16px; }
+.stripeResult .stripeWizardActions { width: 100%; }
+.stripeSetupError { color: #b91c1c; font-size: 13px; line-height: 1.6; }
+.stripePayoutLoading { display: grid; gap: 12px; color: #52525b; font-size: 13px; }
+.stripePayoutLoading > span:not(:first-child) { min-height: 44px; border-radius: 999px; }
+@media (max-width: 479px) { .setupDialog.stripeWizardDialog { width: calc(100vw - 24px); padding: 18px; } }
+
+.stripeConnectHost { display: block; min-width: 0; width: 100%; box-sizing: border-box; padding: 6px 8px; }
+
+.stripeResult .stripeSetupError { color: #b91c1c; }
+
+/* UU Stripe setup: content-sized dialog; preserve ordinary creation and other settings. */
+dialog.setupDialog.stripeWizardDialog[open] {
+  box-sizing: border-box;
+  width: min(540px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  height: fit-content;
+  min-height: 0;
+  max-height: calc(100dvh - 48px);
+  margin: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 24px;
+  overscroll-behavior: contain;
+}
+dialog.setupDialog.stripeWizardDialog.payoutWizardDialog[open] {
+  width: min(620px, calc(100vw - 32px));
+}
+.stripeWizardDialog .stripeSetupContent { gap: 14px; align-content: start; }
+.stripeWizardDialog .stripeSetupContent > p { margin: 0; }
+.stripeWizardDialog .paymentBody { display: block; flex: none; min-height: 0; }
+.stripeWizardDialog .elementHost { margin: 0; }
+/* Retain loading skeleton room until the actual Stripe iframe is ready. */
+.stripeWizardDialog .elementHost[aria-busy='false'] { min-height: 0; }
+.stripeWizardDialog .paymentCountry { margin-top: 12px; }
+.stripeWizardDialog .paymentCountry > p { margin: 0 0 8px; }
+.stripeWizardDialog .paymentCaption { margin: 12px 0 0; }
+.stripeWizardDialog .stripeResult { padding: 12px 0 0; }
+.stripeWizardDialog .stripeResult > p { margin: 0; }
+.infoDialog .infoClose:hover, .infoDialog .infoClose:focus-visible {
+  background: var(--color-primary-purple, #7c3aed);
+  border-color: var(--color-primary-purple, #7c3aed);
+  color: #fff;
+}
+@media (max-width: 479px) {
+  dialog.setupDialog.stripeWizardDialog[open],
+  dialog.setupDialog.stripeWizardDialog.payoutWizardDialog[open] {
+    width: calc(100vw - 24px);
+    max-width: calc(100vw - 24px);
+    max-height: calc(100dvh - 24px);
+    padding: 18px;
+  }
+}
+
+/* UU Interac email: match the Stripe light setup surface without a wizard. */
+dialog.setupDialog.interacDialog[open] {
+  position: relative;
+  box-sizing: border-box;
+  width: min(440px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  height: auto;
+  min-height: 0;
+  max-height: calc(100dvh - 48px);
+  margin: auto;
+  padding: 24px;
+  overflow-y: auto;
+  border: 1px solid #d4d4d8;
+  border-radius: 20px;
+  background: #fff;
+  color: #18181b;
+  color-scheme: light;
+}
+.interacDialog > h3 { padding-right: 42px; color: #18181b; }
+.interacDialog > p { color: #52525b; margin: 12px 0 16px; line-height: 1.6; }
+.interacDialog > label { display: block; color: #18181b; font-size: 13px; font-weight: 500; }
+.interacDialog .interacInput {
+  min-height: 48px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid #d4d4d8;
+  color: #18181b;
+}
+.interacDialog .interacInput:focus {
+  border-color: #18181b;
+  outline: 1px solid #18181b;
+  outline-offset: 0;
+}
+.interacDialog > p[role='alert'] { color: #b91c1c; margin: 8px 0 0; }
+.setupDialog.interacDialog button:focus-visible { outline: 2px solid #18181b; outline-offset: 2px; }
+.interacDialog .stripeWizardClose:disabled { opacity: .5; cursor: not-allowed; }
+.interacDialog .stripeWizardClose:disabled:hover { background: #fff; border-color: #d4d4d8; color: #18181b; }
+.interacDialog :global(.shining-button--outline) :global(.shining-button__body) { border-color: #d4d4d8; color: #18181b; }
+.interacDialog :global(.shining-button--outline):hover:not(:disabled) :global(.shining-button__body) { background: #f4f4f5; }
+@media (max-width: 479px) {
+  dialog.setupDialog.interacDialog[open] {
+    width: calc(100vw - 24px);
+    max-width: calc(100vw - 24px);
+    max-height: calc(100dvh - 24px);
+    padding: 18px;
+  }
+}

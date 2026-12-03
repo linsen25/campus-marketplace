@@ -33,6 +33,7 @@ export function useNotificationPreferences(userId: string | undefined) {
     const request = ++generation.current
     const versions = { ...revisions.current }
     if (!owner) return
+    if (live.current) setError('')
     try {
       const data = await marketplaceRequest<NotificationPreferences>(
         '/api/notification-preferences',

@@ -1,3 +1,5 @@
+import { parseProductDestination } from '@/lib/product-destination'
+import { stageProductDestination } from '@/lib/server/product-destination-service'
 import { listingFulfillmentEnabled } from '@/lib/listing-fulfillment'
 import { listingConditions, listingSorts } from '@/lib/listing-metadata'
 import {
@@ -129,6 +131,7 @@ function fields(input: CreateListingInput) {
       meeting_place_id: input.meetingLocation?.placeId ?? null,
       meeting_location_detail: input.meetingLocationDetail ?? null,
       estimated_delivery_fee_cents: input.estimatedDeliveryFeeCents ?? 0,
+      preferred_delivery_method: input.preferredDeliveryMethod ?? null,
     }),
     expected_image_count: input.expectedImageCount,
   }
@@ -228,7 +231,16 @@ export function createSupabaseListingsRepository(context: MarketplaceContext) {
         client.storage.from(listingBucket).getPublicUrl(path).data.publicUrl
     )
 
+  async function withOwnerDestination(listing: Listing): Promise<Listing> {
+    if (!listing.preferredDeliveryArea) return {...listing,preferredDestination:null}
+    const {data,error} = await client.rpc('marketplace_own_product_destination',{p_listing_id:listing.id})
+    databaseError(error)
+    const destination = parseProductDestination(data)
+    if (!destination?.placeId) throw new ListingApiError('Unable to load saved Destination.',503)
+    return {...listing,preferredDestination:destination}
+  }
   async function withOwnerShopIdentity(listing: Listing, ownerId: string) {
+    listing = await withOwnerDestination(listing)
     if (listing.listingChannel !== 'shop') return listing
     const shop = await ownerShopIdentity(client, ownerId)
     const { data, error } = await client.rpc('marketplace_shop_inventory', {
@@ -339,7 +351,7 @@ export function createSupabaseListingsRepository(context: MarketplaceContext) {
 
   return {
     async createShopListing(input: CreateListingInput, actionId: string) {
-      await requireMarketplaceUser(client)
+      const user = await requireMarketplaceUser(client)
       if (!uuid.test(actionId))
         throw new ListingApiError('A valid creation action ID is required.')
       const metadata = listingInputRecord(input)
@@ -358,6 +370,8 @@ export function createSupabaseListingsRepository(context: MarketplaceContext) {
         'meetingLocation',
         'meetingLocationDetail',
         'estimatedDeliveryFeeCents',
+        'preferredDeliveryMethod',
+        'preferredDestination',
         'expectedImageCount',
         'photoUrls',
       ]
@@ -371,12 +385,14 @@ export function createSupabaseListingsRepository(context: MarketplaceContext) {
       )
       if (validated.photoUrls.length)
         throw new ListingApiError('Upload images after creating the listing.')
+      const destination = await stageProductDestination(validated.preferredDestination,user.id)
       const { data, error } = await client.rpc(
         'marketplace_create_shop_listing',
         {
           p_client_action_id: actionId,
           p_input: {
             ...fields(validated),
+            ...destination,
             preferred_payment_mode: validated.preferredPaymentMode,
             preferred_fulfillment: validated.preferredFulfillment,
             meeting_area: validated.meetingArea,
@@ -387,6 +403,7 @@ export function createSupabaseListingsRepository(context: MarketplaceContext) {
             meeting_location_detail: validated.meetingLocationDetail,
             estimated_delivery_fee_cents:
               validated.estimatedDeliveryFeeCents ?? 0,
+            preferred_delivery_method: validated.preferredDeliveryMethod ?? null,
           },
         }
       )
@@ -399,6 +416,18 @@ export function createSupabaseListingsRepository(context: MarketplaceContext) {
     },
     getListing: (id: string) => readListing(id),
     getCreationListing: owned,
+    async findImportListing(channel: 'resale' | 'shop', actionId: string) {
+      const user = await requireMarketplaceUser(client)
+      if (!uuid.test(actionId)) throw new ListingApiError('Invalid import action ID.')
+      const { data, error } = await client.from('listings')
+        .select<string, ListingRow>(selection)
+        .eq('seller_id', user.id)
+        .eq('listing_channel', channel)
+        .eq(channel === 'shop' ? 'id' : 'import_action_id', actionId)
+        .maybeSingle()
+      databaseError(error)
+      return data ? toListing(data) : null
+    },
     getListings,
     async getFavoriteListings(query: ListingQuery = {}) {
       const user = await requireMarketplaceUser(client)
@@ -493,7 +522,7 @@ export function createSupabaseListingsRepository(context: MarketplaceContext) {
       const listing = await readListing(id, false)
       if (!listing)
         throw new ListingApiError('Unable to confirm publication.', 503)
-      return listing
+      return withOwnerDestination(listing)
     },
     async abandonListing(id: string) {
       await owned(id)
@@ -542,14 +571,12 @@ export function createSupabaseListingsRepository(context: MarketplaceContext) {
       })
       databaseError(error)
       const listings = (data || []).map(toListing)
-      if (!listings.some((listing) => listing.listingChannel === 'shop'))
-        return listings
       return Promise.all(
         listings.map((listing) => withOwnerShopIdentity(listing, user.id))
       )
     },
     async createListing(input: CreateListingInput, importActionId?: string) {
-      await requireMarketplaceUser(client)
+      const user = await requireMarketplaceUser(client)
       if (importActionId && !uuid.test(importActionId))
         throw new ListingApiError('A valid import action ID is required.')
       const validated = validateListingInput(input)
@@ -569,10 +596,12 @@ export function createSupabaseListingsRepository(context: MarketplaceContext) {
         databaseError(existingError)
         if (existing) return toListing(existing)
       }
+      const destination = await stageProductDestination(validated.preferredDestination,user.id)
       const { data, error } = await client
         .from('listings')
         .insert({
           ...fields(validated),
+          ...destination,
           ...(importActionId && { import_action_id: importActionId }),
         })
         .select<string, ListingRow>(selection)
@@ -591,15 +620,18 @@ export function createSupabaseListingsRepository(context: MarketplaceContext) {
       if (patch.condition === null) delete merged.condition
       const editable: Record<string, unknown> = { ...merged }
       delete editable.listingChannel
-      const validated = validateListingInput(editable)
+      const validated = validateListingInput(editable, listing)
       await assertMeetingPlaceSelection(
         validated.preferredFulfillment ?? 'ON_CAMPUS',
         validated.meetingArea,
         validated.meetingLocation
       )
+      const destinationChanged = JSON.stringify(validated.preferredDestination ?? null) !== JSON.stringify(listing.preferredDestination ?? null)
+      const destination = destinationChanged ? await stageProductDestination(validated.preferredDestination,listing.seller.id) : {}
       const { data, error } = await client
         .from('listings')
         .update({
+          ...destination,
           title: validated.title,
           description: validated.description,
           price_cents: validated.price,
@@ -616,6 +648,7 @@ export function createSupabaseListingsRepository(context: MarketplaceContext) {
             meeting_location_detail: validated.meetingLocationDetail ?? null,
             estimated_delivery_fee_cents:
               validated.estimatedDeliveryFeeCents ?? 0,
+            preferred_delivery_method: validated.preferredDeliveryMethod ?? null,
           }),
         })
         .eq('id', id)
@@ -628,7 +661,7 @@ export function createSupabaseListingsRepository(context: MarketplaceContext) {
           404
         )
       return {
-        ...toListing(data),
+        ...await withOwnerDestination(toListing(data)),
         ...(listing.listingChannel === 'shop' ? { shop: listing.shop } : {}),
       }
     },

@@ -192,7 +192,7 @@ async function run() {
         .click()
       await editor.getByLabel('Delivery city', { exact: true }).fill('London')
       await editor
-        .getByLabel('Postal prefix (first 3 characters)', { exact: true })
+        .getByLabel('Destination postal code', { exact: true })
         .fill('n6a')
       await button(buyer, 'Review Offer').click()
       const review = buyer.getByRole('dialog', {

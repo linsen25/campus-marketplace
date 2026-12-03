@@ -10,7 +10,9 @@ let environment = true,
   rpcError = null,
   sameOrigin = true,
   rows = [],
-  lastResponse
+  lastResponse,
+  mutateFailure = false,
+  injectDuringRead = null
 const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 function load(file) {
   const full = path.resolve(file)
@@ -47,6 +49,17 @@ function load(file) {
             return {
               async rpc(name, params) {
                 calls.push({ name, params })
+                if (name === 'marketplace_notifications_filtered') {
+                  const matching = rows.filter(n => !n.read_at && (!params.p_before_id || n.id < params.p_before_id))
+                  const page = matching.slice(0, 50)
+                  return { data: { notifications: page, hasMore: matching.length > 50,
+                    nextCursor: matching.length > 50 ? { before: page[49].created_at, beforeId: page[49].id } : null }, error: rpcError }
+                }
+                if (name === 'marketplace_mutate_notifications' && params.p_action === 'markRead') {
+                  if (mutateFailure) return { data: null, error: { code: 'XX000' } }
+                  if (injectDuringRead) { rows.unshift(injectDuringRead); injectDuringRead = null }
+                  rows.forEach(n => { if (params.p_ids.includes(n.id)) n.read_at ||= '2026-10-17T00:00:00Z' })
+                }
                 return {
                   data: {
                     notifications: rows
@@ -70,7 +83,7 @@ function load(file) {
             return value
           },
         }
-      return name.startsWith('@/') ? load(name.slice(2) + '.ts') : require(name)
+      return name.startsWith('@/') ? load(name.slice(2) + '.ts') : name.startsWith('.') ? load(path.resolve(path.dirname(full), name + '.ts')) : require(name)
     },
     module,
     module.exports
@@ -304,6 +317,52 @@ async function main() {
   console.log(
     'PASS full-feed category filtering: scans nonmatching pages, stable equal-time UUID cursors, no skipped/duplicate matches, global unread, empty categories, invalid input; zero network'
   )
+  // Actual handler and service: all four workspaces, not a visible page or event category.
+  const workspaces = ['messages:buying','messages:selling','orders:purchases','orders:sales']
+  const dest = scope => {
+    const [section, destination] = scope.split(':')
+    return { section, destination, [section === 'messages' ? 'conversationId' : 'orderId']: id }
+  }
+  const row = (i, scope, read = false) => ({
+    id: String(99999999-i).padStart(8,'0') + '-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    event_type: scope.startsWith('messages') ? 'incoming_offer' : 'order_completed',
+    created_at: '2026-10-15T12:00:00Z', read_at: read ? '2026-10-16T00:00:00Z' : null,
+    destination: dest(scope),
+  })
+  rows = Array.from({ length: 520 }, (_, i) => row(i, 'messages:selling'))
+  rows.push(row(520,'messages:buying'),row(521,'orders:purchases'),row(522,'orders:sales'),row(523,'orders:sales',true))
+  rows.push({ ...row(524,'messages:selling'), destination: {section:'messages',destination:'selling',conversationId:'bad'} }, { ...row(525,'orders:sales'), destination:{section:'settings',panel:'payments-payouts'} })
+  assert.equal(await request('GET',{workspaceSummary:'1'}),200)
+  assert.deepEqual(lastResponse.body.counts,{'messages:buying':1,'messages:selling':520,'orders:purchases':1,'orders:sales':1})
+  assert(calls.every(c=>c.name==='marketplace_notifications_filtered'))
+  assert(calls.length>10, 'all unread pages scanned')
+  assert.equal(await request('GET',{workspaceSummary:'1',userId:id}),400)
+  assert.equal(await request('POST',{}, {action:'markWorkspaceRead',workspace:'orders:all'}),400)
+  assert.equal(calls.length,0)
+  sameOrigin=false
+  assert.equal(await request('POST',{}, {action:'markWorkspaceRead',workspace:'messages:selling'}),403)
+  sameOrigin=true
+  authenticated=false
+  assert.equal(await request('GET',{workspaceSummary:'1'}),401)
+  authenticated=true
+  injectDuringRead=row(-1,'messages:selling')
+  assert.equal(await request('POST',{}, {action:'markWorkspaceRead',workspace:'messages:selling'}),200)
+  const writes=calls.filter(c=>c.name==='marketplace_mutate_notifications')
+  assert.deepEqual(writes.map(w=>w.params.p_ids.length),[500,20])
+  assert(!rows[0].read_at,'new notification arriving after the snapshot is not cleared')
+  assert(rows.slice(1,521).every(n=>n.read_at))
+  assert(rows.slice(521,524).every(n=>!n.read_at),'opposite roles and other scopes untouched')
+  assert.equal(await request('GET',{workspaceSummary:'1'}),200)
+  assert.deepEqual(lastResponse.body.counts,{'messages:buying':1,'messages:selling':1,'orders:purchases':1,'orders:sales':1})
+  mutateFailure=true
+  assert.equal(await request('POST',{}, {action:'markWorkspaceRead',workspace:'orders:sales'}),503)
+  mutateFailure=false
+  assert.equal(await request('GET',{workspaceSummary:'1'}),200)
+  assert.equal(lastResponse.body.counts['orders:sales'],1,'failed acknowledgement retains unread')
+  for (const scope of workspaces) assert.equal(await request('POST',{}, {action:'markWorkspaceRead',workspace:scope}),200)
+  assert.equal(await request('GET',{workspaceSummary:'1'}),200)
+  assert.deepEqual(lastResponse.body.counts,{'messages:buying':0,'messages:selling':0,'orders:purchases':0,'orders:sales':0})
+  console.log('PASS shared workspace counts: destination-based, all pages, recipient RPC only, 500-row batches, opposite scope, concurrent arrival and failure')
   console.log(
     'PASS Notifications API: exact staging guard, session, no-store, CSRF, identity rejection, cursor, safe errors; no network'
   )

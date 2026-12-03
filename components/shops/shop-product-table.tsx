@@ -33,6 +33,7 @@ const statusLabel: Record<Listing['status'], string> = {
   pending: 'Pending',
   reserved: 'Reserved',
   sold: 'Sold',
+  moderated: 'Removed by UU',
 }
 
 /** Presentation-only table; HomeListings retains all real mutation callbacks. */
@@ -172,7 +173,7 @@ export function ShopProductTable({
                         role="menuitem"
                         data-sort-option={true}
                         className={`${sortStyles.option} ${styles.moreMenuItem}`}
-                        disabled={demo || !listing.inventory}
+                        disabled={demo || !listing.inventory || listing.status === 'moderated'}
                         onClick={() => {
                           setOpenMenu(null)
                           onInventory(listing)
@@ -189,7 +190,7 @@ export function ShopProductTable({
                         role="menuitem"
                         data-sort-option={true}
                         className={`${sortStyles.option} ${styles.moreMenuItem}`}
-                        disabled={listing.status === 'sold'}
+                        disabled={listing.status === 'sold' || listing.status === 'moderated'}
                         onClick={() => {
                           setOpenMenu(null)
                           onMarkSold(listing)
@@ -205,6 +206,7 @@ export function ShopProductTable({
                         role="menuitem"
                         data-sort-option={true}
                         className={`${sortStyles.option} ${styles.moreMenuItem} ${styles.remove}`}
+                        disabled={listing.status === 'moderated'}
                         onClick={() => {
                           setOpenMenu(null)
                           onDelete(listing)

@@ -23,6 +23,7 @@ export default function MarketFilter({
   overlaySelects = false,
   marketControls = false,
   lightPanel = false,
+  actionVariant = lightPanel ? 'green' : 'purple',
 }: {
   applied: MarketFilterValues
   onDismiss: () => void
@@ -31,6 +32,7 @@ export default function MarketFilter({
   overlaySelects?: boolean
   marketControls?: boolean
   lightPanel?: boolean
+  actionVariant?: 'green' | 'purple'
 }) {
   const [draft, setDraft] = useState(applied)
   return (
@@ -157,7 +159,7 @@ export default function MarketFilter({
           Reset
         </button>
         <ShiningButton
-          variant={lightPanel ? 'green' : 'purple'}
+          variant={actionVariant}
           showArrow={false}
           desktopAppearance={true}
           onClick={() => onConfirm(draft)}

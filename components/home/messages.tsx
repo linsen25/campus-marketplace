@@ -58,10 +58,12 @@ export function Messages({
   destination,
   mobile = false,
   onUnreadCounts,
+  onWorkspaceLoaded,
 }: {
   destination: string
   mobile?: boolean
   onUnreadCounts?: (counts: MessageUnreadCounts) => void
+  onWorkspaceLoaded?: (workspace: 'buying' | 'selling') => void
 }) {
   const active = destination === 'selling' ? 'selling' : 'buying'
   const router = useRouter()
@@ -156,6 +158,8 @@ export function Messages({
       }
     })
   }, [])
+  const workspaceLoaded = useRef(onWorkspaceLoaded)
+  workspaceLoaded.current = onWorkspaceLoaded
   const refreshJobs = useRef<ReturnType<typeof createMessageRefreshQueue>>()
   useEffect(() => {
     if (!userId) {
@@ -276,6 +280,7 @@ export function Messages({
           if (scope === realtimeView.current.active) {
             setListLoading(false)
             setError('')
+            workspaceLoaded.current?.(scope)
           }
         } else if (
           view.selectedId &&

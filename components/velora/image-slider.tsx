@@ -5,7 +5,7 @@
 import cn from 'classnames'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { HTMLAttributes, ReactNode } from 'react'
+import type { HTMLAttributes, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 
 import styles from './image-slider.module.css'
 
@@ -39,7 +39,22 @@ interface ImageSliderProps extends HTMLAttributes<HTMLElement> {
   playbackControls?: boolean
   imageTransition?: 'default' | 'fade'
   activeIndex?: number
+  /** Opt-in full-size photo viewer; ordinary card slides stay unchanged. */
+  zoomable?: boolean
   onIndexChange?: (index: number) => void
+}
+
+type Point = { x: number; y: number }
+type PhotoTransform = Point & { scale: number }
+const initialPhotoTransform: PhotoTransform = { scale: 1, x: 0, y: 0 }
+function constrainPhotoTransform(scale: number, x: number, y: number, width: number, height: number): PhotoTransform {
+  const next = Math.max(1, Math.min(4, scale))
+  const maxX = width * (next - 1) / 2
+  const maxY = height * (next - 1) / 2
+  return { scale: next, x: Math.max(-maxX, Math.min(maxX, x)), y: Math.max(-maxY, Math.min(maxY, y)) }
+}
+function pointerDistance(a: Point, b: Point) {
+  return Math.hypot(a.x - b.x, a.y - b.y)
 }
 
 function slidePresentation(fade: boolean, reduced: boolean) {
@@ -83,6 +98,7 @@ export function ImageSlider({
   playbackControls = true,
   imageTransition = 'default',
   activeIndex,
+  zoomable = false,
   onIndexChange,
   ...props
 }: ImageSliderProps) {
@@ -101,14 +117,74 @@ export function ImageSlider({
   const [visible, setVisible] = useState(true)
   const n = images.length
   const index = Math.min(activeIndex ?? innerIndex, Math.max(0, n - 1))
+  const [photoZoom, setPhotoZoom] = useState<{ index: number; value: PhotoTransform }>({ index: 0, value: initialPhotoTransform })
+  const zoom = photoZoom.index === index ? photoZoom.value : initialPhotoTransform
+  const zoomRef = useRef(zoom)
+  zoomRef.current = zoom
+  const points = useRef(new Map<number, Point>())
+  const gesture = useRef<{ origin: Point; base: PhotoTransform; distance: number; multi: boolean } | null>(null)
   const playing = choice ?? (autoplay && !reduced)
   const running = playing && !held && visible && n > 1
   const setIndex = (next: number) => {
+    if (zoomable) {
+      zoomRef.current = initialPhotoTransform
+      setPhotoZoom({ index: next, value: initialPhotoTransform })
+      points.current.clear()
+      gesture.current = null
+    }
     setInnerIndex(next)
     onIndexChange?.(next)
   }
   const go = (delta: number) => {
     if (n) setIndex((index + delta + n) % n)
+  }
+  const updateZoom = (scale: number, x: number, y: number) => {
+    const rect = ref.current?.getBoundingClientRect()
+    const value = constrainPhotoTransform(scale, x, y, rect?.width ?? 0, rect?.height ?? 0)
+    zoomRef.current = value
+    setPhotoZoom({ index, value })
+  }
+  const viewerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return
+    const point = { x: event.clientX, y: event.clientY }
+    points.current.set(event.pointerId, point)
+    event.currentTarget.setPointerCapture(event.pointerId)
+    const active = Array.from(points.current.values())
+    if (active.length === 1) gesture.current = { origin: point, base: zoomRef.current, distance: 0, multi: false }
+    else if (active.length === 2) gesture.current = {
+      origin: { x: (active[0].x + active[1].x) / 2, y: (active[0].y + active[1].y) / 2 },
+      base: zoomRef.current, distance: Math.max(1, pointerDistance(active[0], active[1])), multi: true,
+    }
+  }
+  const viewerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!points.current.has(event.pointerId) || !gesture.current) return
+    const point = { x: event.clientX, y: event.clientY }
+    points.current.set(event.pointerId, point)
+    const active = Array.from(points.current.values())
+    const g = gesture.current
+    if (active.length >= 2 && g.distance > 0) {
+      const mid = { x: (active[0].x + active[1].x) / 2, y: (active[0].y + active[1].y) / 2 }
+      updateZoom(g.base.scale * pointerDistance(active[0], active[1]) / g.distance,
+        g.base.x + mid.x - g.origin.x, g.base.y + mid.y - g.origin.y)
+    } else if (active.length === 1 && g.base.scale > 1) {
+      updateZoom(g.base.scale, g.base.x + point.x - g.origin.x, g.base.y + point.y - g.origin.y)
+    }
+  }
+  const viewerEnd = (event: ReactPointerEvent<HTMLDivElement>, cancelled = false) => {
+    if (!points.current.has(event.pointerId)) return
+    const g = gesture.current
+    points.current.delete(event.pointerId)
+    if (points.current.size === 1) {
+      const origin = Array.from(points.current.values())[0]
+      gesture.current = { origin, base: zoomRef.current, distance: 0, multi: true }
+      return
+    }
+    if (points.current.size > 0) return
+    gesture.current = null
+    if (!cancelled && g && !g.multi && g.base.scale === 1) {
+      const dx = event.clientX - g.origin.x, dy = event.clientY - g.origin.y
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? 1 : -1)
+    }
   }
   useEffect(() => {
     let inView = true
@@ -145,7 +221,7 @@ export function ImageSlider({
       aria-roledescription="carousel"
       aria-label={label}
       data-slot="image-slider"
-      className={cn(styles.slider, className)}
+      className={cn(styles.slider, zoomable && styles.zoomable, className)}
       onClickCapture={(event) => {
         if (suppressClick.current) {
           suppressClick.current = false
@@ -183,7 +259,7 @@ export function ImageSlider({
         onPointerDown={(event) => {
           suppressClick.current = false
           if (
-            event.pointerType !== 'mouse' &&
+            !zoomable && event.pointerType !== 'mouse' &&
             !(event.target as HTMLElement).closest('button')
           )
             start.current = { x: event.clientX, y: event.clientY }
@@ -216,7 +292,14 @@ export function ImageSlider({
             <Icon d={playing ? 'M9 5v14M15 5v14' : 'M7 4.5v15L19.5 12Z'} />
           </button>
         )}
-        <div aria-live={running ? 'off' : 'polite'} className={styles.slides}>
+        <div aria-live={running ? 'off' : 'polite'} className={styles.slides}
+          onPointerDown={zoomable ? viewerDown : undefined}
+          onPointerMove={zoomable ? viewerMove : undefined}
+          onPointerUp={zoomable ? event => viewerEnd(event) : undefined}
+          onPointerCancel={zoomable ? event => viewerEnd(event, true) : undefined}
+          onLostPointerCapture={zoomable ? event => viewerEnd(event, true) : undefined}
+          data-photo-zoom-surface={zoomable || undefined}
+        >
           <AnimatePresence initial={false}>
             {image && (
               <motion.div
@@ -231,11 +314,20 @@ export function ImageSlider({
                 className={styles.slide}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- Local object URLs and immutable listing photos. */}
-                <img src={image.src} alt={image.alt} draggable={false} />
+                <img src={image.src} alt={image.alt} draggable={false}
+                  style={zoomable ? { transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.scale})` } : undefined}
+                />
               </motion.div>
             )}
           </AnimatePresence>
         </div>
+        {zoomable && (
+          <div className={styles.zoomControls} aria-label="Photo zoom">
+            <button type="button" aria-label="Zoom out" disabled={zoom.scale <= 1} onClick={() => updateZoom(zoom.scale - 0.5, zoom.x, zoom.y)}>−</button>
+            <button type="button" aria-label="Reset zoom" onClick={() => updateZoom(1, 0, 0)}>{Math.round(zoom.scale * 100)}%</button>
+            <button type="button" aria-label="Zoom in" disabled={zoom.scale >= 4} onClick={() => updateZoom(zoom.scale + 0.5, zoom.x, zoom.y)}>+</button>
+          </div>
+        )}
         {scrim && <div aria-hidden="true" className={styles.scrim} />}
         <div className={styles.children}>{children}</div>
         {n > 1 && (

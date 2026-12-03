@@ -36,12 +36,19 @@ async function main() {
     app_metadata: { provider: 'email' },
     user_metadata: {},
   }
-  const token = (expired = false) =>
+  const operator = {
+    ...user,
+    id: '22222222-2222-4222-8222-222222222222',
+    email: 'operator_fixture@admin.uu.invalid',
+    role: 'uu_admin_operator',
+  }
+  const token = (expired = false, identity = user) =>
     [
       Buffer.from('{"alg":"HS256"}').toString('base64url'),
       Buffer.from(
         JSON.stringify({
-          sub: user.id,
+          sub: identity.id,
+          role: identity.role,
           exp: Math.floor(Date.now() / 1000) + (expired ? -60 : 3600),
           iat: Math.floor(Date.now() / 1000) - 100,
           aud: 'authenticated',
@@ -68,27 +75,41 @@ async function main() {
         user,
       })
     if (pathname.endsWith('/token')) {
-      refreshes++
+      const grant = new URL(url).searchParams.get('grant_type')
+      const body = JSON.parse(options.body || '{}')
+      let identity
+      if (grant === 'password') {
+        assert.equal(body.email, operator.email)
+        assert.equal(body.password, 'synthetic-fixture')
+        identity = operator
+      } else {
+        assert.equal(grant, 'refresh_token')
+        refreshes++
+        assert(['test-refresh', 'rotated-refresh', 'operator-refresh'].includes(body.refresh_token))
+        identity = body.refresh_token === 'operator-refresh' ? operator : user
+      }
       return json({
-        access_token: token(),
-        refresh_token: 'rotated-refresh',
+        access_token: token(false, identity),
+        refresh_token: identity === operator ? 'operator-refresh' : 'rotated-refresh',
         token_type: 'bearer',
         expires_in: 3600,
-        user,
+        user: identity,
       })
     }
     if (pathname.endsWith('/user')) {
-      assert(
-        new Headers(options.headers).get('authorization')?.startsWith('Bearer ')
-      )
-      return json(user)
+      const auth = new Headers(options.headers).get('authorization')
+      assert(auth?.startsWith('Bearer '))
+      const claims = JSON.parse(Buffer.from(auth.slice(7).split('.')[1], 'base64url').toString())
+      const identity = [user, operator].find(u => u.id === claims.sub)
+      assert(identity, 'Unknown mocked identity')
+      return json(identity)
     }
     if (pathname.endsWith('/logout')) return new Response(null, { status: 204 })
     if (pathname.endsWith('/profiles'))
       return json({ id: user.id, display_name: 'Test member' })
     throw new Error('Unexpected Auth mock request: ' + url)
   }
-  const { createMarketplaceClient } = load('lib/supabase/server.ts')
+  const { createMarketplaceClient, createAdminClient } = load('lib/supabase/server.ts')
   const { requireMarketplaceUser, requireSameOriginWrite } = load(
     'lib/server/marketplace-auth.ts'
   )
@@ -163,11 +184,15 @@ async function main() {
   await requireMarketplaceUser(client)
   remember(ctx)
   assert(refreshes > 0)
+  // UU supports verified ordinary email addresses as well as Western addresses.
   user.email = 'outside@example.com'
-  await assert.rejects(
-    requireMarketplaceUser(client),
-    (error) => error.status === 403
-  )
+  assert.equal((await requireMarketplaceUser(client)).id, user.id)
+  user.email_confirmed_at = null
+  await assert.rejects(requireMarketplaceUser(client), error => error.status === 403)
+  user.email_confirmed_at = new Date().toISOString()
+  user.email = 'invalid-email'
+  await assert.rejects(requireMarketplaceUser(client), error => error.status === 403)
+  user.email = 'outside@example.com'
   assert.throws(() =>
     requireSameOriginWrite({
       headers: {
@@ -187,8 +212,53 @@ async function main() {
       'x-marketplace-request': '1',
     },
   })
+  // Use the actual installed SSR SDK against the same mocked transport. No real credentials.
+  cookies.clear()
+  process.env.APP_ENV = 'uu'
+  process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://uqhyjpjiznpgomuizfqe.supabase.co'
+  expired = false
+  user.email = 'normal@uwo.ca'
+  user.role = 'authenticated'
+  ctx = context()
+  await createMarketplaceClient(ctx).auth.verifyOtp({email:user.email,token:'123456',type:'email'})
+  remember(ctx)
+  const marketCookies = new Map(cookies)
+  assert(marketCookies.size > 0)
+  const {requireAdminUser}=load('lib/server/admin-auth.ts')
+  await assert.rejects(requireAdminUser(createAdminClient(context())),e=>e.status===401)
+  await assert.rejects(requireAdminUser(createMarketplaceClient(context())),e=>e.status===403)
+  ctx = context()
+  const adminClient = createAdminClient(ctx)
+  assert.equal((await adminClient.auth.signInWithPassword({email:operator.email,password:'synthetic-fixture'})).error,null)
+  const newCookies = ctx.headers.get('Set-Cookie') || []
+  assert(newCookies.length > 0 && newCookies.every(x=>x.startsWith('uu-admin-auth-v1=') || /^uu-admin-auth-v1\.\d+=/.test(x)))
+  remember(ctx)
+  for (const [k,v] of marketCookies) assert.equal(cookies.get(k),v)
+  assert.equal((await requireAdminUser(createAdminClient(context()))).id,operator.id)
+  assert.equal((await requireMarketplaceUser(createMarketplaceClient(context()))).id,user.id)
+  await assert.rejects(requireMarketplaceUser(createAdminClient(context())),e=>e.status===403)
+  await assert.rejects(requireAdminUser(createMarketplaceClient(context())),e=>e.status===403)
+  ctx=context()
+  assert.equal((await createAdminClient(ctx).auth.signOut({scope:'local'})).error,null)
+  remember(ctx)
+  assert.deepEqual(cookies,marketCookies)
+  await assert.rejects(requireAdminUser(createAdminClient(context())),e=>e.status===401)
+  assert.equal((await requireMarketplaceUser(createMarketplaceClient(context()))).id,user.id)
+  // Also prove Marketplace logout leaves the separate Admin identity intact.
+  ctx=context()
+  assert.equal((await createAdminClient(ctx).auth.signInWithPassword({email:operator.email,password:'synthetic-fixture'})).error,null)
+  remember(ctx)
+  const adminCookies = new Map([...cookies].filter(([name])=>/^uu-admin-auth-v1(?:\.\d+)?$/.test(name)))
+  assert(adminCookies.size > 0)
+  ctx=context()
+  assert.equal((await createMarketplaceClient(ctx).auth.signOut({scope:'local'})).error,null)
+  remember(ctx)
+  assert.deepEqual(cookies,adminCookies)
+  assert.equal((await requireAdminUser(createAdminClient(context()))).id,operator.id)
+  await assert.rejects(requireMarketplaceUser(createMarketplaceClient(context())),e=>e.status===401)
+  console.log('PASS independent administrator SDK cookie scope, two different actor IDs, both logout directions and cross-role guards (Auth mocked)')
   console.log(
-    'PASS: SDK OTP/session cookie contract, HttpOnly/Secure/SameSite, no-store, session reload, refresh rotation, sign-out cookie removal, verified-domain check, and cross-origin request rejection (Auth transport mocked).'
+    'PASS: SDK OTP/session cookie contract, HttpOnly/Secure/SameSite, no-store, session reload, refresh rotation, sign-out cookie removal, verified-email check (Western and ordinary email accepted, unverified and malformed rejected), and cross-origin request rejection (Auth transport mocked).'
   )
 }
 main().catch((error) => {

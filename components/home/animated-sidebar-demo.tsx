@@ -1,3 +1,4 @@
+import { LoadingFields } from '@/components/ui/data-loading-skeletons'
 import {
   ArrowLeft,
   Bell,
@@ -25,6 +26,8 @@ import {
 } from '@/components/navigation/desktop-route-transition'
 import { NotificationBell } from '@/components/notifications/notification-bell'
 import { useNotifications } from '@/components/notifications/notification-state'
+import type { NotificationWorkspace } from '@/lib/notification-navigation'
+import type { OrderWorkspace } from '@/lib/order-workspaces'
 import { NotificationsView } from '@/components/notifications/notifications-view'
 import ShiningButton from '@/components/animata/button/shining-button'
 import shopAnalysisStyles from '@/components/shops/shop-analysis.module.css'
@@ -44,19 +47,18 @@ import {
   SidebarLink,
 } from '@/components/velora/animated-sidebar'
 import { useProfileAvatar } from '@/hooks/use-profile-avatar'
-import { useOrderWorkspaceUnread } from '@/hooks/use-order-workspace-unread'
 import { useShopMembershipAccess } from '@/hooks/use-shop-membership-access'
 import { Link } from '@ui/link/link'
 
 import { AccountAnalysis } from './account-analysis'
 import styles from './animated-sidebar-demo.module.css'
 import { Messages } from './messages'
-import type { MessageUnreadCounts } from './messages'
 import { useOrderVisual } from './order-visual-context'
 import { Orders } from './orders'
 import type { ChartReplayHistory } from './profile-chart-animation'
 import { useProfileLogout } from './profile-logout'
 import { ProfileOverview } from './profile-overview'
+import { ProfileChannelSummary } from './profile-channel-summary'
 import { SectionHeader } from './section-header'
 import { SettingsLogout } from './settings-logout'
 
@@ -107,6 +109,7 @@ const groups: Array<{
         label: 'Resale Favorites',
         heading: 'Resale Favorites',
       },
+      { id: 'resale-settings', label: 'Resale Settings', heading: 'Resale Settings' },
     ],
   },
   {
@@ -194,11 +197,7 @@ export function AnimatedSidebarDemo() {
   const [username, setUsername] = useState<string | null>(null)
   const { seller } = useMarketplaceSession()
   const notifications = useNotifications()
-  const orderUnread = useOrderWorkspaceUnread(
-    seller?.id,
-    notifications?.feed.unreadCount || 0,
-    Boolean(seller && !notifications?.isDemo)
-  )
+  const markWorkspaceRead = notifications?.markWorkspaceRead
   const shopAccess = useShopMembershipAccess()
   const reducedMotion = useReducedMotion()
   const { avatarImage, saveAvatar } = useProfileAvatar(seller?.id)
@@ -265,10 +264,34 @@ export function AnimatedSidebarDemo() {
     messages: 'buying',
     orders: 'purchases',
   })
-  const [messageUnread, setMessageUnread] = useState<MessageUnreadCounts>({
-    buying: 0,
-    selling: 0,
-  })
+  const workspaceScope: NotificationWorkspace | null = active === 'messages'
+    ? (selected.messages === 'selling' ? 'messages:selling' : 'messages:buying')
+    : active === 'orders'
+      ? (selected.orders === 'sales' ? 'orders:sales' : 'orders:purchases') : null
+  const workspaceKey = `${seller?.id || ''}:${workspaceScope || ''}`
+  const workspaceEntry = useRef({ key: workspaceKey, loaded: false, pending: false, done: false })
+  if (workspaceEntry.current.key !== workspaceKey)
+    workspaceEntry.current = { key: workspaceKey, loaded: false, pending: false, done: false }
+  const acknowledgeWorkspace = useCallback((scope: NotificationWorkspace) => {
+    const entry = workspaceEntry.current
+    if (entry.key !== `${seller?.id || ''}:${scope}`) return
+    entry.loaded = true
+    if (!markWorkspaceRead || entry.pending || entry.done) return
+    entry.pending = true
+    void markWorkspaceRead(scope).then((ok) => {
+      if (workspaceEntry.current === entry) entry.done = ok
+    }).finally(() => { entry.pending = false })
+  }, [markWorkspaceRead, seller?.id])
+  const onMessagesLoaded = useCallback((scope: 'buying' | 'selling') => {
+    acknowledgeWorkspace(scope === 'selling' ? 'messages:selling' : 'messages:buying')
+  }, [acknowledgeWorkspace])
+  const onOrdersLoaded = useCallback((scope: OrderWorkspace) => {
+    acknowledgeWorkspace(scope === 'sales' ? 'orders:sales' : 'orders:purchases')
+  }, [acknowledgeWorkspace])
+  useEffect(() => {
+    if (workspaceScope && workspaceEntry.current.loaded)
+      acknowledgeWorkspace(workspaceScope)
+  }, [workspaceScope, acknowledgeWorkspace])
   const [expanded, setExpanded] = useState<Group | null>(null)
   const [shopSetupTransition, setShopSetupTransition] =
     useState<ShopSetupTransition | null>(null)
@@ -304,9 +327,6 @@ export function AnimatedSidebarDemo() {
     transitionAccount.current = seller?.id
     setShopSetupTransition(null)
     setSetupAction(null)
-  }, [seller?.id])
-  useEffect(() => {
-    setMessageUnread({ buying: 0, selling: 0 })
   }, [seller?.id])
 
   const completeShopContentEntry = useCallback(() => {
@@ -413,13 +433,13 @@ export function AnimatedSidebarDemo() {
       return {
         ...item,
         children: item.children.map((child) => {
-          const count = messageUnread[child.id as keyof MessageUnreadCounts]
+          const count = notifications?.workspaceCounts[child.id === 'selling' ? 'messages:selling' : 'messages:buying'] || 0
           return {
             ...child,
             badge: count ? (
               <span
                 className={styles.messageUnreadBadge}
-                aria-label={`${count} unread messages`}
+                aria-label={`${count} unread message notifications`}
               >
                 {count > 99 ? '99+' : count}
               </span>
@@ -432,7 +452,7 @@ export function AnimatedSidebarDemo() {
         ...item,
         children: item.children.map((child) => {
           const workspace = child.id === 'sales' ? 'sales' : 'purchases'
-          const count = orderUnread.counts[workspace]
+          const count = notifications?.workspaceCounts[workspace === 'sales' ? 'orders:sales' : 'orders:purchases'] || 0
           return {
             ...child,
             badge: count ? (
@@ -571,8 +591,14 @@ export function AnimatedSidebarDemo() {
       alreadySelected &&
       !replayCharts &&
       !(id === 'orders' && orderVisuals.selection)
-    )
+    ) {
+      // Clicking an already-open workspace badge is an explicit acknowledgment.
+      if (workspaceScope && workspaceEntry.current.loaded && !workspaceEntry.current.pending) {
+        workspaceEntry.current.done = false
+        acknowledgeWorkspace(workspaceScope)
+      }
       return
+    }
     const select = () => {
       orderVisuals.showList()
       if (replayCharts) setChartReplayToken((token) => token + 1)
@@ -658,7 +684,7 @@ export function AnimatedSidebarDemo() {
       shopAccess.status === 'loading' ||
       shopAccess.shopProfileStatus === 'loading'
     )
-      return <p role="status">Checking your Shop access...</p>
+      return <LoadingFields label="Checking your Shop access" count={3} />
 
     if (shopTrialNeedsSetup)
       return (
@@ -823,6 +849,17 @@ export function AnimatedSidebarDemo() {
           className={styles.mobileMain}
           onAnimationEnd={handleShopContentAnimationEnd}
         >
+          {!desktop && workspaceScope && notifications?.workspaceError && (
+            <div className={styles.workspaceNotice} role="status">
+              {notifications.workspaceError}{' '}
+              <button type="button" onClick={() => {
+                if (workspaceEntry.current.loaded && !workspaceEntry.current.pending) {
+                  workspaceEntry.current.done = false
+                  acknowledgeWorkspace(workspaceScope)
+                } else void notifications.refresh()
+              }}>Retry</button>
+            </div>
+          )}
           {!desktop && active === 'notifications' && <NotificationsView />}
           {!desktop && active === 'profile' && (
             <LocalTabContent tab={selected.profile}>
@@ -834,6 +871,16 @@ export function AnimatedSidebarDemo() {
                 onUsername={setUsername}
                 onAvatarSave={saveAvatar}
               />
+              <ProfileChannelSummary
+                key={seller?.id || 'anonymous-profile-summary'}
+                username={username}
+                avatarImage={avatarImage}
+                membership={shopAccess.membership}
+                membershipStatus={shopAccess.status}
+                freeBetaAccess={shopAccess.freeBetaAccess}
+                onResaleSettings={() => selectSection('resale', 'resale-settings')}
+                onShopSettings={() => selectSection('shop', 'shop-settings')}
+              />
               <AccountAnalysis
                 replayToken={chartReplayToken}
                 replayHistory={chartReplayHistory}
@@ -844,7 +891,7 @@ export function AnimatedSidebarDemo() {
             <Messages
               destination={selected.messages}
               mobile={true}
-              onUnreadCounts={setMessageUnread}
+              onWorkspaceLoaded={onMessagesLoaded}
             />
           )}
           {!desktop && active === 'orders' && (
@@ -853,7 +900,17 @@ export function AnimatedSidebarDemo() {
               destination={selected.orders}
               desktop={desktop}
               onNavigate={(mode) => selectSection('orders', mode)}
-              onWorkspaceLoaded={orderUnread.markRead}
+              onWorkspaceLoaded={onOrdersLoaded}
+            />
+          )}
+          {!desktop && active === 'resale' && selected.resale === 'resale-settings' && (
+            <ProfileOverview
+              resaleSettings={true}
+              key={seller?.id || 'anonymous-resale-settings'}
+              avatarImage={avatarImage}
+              onAvatarSave={saveAvatar}
+              onFinancialSettings={focusFinancialSettings}
+              onUsername={setUsername}
             />
           )}
           {!desktop && active === 'settings' && (
@@ -906,7 +963,7 @@ export function AnimatedSidebarDemo() {
             renderShopAnalysis()}
           {!desktop &&
             (active === 'resale' || active === 'shop') &&
-            !['shop-analysis', 'shop-membership', 'shop-settings', 'shop-reviews'].includes(
+            !['shop-analysis', 'shop-membership', 'shop-settings', 'shop-reviews', 'resale-settings'].includes(
               selected[active]
             ) && (
               <HomeListings
@@ -1044,6 +1101,17 @@ export function AnimatedSidebarDemo() {
           >
             {renderDesktopHeaderActions()}
           </SectionHeader>
+          {desktop && workspaceScope && notifications?.workspaceError && (
+            <div className={styles.workspaceNotice} role="status">
+              {notifications.workspaceError}{' '}
+              <button type="button" onClick={() => {
+                if (workspaceEntry.current.loaded && !workspaceEntry.current.pending) {
+                  workspaceEntry.current.done = false
+                  acknowledgeWorkspace(workspaceScope)
+                } else void notifications.refresh()
+              }}>Retry</button>
+            </div>
+          )}
           {desktop && active === 'notifications' && <NotificationsView />}
           {desktop && active === 'profile' && (
             <>
@@ -1054,6 +1122,16 @@ export function AnimatedSidebarDemo() {
                 onUsername={setUsername}
                 onAvatarSave={saveAvatar}
               />
+              <ProfileChannelSummary
+                key={seller?.id || 'anonymous-profile-summary'}
+                username={username}
+                avatarImage={avatarImage}
+                membership={shopAccess.membership}
+                membershipStatus={shopAccess.status}
+                freeBetaAccess={shopAccess.freeBetaAccess}
+                onResaleSettings={() => selectSection('resale', 'resale-settings')}
+                onShopSettings={() => selectSection('shop', 'shop-settings')}
+              />
               <AccountAnalysis
                 replayToken={chartReplayToken}
                 replayHistory={chartReplayHistory}
@@ -1063,7 +1141,7 @@ export function AnimatedSidebarDemo() {
           {desktop && active === 'messages' && (
             <Messages
               destination={selected.messages}
-              onUnreadCounts={setMessageUnread}
+              onWorkspaceLoaded={onMessagesLoaded}
             />
           )}
           {desktop && active === 'orders' && (
@@ -1072,7 +1150,17 @@ export function AnimatedSidebarDemo() {
               destination={selected.orders}
               desktop={desktop}
               onNavigate={(mode) => selectSection('orders', mode)}
-              onWorkspaceLoaded={orderUnread.markRead}
+              onWorkspaceLoaded={onOrdersLoaded}
+            />
+          )}
+          {desktop && active === 'resale' && selected.resale === 'resale-settings' && (
+            <ProfileOverview
+              resaleSettings={true}
+              key={seller?.id || 'anonymous-resale-settings'}
+              avatarImage={avatarImage}
+              onAvatarSave={saveAvatar}
+              onFinancialSettings={focusFinancialSettings}
+              onUsername={setUsername}
             />
           )}
           {desktop && active === 'settings' && (
@@ -1123,7 +1211,7 @@ export function AnimatedSidebarDemo() {
             renderShopAnalysis()}
           {desktop &&
             (active === 'resale' || active === 'shop') &&
-            !['shop-analysis', 'shop-membership', 'shop-settings', 'shop-reviews'].includes(
+            !['shop-analysis', 'shop-membership', 'shop-settings', 'shop-reviews', 'resale-settings'].includes(
               selected[active]
             ) && (
               <HomeListings

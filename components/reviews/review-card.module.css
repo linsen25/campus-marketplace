@@ -39,3 +39,86 @@
 .thumbs button { width:48px; }
 .thumbs button[aria-current=true] { outline:2px solid #ae62f6; }
 @media(max-width:767px) { .card { padding:13px; } .columns { grid-template-columns:1fr; gap:12px; } .identity { border-right:0; padding-right:0; border-bottom:1px solid #9475a64d; padding-bottom:12px; } .photos { grid-template-columns:repeat(3,minmax(0,84px)); } .reply { flex-wrap:wrap; } .replyForm { flex-basis:calc(100% - 40px)!important; } }
+
+/* Product detail is a narrow column even on desktop; reuse the existing card layout. */
+[data-market-product-detail] .columns { grid-template-columns: minmax(0,1fr); gap:12px; }
+[data-market-product-detail] .identity { border-right:0; padding-right:0; border-bottom:1px solid #9475a64d; padding-bottom:12px; }
+[data-market-product-detail] .photos { grid-template-columns:repeat(3,minmax(0,84px)); }
+
+/* Shop Review management only. Public Market and saved-review cards keep their theme. */
+.card[data-shop-review-workspace] { border-color:rgb(255 255 255 / 14%); background:rgb(255 255 255 / 3%); color:#fff; }
+.card[data-shop-review-workspace] .identity { border-color:rgb(255 255 255 / 13%); }
+.card[data-shop-review-workspace] .avatar { background:transparent; }
+.card[data-shop-review-workspace] .tags span { border:0; background:#fff; color:#18181b; }
+.card[data-shop-review-workspace] .photos button, .viewer[data-shop-review-workspace] .thumbs button { border:0; background:transparent; }
+.card[data-shop-review-workspace] .photos button:focus-visible, .viewer[data-shop-review-workspace] .thumbs button:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+.viewer[data-shop-review-workspace] .thumbs button[aria-current=true] { outline:2px solid #fff; }
+.card[data-shop-review-workspace] .reviewActions { display:flex; align-items:center; justify-content:flex-end; gap:12px; flex-wrap:wrap; margin-left:auto; min-width:0; }
+.card[data-shop-review-workspace] .reviewActions > * { flex-shrink:0; }
+@media(max-width:480px) { .card[data-shop-review-workspace] .reviewActions { gap:8px; } }
+.card[data-shop-review-workspace] .reply { border-color:rgb(255 255 255 / 14%); background:rgb(255 255 255 / 4%); }
+.card[data-shop-review-workspace] .reply > svg { color:#fff; }
+.card[data-shop-review-workspace] .replyForm textarea { border-color:rgb(255 255 255 / 23%); }
+/* Public Shop review cards use the existing Market glass surface, not white. */
+[data-uu-shop-market='true']:not([data-uu-resale-market]) section[aria-label='Shop Reviews'] .card { background:linear-gradient(110deg,rgba(15,15,18,.69),rgba(19,20,22,.81)); color:#f4f4f5; border-color:rgb(255 255 255 / 14%); }
+[data-uu-shop-market='true']:not([data-uu-resale-market]) section[aria-label='Shop Reviews'] .card .avatar { background:#71717a; color:#fff; }
+
+/* The same compact layout in Shop management and public Shop Detail only. */
+:is(.card[data-shop-review-workspace], [data-uu-shop-market='true']:not([data-uu-resale-market]) section[aria-label='Shop Reviews'] .card) .columns { grid-template-columns:minmax(0,1fr) minmax(0,1.7fr); gap:12px 16px; align-items:center; }
+:is(.card[data-shop-review-workspace], [data-uu-shop-market='true']:not([data-uu-resale-market]) section[aria-label='Shop Reviews'] .card) .identity { grid-column:1; border:0; padding:0; gap:8px; }
+:is(.card[data-shop-review-workspace], [data-uu-shop-market='true']:not([data-uu-resale-market]) section[aria-label='Shop Reviews'] .card) .content { display:contents; }
+:is(.card[data-shop-review-workspace], [data-uu-shop-market='true']:not([data-uu-resale-market]) section[aria-label='Shop Reviews'] .card) .ratingRow { grid-column:2; min-width:0; }
+:is(.card[data-shop-review-workspace], [data-uu-shop-market='true']:not([data-uu-resale-market]) section[aria-label='Shop Reviews'] .card) :is(.tags,.comment,.photos) { grid-column:1/-1; }
+:is(.card[data-shop-review-workspace], [data-uu-shop-market='true']:not([data-uu-resale-market]) section[aria-label='Shop Reviews'] .card) .tags span { border:0; background:#fff; color:#18181b; }
+:is(.card[data-shop-review-workspace], [data-uu-shop-market='true']:not([data-uu-resale-market]) section[aria-label='Shop Reviews'] .card) .photos { display:flex; flex-wrap:wrap; gap:8px; }
+:is(.card[data-shop-review-workspace], [data-uu-shop-market='true']:not([data-uu-resale-market]) section[aria-label='Shop Reviews'] .card) .photos button { flex:0 0 84px; min-width:0; border:0; background:transparent; }
+:is(.card[data-shop-review-workspace], [data-uu-shop-market='true']:not([data-uu-resale-market]) section[aria-label='Shop Reviews'] .card) .photos button:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+:is(.card[data-shop-review-workspace], [data-uu-shop-market='true']:not([data-uu-resale-market]) section[aria-label='Shop Reviews'] .card) .report { border-radius:999px; padding:6px 9px; margin-left:auto; transition:background-color .18s ease,color .18s ease,opacity .18s ease; }
+:is(.card[data-shop-review-workspace], [data-uu-shop-market='true']:not([data-uu-resale-market]) section[aria-label='Shop Reviews'] .card) .report:hover { background:#dc2626; color:#fff; opacity:1; }
+:is(.card[data-shop-review-workspace], [data-uu-shop-market='true']:not([data-uu-resale-market]) section[aria-label='Shop Reviews'] .card) .reply { border:0; background:rgb(255 255 255 / 6%); }
+:is(.card[data-shop-review-workspace], [data-uu-shop-market='true']:not([data-uu-resale-market]) section[aria-label='Shop Reviews'] .card) .reply > svg { color:#fff; }
+.shopReply.shopReply { display:grid; gap:10px; align-items:start; }
+.replyHeading { display:flex; align-items:center; flex-wrap:wrap; gap:8px; min-width:0; }
+.replyHeading strong { overflow-wrap:anywhere; }
+.replyHeading span { font-size:12px; opacity:.75; }
+.replyHeading time { margin:0 0 0 auto; }
+.replyAvatar { flex:0 0 32px; height:32px; overflow:hidden; border-radius:50%; }
+.replyAvatar > div { width:100%; height:100%; }
+.shopReplyEditor { display:flex; align-items:center; gap:12px; min-width:0; }
+.shopReplyEditor .replyForm { flex:1; min-width:0; }
+@media(max-width:767px) {
+  :is(.card[data-shop-review-workspace], [data-uu-shop-market='true']:not([data-uu-resale-market]) section[aria-label='Shop Reviews'] .card) .columns { grid-template-columns:minmax(0,1fr); }
+  :is(.card[data-shop-review-workspace], [data-uu-shop-market='true']:not([data-uu-resale-market]) section[aria-label='Shop Reviews'] .card) .ratingRow { grid-column:1; border-top:1px solid rgb(255 255 255 / 12%); padding-top:10px; }
+  :is(.card[data-shop-review-workspace], [data-uu-shop-market='true']:not([data-uu-resale-market]) section[aria-label='Shop Reviews'] .card) .photos { justify-content:center; }
+  :is(.card[data-shop-review-workspace], [data-uu-shop-market='true']:not([data-uu-resale-market]) section[aria-label='Shop Reviews'] .card) .photos button { flex:0 0 calc((100% - 16px) / 3); }
+  .shopReplyEditor { flex-direction:column; align-items:stretch; }
+  .shopReplyEditor .replyForm { flex-basis:auto!important; width:100%; }
+  .shopReplyEditor > :last-child { align-self:flex-end; }
+}
+@media(prefers-reduced-motion:reduce) { .report { transition:none!important; } }
+
+/* Review skeleton follows the actual compact review card; no fake score/count. */
+.reviewLoadingList { display:grid; gap:12px; min-width:0; }
+.reviewLoadingCard { display:grid; gap:12px; padding:18px; border-radius:16px; border:1px solid rgb(255 255 255 / 14%); background:rgb(255 255 255 / 3%); min-width:0; }
+.reviewLoadingHead { display:flex; gap:10px; align-items:center; min-width:0; }
+.reviewLoadingAvatar { width:42px; height:42px; flex:0 0 42px; border-radius:50%; }
+.reviewLoadingIdentity { display:grid; gap:7px; flex:1; min-width:0; }
+.reviewLoadingName { width:min(100%,100px); height:14px; }
+.reviewLoadingDate { width:min(100%,150px); height:10px; }
+.reviewLoadingStars { width:min(35%,128px); height:18px; flex-shrink:0; }
+.reviewLoadingTags { display:flex; flex-wrap:wrap; gap:6px; }
+.reviewLoadingTags > div { width:78px; height:22px; border-radius:999px; }
+.reviewLoadingLine { width:92%; height:12px; }
+.reviewLoadingShort { width:57%; height:12px; }
+@media (max-width:767px) { .reviewLoadingCard { padding:13px; } }
+
+.productRatingLoading { width:150px; max-width:100%; height:19px; }
+.productRatingEntry { display:inline-flex; align-items:center; flex-wrap:wrap; gap:6px; width:fit-content; max-width:100%; padding:4px 0; background:transparent; border:0; font:inherit; color:inherit; text-align:left; cursor:pointer; }
+.productRatingEntry:hover { text-decoration:underline; }
+.productRatingEntry:focus-visible { outline:2px solid var(--color-shop-green,#008c19); outline-offset:3px; border-radius:4px; }
+.productReviewsDialog { width:min(92vw,780px); max-width:92vw; max-height:90dvh; overflow:auto; padding:18px; border-radius:16px; background:#1b1523; color:#faf7fd; box-sizing:border-box; }
+.productReviewsDialog::backdrop { background:rgb(0 0 0 / 65%); }
+.productReviewsHeader { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
+.productReviewsHeader strong { overflow-wrap:anywhere; }
+.productReviewContent { min-width:0; }
+.productReviewContent h4 { margin:0 0 10px; }

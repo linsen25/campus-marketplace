@@ -1,7 +1,9 @@
 import { createClient } from '@supabase/supabase-js'
 
+import { productDeliveryArea } from '@/lib/product-destination'
 import { validUsername } from '@/lib/auth-username'
 import { ListingApiError } from '@/lib/listing-validation'
+import { parseMeetingLocation } from '@/lib/meeting-location'
 import type { Listing } from '@/types/listing'
 import type {
   ShopListingIdentity,
@@ -154,11 +156,11 @@ export function publicShopListingProjection(input: unknown): Listing {
       v.preferredFulfillment
     ) as Listing['preferredFulfillment'],
     meetingArea,
-    meetingLocation: v.meetingLocation
-      ? { label: text(record(v.meetingLocation).label) }
-      : null,
+    meetingLocation: parseMeetingLocation(v.meetingLocation),
     meetingLocationDetail,
     estimatedDeliveryFeeCents: number(v.estimatedDeliveryFeeCents),
+    preferredDeliveryMethod: v.preferredDeliveryMethod === 'courier' || v.preferredDeliveryMethod === 'seller_delivery' ? v.preferredDeliveryMethod : null,
+    preferredDeliveryArea: productDeliveryArea(v.preferredDeliveryArea),
     ...(v.inventoryStatus === 'in_stock' ||
     v.inventoryStatus === 'low_stock' ||
     v.inventoryStatus === 'out_of_stock'

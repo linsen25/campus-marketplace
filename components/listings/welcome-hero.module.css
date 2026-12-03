@@ -56,11 +56,15 @@
   align-items: flex-start;
   justify-content: center;
   text-align: left;
+  min-width: 0;
+  width: 100%;
+  container-type: inline-size;
   pointer-events: none;
 }
 .copy h1 {
   color: #fff;
-  font-size: clamp(48px, 6vw, 88px);
+  font-size: clamp(20px, 4.1vw, 76px);
+  font-size: min(76px, 8.3cqi);
   font-weight: 700;
   line-height: 1.05;
   letter-spacing: -0.045em;
@@ -84,7 +88,6 @@
   display: flex;
   flex-direction: column;
   gap: 0.16em;
-  font-size: clamp(42px, 6vw, 88px);
 }
 .subtitle {
   position: relative;
@@ -186,3 +189,23 @@
   width: min(420px, calc(100% - 24px));
   pointer-events: auto;
 }
+
+/* Each phrase is one row, including MaskedHeading's measurement layer.
+   Match both animated rows and the initial plain-text fallback to the copy width. */
+.headline > span,
+.headline .maskedLine,
+.headline .maskedLine :global(.masked-heading__measure) {
+  font-size: inherit !important;
+  white-space: nowrap;
+  text-wrap: nowrap;
+}
+
+/* Keep the original navigation and hero composition. Reserve the new icon's width. */
+@media (max-width: 767px) {
+  .actions { display: flex; gap: 8px; min-width: 0; flex-shrink: 0; }
+  .brand { min-width: 0; gap: 6px; }
+  .brand > span:last-child { overflow-wrap: normal; }
+  .actions :global(.shining-button) { width: auto; flex-shrink: 0; }
+  .actions :global(.shining-button__body) { padding: 12px 14px; gap: 8px; }
+}
+@media (max-width: 359px) { .brand { font-size: 12px; } .actions { gap: 5px; } .actions :global(.shining-button__body) { padding-inline: 10px; gap: 5px; } }

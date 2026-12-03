@@ -9,10 +9,8 @@ import { heroParallaxDemoProducts } from '@/lib/fixtures/hero-parallax-demo-prod
 
 import { HomepageFooter } from './homepage-footer'
 import { HomepageListingDemo } from './homepage-listing-demo'
-import {
-  HomepageTransactionDemo,
-  HomepageStudentSelling,
-} from './homepage-marketplace-story'
+import { HomepageTransactionDemo } from './homepage-marketplace-story'
+import { WelcomeVision, WelcomeTrust } from './welcome-community'
 import styles from './homepage-scene.module.css'
 import { HomepageShopDemo } from './homepage-shop-demo'
 import { useHomeReducedMotion } from './use-home-reduced-motion'
@@ -45,6 +43,11 @@ export function HomepageScene() {
   const { openAuth } = useAuthModal()
   const join = () => openAuth({ mode: 'signup', intent: 'join' })
   const [ticketReset, setTicketReset] = useState(0)
+  const [shopDiscovery, setShopDiscovery] = useState(0)
+  const exploreShop = () => {
+    setShopDiscovery(value => value + 1)
+    document.getElementById('welcome-transaction')?.scrollIntoView({ block: 'start' })
+  }
   const joinTicket = () =>
     openAuth({
       mode: 'signup',
@@ -187,9 +190,10 @@ export function HomepageScene() {
         />
       </HeroParallax>
       <HomepageListingDemo />
-      <HomepageShopDemo />
-      <HomepageTransactionDemo />
-      <HomepageStudentSelling />
+      <HomepageShopDemo onExploreShop={exploreShop} />
+      <HomepageTransactionDemo shopDiscovery={shopDiscovery} />
+      <WelcomeVision />
+      <WelcomeTrust />
       <HomepageFooter />
     </div>
   )

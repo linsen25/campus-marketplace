@@ -1,3 +1,4 @@
+import type { ProductDestination } from '@/lib/product-destination'
 import { validateListingImage } from '@/lib/listing-images'
 import { listingConditions } from '@/lib/listing-metadata'
 import { validateListingInput } from '@/lib/listing-validation'
@@ -18,6 +19,9 @@ export type ListingFields = {
   subcategory: string
   condition: string
   estimatedDeliveryFee: string
+  preferredDeliveryMethod: '' | 'courier' | 'seller_delivery'
+  preferredDestination: ProductDestination | null
+  deliveryDestinationQuery: string
   preferredPaymentMode: ListingPaymentMode
   preferredFulfillment: 'DELIVERY' | 'ON_CAMPUS'
   meetingArea: MeetingArea
@@ -40,6 +44,9 @@ export function initialListingFields(
     estimatedDeliveryFee: `${Math.floor(estimate / 100)}.${String(
       estimate % 100
     ).padStart(2, '0')}`,
+    preferredDeliveryMethod: listing?.preferredDeliveryMethod ?? '',
+    preferredDestination: listing?.preferredDestination ?? null,
+    deliveryDestinationQuery: listing?.preferredDestination ? `${listing.preferredDestination.streetNumber} ${listing.preferredDestination.streetName}` : '',
     preferredPaymentMode: listing?.preferredPaymentMode ?? 'uu_pay',
     preferredFulfillment: listing?.preferredFulfillment ?? 'ON_CAMPUS',
     meetingArea: listing?.meetingArea ?? 'ON_CAMPUS',
@@ -83,6 +90,7 @@ export function validateBuilder(
     throw new Error(
       'Enter a non-negative estimated delivery fee with up to two decimal places.'
     )
+  if (fields.preferredFulfillment === 'DELIVERY' && (fields.deliveryDestinationQuery ?? '').trim() && !fields.preferredDestination) throw new Error('Choose a suggested Google Destination or clear the field.')
   return validateListingInput({
     ...fields,
     ...(listing?.pickupArea ? { pickupArea: listing.pickupArea } : {}),
@@ -94,5 +102,5 @@ export function validateBuilder(
       listing?.expectedImageCount ??
       (listing ? listing.photoUrls.length : files.length),
     condition: fields.condition as ListingCondition,
-  })
+  }, listing)
 }

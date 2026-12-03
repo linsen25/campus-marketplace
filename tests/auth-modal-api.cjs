@@ -54,6 +54,7 @@ async function main() {
     user,
   }
   let failure = null
+  let storedLoginPassword = null
   let passwordFailure = null
   let pendingProofFailure = false
   let resumableResult = true
@@ -126,6 +127,8 @@ async function main() {
     }
     if (pathname.endsWith('/resend') || pathname.endsWith('/recover'))
       return json({})
+    if (pathname.endsWith('/token') && storedLoginPassword !== null && input.password !== storedLoginPassword)
+      return json({ code: 'invalid_credentials', msg: 'Invalid login credentials' }, 400)
     if (pathname.endsWith('/token') || pathname.endsWith('/verify'))
       return json(session)
     if (pathname.endsWith('/user')) return json(user)
@@ -176,7 +179,7 @@ async function main() {
   const { passwordRules, validSignupPassword } = load('lib/auth-password.ts')
   assert.deepEqual(
     passwordRules.map((r) => r.label),
-    ['8+ characters', '1 uppercase letter', '1 number', '1 symbol']
+    ['8+ characters, no spaces', '1 uppercase letter', '1 number', '1 symbol']
   )
   assert(validSignupPassword('PASSWORD1!')) // Lowercase is not an invented rule.
   assert(validSignupPassword('11111111A!'))
@@ -226,7 +229,7 @@ async function main() {
     0
   )
   assert.equal(calls.at(-1).input.password, input.password)
-  for (const password of ['11111111A!', ' Abcdefg1! ']) {
+  for (const password of ['11111111A!', 'Abcdefg1?']) {
     assert.equal(
       (await request('signup-code', { ...input, password })).statusCode,
       200
@@ -236,6 +239,13 @@ async function main() {
       password,
       'SDK receives password unchanged'
     )
+  }
+  // The existing no-whitespace policy must reject these before any provider call.
+  for (const password of [' Abcdefg1! ', 'Abcd efg1!', 'Abcd\tefg1!', 'Abcd\u3000efg1!']) {
+    assert.equal(validSignupPassword(password), false)
+    const before = calls.length
+    assert.equal((await request('signup-code', { ...input, password })).statusCode, 400)
+    assert.equal(calls.length, before, 'Whitespace rejection must not reach Supabase')
   }
   const { pending_signup_ticket: pendingTicket, ...signupMetadata } =
     calls.at(-1).input.data
@@ -437,7 +447,7 @@ async function main() {
     (
       await request('verify-signup', {
         ...input,
-        password: 'Changed2!',
+        password: 'Changed2！',
         updateSignupPassword: true,
       })
     ).statusCode,
@@ -539,6 +549,24 @@ async function main() {
     'OTP response cookies authenticate the existing success-session refresh'
   )
   assert.equal((await request('sign-in', input)).statusCode, 200)
+  for (const [stored, entered] of [['Password1！', 'Password1!'], ['Password1!', 'Password1！']]) {
+    storedLoginPassword = stored
+    const start = calls.length
+    assert.equal((await request('sign-in', { ...input, password: entered })).statusCode, 200)
+    assert.deepEqual(calls.slice(start).filter(c => c.pathname.endsWith('/token')).map(c => c.input.password), [entered, stored])
+  }
+  storedLoginPassword = null
+  for (const [status, code, count] of [[400, 'invalid_credentials', 2], [429, 'over_request_rate_limit', 1], [400, 'email_not_confirmed', 1]]) {
+    failure = { status, body: { code, msg: 'Mock provider failure' } }
+    const before = calls.length
+    const result = await request('sign-in', input)
+    assert.equal(result.statusCode, status === 429 ? 429 : 400)
+    assert.equal(calls.slice(before).filter(c => c.pathname.endsWith('/token')).length, count)
+  }
+  failure = null
+  const startCanonical = calls.length
+  assert.equal((await request('signup-code', {...input, password: 'Password1！'})).statusCode, 200)
+  assert.equal(calls.slice(startCanonical).find(c => c.pathname.endsWith('/signup')).input.password, 'Password1!')
   const beforeLegacy = calls.length
   assert.equal((await request('email', { email: user.email })).statusCode, 200)
   assert.equal(
@@ -563,7 +591,7 @@ async function main() {
   )
   assert.equal((await request('recover', input)).statusCode, 200)
   const beforeRecovery = calls.length
-  assert.equal((await request('reset-password', input)).statusCode, 200)
+  assert.equal((await request('reset-password', {...input, password: 'Password1！'})).statusCode, 200)
   assert(
     calls
       .slice(beforeRecovery)

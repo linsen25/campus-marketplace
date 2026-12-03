@@ -1,7 +1,9 @@
+import { displayDeliveryDate } from '@/lib/offer-delivery-dates'
 import { ArrowLeft, Check, Copy, Star } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import ShiningButton from '@/components/animata/button/shining-button'
+import { Skeleton } from '@/components/ui/skeleton'
 import { ListingMedia } from '@/components/listings/listing-media'
 import { offerAmount } from '@/lib/offer-amount'
 import { getOrderReviews } from '@/lib/reviews-api'
@@ -266,7 +268,7 @@ function ReviewActions({
               )}
             </>
           )}
-          {saved?.orderId === order.id && saved.reviews.length > 0 && (
+          {!reviewed && saved?.orderId === order.id && saved.reviews.length > 0 && (
             <ShiningButton
               variant={order.listingProvenance?.channel === 'shop' ? 'green' : 'purple'}
               desktopAppearance
@@ -277,8 +279,8 @@ function ReviewActions({
               View Review
             </ShiningButton>
           )}
-          {loadingReviews && hasReviewed && (
-            <p className={styles.muted}>Loading your review...</p>
+          {loadingReviews && hasReviewed && !reviewed && (
+            <Skeleton role="status" aria-label="Loading your review" style={{width: 120, height: 20}} />
           )}
           {!eligible && !reviewed && state && (
             <p className={styles.muted}>
@@ -310,7 +312,7 @@ function ReviewActions({
           }}
         />
       )}
-      {viewingReviews && saved?.orderId === order.id && (
+      {!reviewed && viewingReviews && saved?.orderId === order.id && (
         <ReviewViewer
           orderId={order.id}
           reviews={saved.reviews}
@@ -645,6 +647,10 @@ export function OrderHistoryDetail({
                 <>
                   <dt>Delivery method</dt>
                   <dd>{terms.deliveryMethod.replaceAll('_', ' ')}</dd>
+                  <dt>Dispatch date</dt>
+                  <dd>{displayDeliveryDate(terms.dispatchDate)}</dd>
+                  <dt>Estimated arrival date</dt>
+                  <dd>{displayDeliveryDate(terms.estimatedArrivalDate)}</dd>
                   <dt>Delivery area</dt>
                   <dd>
                     {terms.deliveryArea

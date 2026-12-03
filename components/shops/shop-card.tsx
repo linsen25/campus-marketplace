@@ -1,3 +1,4 @@
+import { ContentReadError } from '@/components/listings/content-state-error'
 import { ArrowRight } from 'lucide-react'
 import { useRouter } from 'next/router'
 import { useState } from 'react'
@@ -29,12 +30,7 @@ export function ShopCard({
       favoriteDisabled={favorite.disabled}
       favoriteError={
         favorite.error ? (
-          <p role="alert">
-            {favorite.error}{' '}
-            <button type="button" onClick={() => favorite.retry()}>
-              Retry
-            </button>
-          </p>
+          <ContentReadError compact title="Favorite status unavailable" message={favorite.error} variant="green" onRetry={favorite.retry} />
         ) : undefined
       }
       shop={{

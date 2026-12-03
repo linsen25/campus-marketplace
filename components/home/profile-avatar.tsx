@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import actionStyles from '@/components/animata/button/action-button-sizing.module.css'
 import ShiningButton from '@/components/animata/button/shining-button'
-import { DialogActions } from '@/components/ui/dialog-actions'
+import { DialogCloseButton } from '@/components/ui/dialog-close-button'
 import { FadingDialog } from '@/components/ui/fading-dialog'
 import { UserAvatar } from '@/components/ui/user-avatar'
 import { FileDrop } from '@/components/velora/file-drop'
@@ -30,10 +30,12 @@ export function ProfileAvatar({
 
 export function AvatarDialog({
   username,
+  image,
   onClose,
   onSave,
 }: {
   username: string
+  image?: string
   onClose: () => void
   onSave: (file: File) => Promise<void> | void
 }) {
@@ -43,6 +45,7 @@ export function AvatarDialog({
   const [ready, setReady] = useState(false)
   const [saving, setSaving] = useState(false)
   const mounted = useRef(true)
+  const submitting = useRef(false)
   useEffect(() => {
     mounted.current = true
     return () => {
@@ -50,12 +53,18 @@ export function AvatarDialog({
     }
   }, [])
   useEffect(() => {
-    if (!file) return undefined
+    if (!file) {
+      setPreview(undefined)
+      setReady(false)
+      return undefined
+    }
     const url = URL.createObjectURL(file)
     const probe = new Image()
     probe.onload = () => setReady(true)
-    probe.onerror = () =>
+    probe.onerror = () => {
+      setReady(false)
       setError('This image could not be opened. Select another image.')
+    }
     probe.src = url
     setPreview(url)
     return () => {
@@ -67,96 +76,90 @@ export function AvatarDialog({
 
   return (
     <FadingDialog
-      className={`${styles.dialog} ${actionStyles.contract}`}
+      className={`${styles.dialog} ${actionStyles.contract} ${styles.identityDialog}`}
       aria-labelledby="profile-avatar-title"
-      onRequestClose={onClose}
+      onRequestClose={() => { if (!submitting.current) onClose() }}
     >
-      <h3 id="profile-avatar-title">Set avatar</h3>
-      <div className={styles.avatarUpload}>
-        <FileDrop
-          inputId="profile-avatar-file"
-          inputLabel="Avatar image"
-          accept="image/jpeg,image/png,image/webp"
-          multiple={false}
-          showFiles={false}
-          files={file ? [file] : []}
-          onFiles={(files) => {
-            if (saving) return
-            if (
-              files.length !== 1 ||
-              !profileAvatarRules.mimeTypes.includes(files[0].type) ||
-              files[0].size <= 0 ||
-              files[0].size > profileAvatarRules.maxBytes
-            ) {
-              setError('Choose a JPEG, PNG, or WebP image up to 3 MB.')
-              return
-            }
-            setError('')
-            setReady(false)
-            setFile(files[0])
-          }}
-        >
-          {preview && (
-            <div className={styles.avatarSelection}>
-              <ProfileAvatar
-                username={username}
-                image={preview}
-                preview={true}
-              />
-              <span>{file?.name}</span>
-            </div>
-          )}
-        </FileDrop>
+      <div className={styles.identityDialogHeader}>
+        <h3 id="profile-avatar-title">Edit Avatar</h3>
+        <DialogCloseButton disabled={saving} onClick={onClose} />
       </div>
+      <p className={styles.caption}>Choose how you appear to other users on UU.</p>
+      <div className={styles.avatarEditorGrid}>
+        <div className={styles.avatarEditorColumn}>
+          <span className={styles.fieldLabel}>Upload photo</span>
+          <FileDrop
+            inputId="profile-avatar-file"
+            inputLabel="Avatar image"
+            accept="image/jpeg,image/png,image/webp"
+            multiple={false}
+            showFiles={false}
+            disabled={saving}
+            prompt="Drag & drop your image, or click to browse"
+            files={file ? [file] : []}
+            onFiles={(files) => {
+              if (submitting.current) return
+              if (
+                files.length !== 1 ||
+                !profileAvatarRules.mimeTypes.includes(files[0].type) ||
+                files[0].size <= 0 ||
+                files[0].size > profileAvatarRules.maxBytes
+              ) {
+                setFile(null)
+                setPreview(undefined)
+                setReady(false)
+                setError('Choose a JPEG, PNG, or WebP image up to 3 MB.')
+                return
+              }
+              setError('')
+              setReady(false)
+              setFile(files[0])
+            }}
+          />
+        </div>
+        <div className={styles.avatarEditorColumn}>
+          <span className={styles.fieldLabel}>Avatar preview</span>
+          <div className={styles.avatarEditorPreview}>
+            <ProfileAvatar username={username} image={ready ? preview : image} preview={true} />
+          </div>
+          {file && <span className={styles.avatarFilename}>{file.name}</span>}
+        </div>
+      </div>
+      <p className={styles.caption}>JPEG, PNG or WebP · Max. 3 MB</p>
+      <p className={styles.notice}>Your avatar is used on your personal profile, listings and conversations.</p>
       {error && (
         <p className={styles.error} role="alert">
           {error}
         </p>
       )}
-      <DialogActions>
-        <span>
-          <ShiningButton
-            variant="red"
-            size="compact"
-            showArrow={false}
-            disabled={saving}
-            onClick={onClose}
-          >
-            Cancel
-          </ShiningButton>
-        </span>
-        <span>
-          <ShiningButton
-            variant="green"
-            size="compact"
-            showArrow={false}
-            disabled={!file || !ready || saving}
-            loading={saving}
-            onClick={() => {
-              if (!file) return
-              setSaving(true)
-              setError('')
-              void Promise.resolve(onSave(file))
-                .then(() => {
-                  if (mounted.current) onClose()
-                })
-                .catch((reason) => {
-                  if (mounted.current)
-                    setError(
-                      reason instanceof Error
-                        ? reason.message
-                        : 'Unable to save your avatar. Please retry.'
-                    )
-                })
-                .finally(() => {
-                  if (mounted.current) setSaving(false)
-                })
-            }}
-          >
-            {saving ? 'Saving...' : 'Save'}
-          </ShiningButton>
-        </span>
-      </DialogActions>
+      <div className={styles.identitySave}>
+        <ShiningButton
+          variant="purple"
+          widthMode="full"
+          disabled={!file || !ready || saving}
+          loading={saving}
+          onClick={() => {
+            if (!file || !ready || submitting.current) return
+            submitting.current = true
+            setSaving(true)
+            setError('')
+            void Promise.resolve().then(() => onSave(file))
+              .then(() => {
+                if (mounted.current) onClose()
+              })
+              .catch((reason) => {
+                if (mounted.current)
+                  setError(reason instanceof Error ? reason.message : 'Unable to save your avatar. Please retry.')
+              })
+              .finally(() => {
+                submitting.current = false
+                if (mounted.current) setSaving(false)
+              })
+          }}
+        >
+          {saving ? 'Saving...' : 'Save Avatar'}
+        </ShiningButton>
+      </div>
     </FadingDialog>
   )
 }

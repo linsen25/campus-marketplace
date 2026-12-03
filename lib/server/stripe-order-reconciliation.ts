@@ -97,7 +97,16 @@ function observation(
     currency: intent.currency,
     customer: providerId(intent.customer),
     paymentMethod: providerId(intent.payment_method),
-    sellerAccount: providerId(intent.on_behalf_of),
+    // Only the new platform-charge contract can supply seller evidence.
+    // Null deliberately reaches the existing SQL binding-mismatch check.
+    sellerAccount:
+      intent.on_behalf_of === null &&
+      intent.transfer_data === null &&
+      intent.application_fee_amount === null &&
+      intent.metadata.uu_funds_flow === 'platform_charge_separate_transfer_v1' &&
+      /^acct_[A-Za-z0-9]+$/.test(intent.metadata.uu_seller_account || '')
+        ? intent.metadata.uu_seller_account
+        : null,
     transferGroup: intent.transfer_group,
     orderId: intent.metadata.uu_order || null,
     metadataAttempt: intent.metadata.uu_attempt || null,

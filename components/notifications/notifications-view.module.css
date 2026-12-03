@@ -85,7 +85,7 @@
 }
 
 .toolbar {
-  --market-control-height: 44px;
+  --market-control-height: 48px;
 }
 
 .batchActions,
@@ -128,10 +128,27 @@
 }
 
 .checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  box-sizing: border-box;
   width: 16px;
   height: 16px;
-  accent-color: #9375c4;
+  border: 1px solid #bfb1cd;
+  border-radius: 50%;
+  background-color: transparent;
   margin: 0;
+  cursor: pointer;
+}
+.checkbox:checked {
+  border-color: #7c3aed;
+  background: #7c3aed url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8l3 3 5-6' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px 14px no-repeat;
+}
+.checkbox:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+@media (forced-colors: active) {
+  .checkbox { appearance: auto; -webkit-appearance: auto; }
 }
 
 .selectionLabels {
@@ -338,72 +355,66 @@
 .row:hover {
   background: #2b2335;
 }
+.dateGroup { margin-bottom: 18px; }
+.groupHeading { margin: 0 0 8px 2px; color: #bfb1cd; font-size: 12px; font-weight: 600; line-height: 20px; }
+.dateGroup .list { margin-bottom: 0; }
 .rowOpen {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 18px;
-  gap: 5px 16px;
+  grid-template-columns: 40px minmax(0, 1fr) auto 18px;
+  align-items: center;
+  gap: 12px;
   width: 100%;
   min-width: 0;
-  padding: 14px 16px;
+  padding: 12px 16px;
   background: transparent;
   color: inherit;
   text-align: left;
   cursor: pointer;
   border: 0;
 }
-.rowOpen .category {
-  grid-column: 1;
-  grid-row: 1;
-  font-size: 10px;
-  letter-spacing: 0.04em;
+.category {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  flex-shrink: 0;
 }
-.summary {
-  grid-column: 1;
-  grid-row: 2;
-  min-width: 0;
-  font-size: 14px;
-  line-height: 21px;
-  font-weight: 500;
-  overflow-wrap: anywhere;
-  white-space: normal;
-}
-.listing {
-  color: #4ade80;
-}
-.bodySummary {
-  grid-column: 1;
-  grid-row: 3;
-  color: #bfb1cd;
-  font-size: 13px;
-  line-height: 20px;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+.category.message { color: #c4a5fa; background: #35234e; }
+.category.offer, .category.listing { color: #4ade80; background: #183b29; }
+.category.order { color: #60a5fa; background: #20334b; }
+.category.system { color: #d4d4d4; background: #35303e; }
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
   overflow: hidden;
-  overflow-wrap: anywhere;
-}
-.rowOpen time {
-  grid-column: 2;
-  grid-row: 1;
-  align-self: center;
-  color: #a99bb7;
-  font-size: 11px;
+  clip: rect(0, 0, 0, 0);
   white-space: nowrap;
 }
-.chevron {
-  grid-column: 3;
-  grid-row: 1 / span 3;
-  align-self: center;
+.rowText { display: grid; gap: 2px; min-width: 0; }
+.summary {
+  min-width: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.bodySummary, .rowPath {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: #bfb1cd;
+  font-size: 13px;
+  line-height: 18px;
 }
-.list[data-selection] .rowOpen .category {
-  grid-column: 1;
-  grid-row: 1;
-}
-.list[data-selection] .rowOpen .summary {
-  grid-column: 1;
-  grid-row: 2;
-}
+.rowPath { font-size: 12px; color: #a99bb7; }
+.rowMeta { align-self: center; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.rowOpen time { color: #bfb1cd; font-size: 11px; white-space: nowrap; }
+.unreadDot { width: 8px; height: 8px; flex: 0 0 8px; background: #ce354d; border-radius: 50%; }
+.unreadDot[data-read] { visibility: hidden; }
+.chevron { color: #bfb1cd; }
 .list[data-selection] .checkbox {
   grid-column: 1;
   grid-row: 1;
@@ -561,18 +572,14 @@
 }
 @media (max-width: 639px) {
   .rowOpen {
-    gap: 7px 8px;
-    padding: 14px;
+    grid-template-columns: 36px minmax(0, 1fr) auto 14px;
+    gap: 8px;
+    padding: 10px 12px;
   }
-  .rowOpen time {
-    grid-column: 1;
-    grid-row: 4;
-    margin-top: 3px;
-  }
-  .chevron {
-    grid-column: 3;
-    grid-row: 4;
-  }
+  .rowOpen .category { width: 36px; height: 36px; }
+  .chevron { width: 14px; }
+  .list[data-selection] .row { grid-template-columns: 26px minmax(0, 1fr); }
+  .list[data-selection] .checkbox { margin-left: 8px; }
   .report {
     width: min(420px, calc(100vw - 32px));
   }
@@ -600,3 +607,44 @@
 @media (prefers-reduced-motion: reduce) { .selectionChevron { transition: none; } }
 
 .selectMode.selectMode, .selectMode.selectMode:hover:not(:disabled) { background: #fff; color: #18181b; border-color: transparent; }
+
+/* Notification detail is a read-only light report, not a second navigation surface. */
+.report { background: #fff; color: #18181b; border-color: #e5e7eb; }
+.report .message { color: #7c3aed; }
+.report .order { color: #2563eb; }
+.report .system, .report .listing { color: #52525b; }
+.reportHeader button:hover { background: #7c3aed; color: #fff; }
+.reportContent > p { color: #3f3f46; }
+.reportContent > span { color: #71717a; }
+.report dt, .received > svg { color: #71717a; }
+.report dd { color: #18181b; }
+.received, .destinationPath { background: #f5f5f6; }
+.destinationPath { display: grid; gap: 4px; padding: 12px; border-radius: 12px; }
+.destinationPath span { color: #71717a; font-size: 12px; }
+.destinationPath p { margin: 0; color: #52525b; overflow-wrap: anywhere; }
+.reportActions { border-top-color: #e5e7eb; }
+.reportActions > :global(.shining-button) { width: 100%; border-radius: 999px; border-color: transparent; }
+
+/* Compact light detail, using the existing native FadingDialog and ShiningButton. */
+.reportHeader { padding-top: 20px; align-items: flex-start; }
+.reportHeader .category { width: 48px; height: 48px; border-radius: 12px; }
+.reportHeader .category.message { background: #ede9fe; color: #7c3aed; }
+.reportHeader .category.offer, .reportHeader .category.listing { background: #d1f2d5; color: #008c19; }
+.reportHeader .category.order { background: #dbeafe; color: #2563eb; }
+.reportHeader .category.system { background: #f0f0f2; color: #52525b; }
+.reportHeader button { flex-shrink: 0; width: 36px; height: 36px; color: #52525b; }
+.reportHeader button:hover { background: #7c3aed; color: #fff; }
+.report.report .reportHeader button:focus { outline: none; }
+.report.report .reportHeader button:focus-visible { outline: none; background: #ede9fe; color: #6d28d9; }
+.report h3 { margin-top: 16px; font-size: 22px; line-height: 28px; letter-spacing: normal; }
+.reportActions > :global(.shining-button) { min-height: 48px; }
+
+/* Keep the inbox's primary toolbar aligned; the selected batch actions remain separate. */
+.statusTabs { height: 48px; min-height: 48px; flex: 0 1 248px; }
+.toolbarRight { flex-wrap: wrap; justify-content: flex-end; }
+.toolbarRight > :global(.shining-button) { height: 48px; min-height: 48px; flex-shrink: 0; }
+.toolbarRight > :global(.shining-button) :global(.shining-button__body) { box-sizing: border-box; height: 48px; min-height: 48px; padding: 0 16px; font-size: 13px; }
+@media (max-width: 639px) {
+  .toolbarRight { margin-left: 0; justify-content: flex-start; }
+  .rowMeta { gap: 5px; }
+}

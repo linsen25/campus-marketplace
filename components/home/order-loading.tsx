@@ -1,3 +1,4 @@
+import { ContentReadError } from '@/components/listings/content-state-error'
 import { Skeleton } from '@/components/ui/skeleton'
 
 import styles from './order-detail-preview.module.css'
@@ -68,11 +69,6 @@ export function OrderLoadError({
   onRetry: () => void
 }) {
   return (
-    <div className={styles.loadingCard} role="alert">
-      <p>{message}</p>
-      <button type="button" className={styles.secondary} onClick={onRetry}>
-        Retry
-      </button>
-    </div>
+    <ContentReadError title="Unable to load order" message={message} onRetry={onRetry} />
   )
 }

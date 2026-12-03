@@ -1,4 +1,4 @@
-﻿import { motion } from 'framer-motion'
+﻿import { m } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
@@ -127,7 +127,7 @@ export function WithdrawContext({
         {children}
       </div>
       {open && (
-        <motion.div
+        <m.div
           ref={panel}
           {...{ popover: 'manual' }}
           initial={{ opacity: 0 }}
@@ -165,7 +165,7 @@ export function WithdrawContext({
           >
             {pending ? 'Withdrawing…' : 'Withdraw'}
           </button>
-        </motion.div>
+        </m.div>
       )}
     </>
   )

@@ -28,6 +28,7 @@ export function ListingCreationSheet({
   if (listing) heading = mode === 'resale' ? 'Edit Resale' : 'Edit Product'
   else if (mode === 'shop') heading = 'Add Shop Product'
   const guard = useRef<ListingLeaveGuard | null>(null)
+  const closeMenuHost = useRef<HTMLDivElement>(null)
   const setGuard = useCallback(
     (value: ListingLeaveGuard | null) => {
       guard.current = value
@@ -36,7 +37,7 @@ export function ListingCreationSheet({
     [onGuardChange]
   )
   const close = () => {
-    if (guard.current) guard.current(onClose)
+    if (guard.current) guard.current(onClose, !listing)
     else onClose()
   }
   return (
@@ -57,18 +58,20 @@ export function ListingCreationSheet({
             <Store
               size={26}
               aria-hidden="true"
-              style={{ color: '#65f56d', flexShrink: 0 }}
+              style={{ color: 'var(--creation-ink)', flexShrink: 0 }}
             />
             <span>
-              Add <span style={{ color: '#65f56d' }}>Shop Product</span>
+              Add <span style={{ color: 'var(--creation-ink)' }}>Shop Product</span>
             </span>
           </h2>
         ) : (
           <h2>{heading}</h2>
         )}
-        <button type="button" aria-label={`Close ${heading}`} onClick={close}>
-          <X size={21} aria-hidden={true} />
-        </button>
+        <div ref={closeMenuHost} className={styles.closeAnchor}>
+          <button type="button" aria-label={`Close ${heading}`} onClick={close}>
+            <X size={21} aria-hidden={true} />
+          </button>
+        </div>
       </header>
       <div className={styles.body} data-listing-creation-scroll={true}>
         <ListingForm
@@ -80,6 +83,7 @@ export function ListingCreationSheet({
           onCancel={close}
           onSaved={onSaved}
           onGuardChange={setGuard}
+          closeMenuHost={closeMenuHost}
         />
       </div>
     </FadingDialog>

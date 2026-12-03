@@ -1,3 +1,5 @@
+import type { VerifiedDeliveryAddress } from '@/lib/delivery-destination'
+
 /** Provider content is transient; this reference contains no raw response or coordinates. */
 export type MeetingPlaceReference = { provider: 'google'; placeId: string }
 /** Label is the final user-confirmed input text; provider metadata is auxiliary. */
@@ -14,4 +16,5 @@ export type PlaceDetails = {
   placeId: string
   displayName: string
   formattedAddress: string
+  deliveryAddress?: VerifiedDeliveryAddress
 }

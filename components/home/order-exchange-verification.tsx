@@ -1,3 +1,4 @@
+import { LoadingLine } from '@/components/ui/data-loading-skeletons'
 import { ShieldAlert } from 'lucide-react'
 import { useRef, useState } from 'react'
 
@@ -116,7 +117,7 @@ export function OrderExchangeVerification({
     <section className={styles.exchangeVerification} aria-label="Exchange Verification"
       data-verification-waiting={paymentPending || (role === 'seller' && !ready) ? true : undefined}>
       {!paymentPending && <h4>Exchange Verification</h4>}
-      {!data && <p role="status">Loading server-issued handoff availability…</p>}
+      {!data && !flow.error && <LoadingLine label="Loading server-issued handoff availability" width="100%" height={24} />}
       {flow.error && <p role="alert">{flow.error}</p>}
       {!paymentPending && (role === 'buyer' ? (
         <div className={styles.exchangeVerificationLive}>

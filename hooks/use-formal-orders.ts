@@ -108,10 +108,16 @@ export function useFormalOrders(workspace: 'purchases' | 'sales') {
       window.removeEventListener('focus', update)
     }
   }, [userId, workspace, refresh, sessionRefresh])
+  const retry = () => {
+    if (session.error) return sessionRefresh().catch(() => {})
+    if (!data && userId) setError('')
+    return refresh()
+  }
   return {
     data,
     error: session.error || error,
     refresh,
+    retry,
     refreshOrder,
     applyOrder,
     offset,

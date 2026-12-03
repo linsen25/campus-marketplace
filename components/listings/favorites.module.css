@@ -12,3 +12,11 @@
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
+
+/* Reuse Shop Favorites control styles; this page has no Shops/Products tabs. */
+.resaleToolbar { margin-bottom: 16px; }
+@media (max-width: 1023px) {
+  .resaleToolbar { display: flex; flex-wrap: wrap; }
+  .resaleToolbar > :first-child { flex: 1 1 100%; }
+  .resaleToolbar > :last-child { margin-left: auto; }
+}

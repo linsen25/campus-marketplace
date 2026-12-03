@@ -157,7 +157,7 @@ async function main() {
           ).length,
           overflow: document.documentElement.scrollWidth > innerWidth,
         }))
-      assert.equal(geometry.columns, width >= 1024 ? 5 : width >= 640 ? 3 : 2)
+      assert.equal(geometry.columns, width >= 1440 ? 6 : width >= 1280 ? 5 : width >= 1024 ? 4 : width >= 640 ? 3 : 2)
       assert(!geometry.overflow)
       await page.getByRole('button', { name: 'Filter', exact: true }).click()
       await page.getByRole('button', { name: 'Confirm', exact: true }).waitFor()

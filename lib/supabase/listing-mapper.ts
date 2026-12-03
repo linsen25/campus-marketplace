@@ -1,3 +1,4 @@
+import { productDeliveryArea } from '@/lib/product-destination'
 import { listingImageUrl } from '@/lib/listing-media'
 import type { Listing, ListingPaymentMode } from '@/types/listing'
 
@@ -14,6 +15,8 @@ export type ListingRow = {
   condition: Listing['condition'] | null
   pickup_area: string | null
   estimated_delivery_fee_cents?: number | null
+  preferred_delivery_method?: Listing['preferredDeliveryMethod']
+  preferred_delivery_area?: unknown
   preferred_payment_mode?: ListingPaymentMode
   preferred_fulfillment?: 'DELIVERY' | 'ON_CAMPUS'
   meeting_area?: 'ON_CAMPUS' | 'OTHER' | null
@@ -56,6 +59,8 @@ export function mapListing(
     ...(row.condition ? { condition: row.condition } : {}),
     ...(row.pickup_area ? { pickupArea: row.pickup_area } : {}),
     estimatedDeliveryFeeCents: row.estimated_delivery_fee_cents ?? 0,
+    preferredDeliveryMethod: row.preferred_delivery_method ?? null,
+    preferredDeliveryArea: productDeliveryArea(row.preferred_delivery_area),
     preferredPaymentMode: row.preferred_payment_mode ?? 'uu_pay',
     preferredFulfillment: row.preferred_fulfillment ?? 'ON_CAMPUS',
     meetingArea: row.meeting_area ?? null,

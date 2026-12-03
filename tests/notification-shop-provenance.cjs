@@ -6,7 +6,8 @@ const fs = require('node:fs'),
 let rows = [],
   queries = [],
   actor = 'buyer',
-  failure = null
+  failure = null,
+  includeContext = false
 const cid = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   oid = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
   missing = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
@@ -58,7 +59,7 @@ function load(file) {
           },
           from(table) {
             assert(
-              ['conversations', 'orders'].includes(table),
+              ['conversations', 'orders', 'profiles'].includes(table),
               'no live Shop/Listing/media/economics'
             )
             let columns
@@ -71,6 +72,9 @@ function load(file) {
                 queries.push({ table, columns, key, ids })
                 assert.equal(key, 'id')
                 assert.equal(new Set(ids).size, ids.length)
+                if (table === 'profiles') return {
+                  data: ids.map(id=>({id,display_name:id==='seller'?'Example Seller':'Example Buyer'})), error: failure,
+                }
                 return {
                   data: data[table]
                     .filter(
@@ -81,6 +85,7 @@ function load(file) {
                       id,
                       channel,
                       shopName,
+                      ...(includeContext ? { buyer_id:'buyer', seller_id:'seller', title:'Economics Notes' } : {}),
                     })),
                   error: failure,
                 }
@@ -89,7 +94,7 @@ function load(file) {
           },
         }),
       }
-    return name.startsWith('@/') ? load(name.slice(2) + '.ts') : require(name)
+    return name.startsWith('@/') ? load(name.slice(2) + '.ts') : name.startsWith('.') ? load(path.resolve(path.dirname(full), name + '.ts')) : require(name)
   }
   new Function(
     'require',
@@ -190,6 +195,17 @@ const item = (type, section, id) => ({
     p = await s.list(null, null)
     assert(p.notifications.every((n) => n.listingProvenance))
   }
+  includeContext = true
+  actor = 'buyer'
+  p = await s.list(null, null)
+  assert.equal(p.notifications[0].counterpartName,'Example Seller')
+  assert.equal(p.notifications[0].subjectTitle,'Economics Notes')
+  assert.equal(p.notifications[1].subjectTitle,'Economics Notes')
+  assert.equal(p.notifications[1].counterpartName,undefined)
+  actor = 'seller'
+  p = await s.list(null, null)
+  assert.equal(p.notifications[0].counterpartName,'Example Buyer')
+  includeContext = false
   actor = 'outsider'
   p = await s.list(null, null)
   assert.equal(p.notifications.length, 2)

@@ -71,6 +71,7 @@ export type DeliveryAddress = {
   street: string
   unit?: string
   recipient_name?: string
+  phone?: string
   instructions?: string
 }
 export type DeliveryCheckoutState = {

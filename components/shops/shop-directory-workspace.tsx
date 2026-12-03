@@ -1,3 +1,5 @@
+import { ContentReadError } from '@/components/listings/content-state-error'
+import { ShopCardLoadingGrid } from '@/components/ui/data-loading-skeletons'
 import {
   AnimatePresence,
   m,
@@ -15,6 +17,7 @@ import {
 import type { CSSProperties, MouseEvent, ReactNode } from 'react'
 
 import { MarketPagination } from '@/components/listings/market-pagination'
+import flow from '@/components/listings/market-feed-viewport.module.css'
 import card from '@/components/listings/welcome-demo-cards.module.css'
 import { usePublicShopRead } from '@/hooks/use-public-shop-read'
 import { listingLayoutTransition } from '@/lib/listing-layout-motion'
@@ -34,6 +37,18 @@ import styles from './shop-detail-demo.module.css'
 import discovery from './shop-discovery.module.css'
 import { ShopProducts } from './shop-products'
 import { useShopSectionScroll } from './use-shop-section-scroll'
+
+/** A desktop overview can page; resizing to PWA restores its original first-page preview. */
+function useResetOverviewPageOnMobile(expanded: boolean, reset: (page: number) => void) {
+  useEffect(() => {
+    if (expanded) return
+    const media = window.matchMedia('(max-width: 1023px)')
+    const sync = () => { if (media.matches) reset(1) }
+    sync()
+    media.addEventListener('change', sync)
+    return () => media.removeEventListener('change', sync)
+  }, [expanded, reset])
+}
 
 type View = 'detail' | 'list' | 'loading'
 function WorkspacePanel({
@@ -93,14 +108,20 @@ function DemoShopDirectoryWorkspace({
   const real = shops.length > 0
   const [expanded, setExpanded] = useState(false)
   const [shopPage, setShopPage] = useState(1)
+  const [overviewPage, setOverviewPage] = useState(1)
+  useResetOverviewPageOnMobile(expanded, setOverviewPage)
   const heading = useRef<HTMLHeadingElement>(null)
   const scrollToShops = useShopSectionScroll(heading)
   const shopCount = real ? publicResults.length : results.length
-  const pageCount = Math.max(1, Math.ceil(shopCount / 16))
-  const currentPage = Math.min(shopPage, pageCount)
-  const start = expanded ? (currentPage - 1) * 16 : 0
-  const end = expanded ? start + 16 : 8
-  useEffect(() => setShopPage(1), [query.sort, query.categories])
+  const directoryPageSize = expanded ? 16 : 8
+  const pageCount = Math.max(1, Math.ceil(shopCount / directoryPageSize))
+  const currentPage = Math.min(expanded ? shopPage : overviewPage, pageCount)
+  const start = (currentPage - 1) * directoryPageSize
+  const end = start + directoryPageSize
+  useEffect(() => {
+    setShopPage(1)
+    setOverviewPage(1)
+  }, [query.sort, query.categories])
   const [favorites, setFavorites] = useState<Record<string, boolean>>({})
   const job = useRef<{
     timers: Array<ReturnType<typeof setTimeout>>
@@ -308,14 +329,16 @@ function DemoShopDirectoryWorkspace({
                 </div>
               ))}
           </div>
-          {expanded && pageCount > 1 && (
+          {shopCount > 0 && (
             <MarketPagination
               page={currentPage}
               pageCount={pageCount}
               label="Shop pages"
-              className={discovery.sectionPagination}
+              className={`${discovery.sectionPagination} ${!expanded || pageCount === 1 ? flow.desktopOnlyPagination : ''}`}
               onChange={(page) => {
-                setShopPage(page)
+                if (page === currentPage) return
+                if (expanded) setShopPage(page)
+                else setOverviewPage(page)
                 scrollToShops()
               }}
               onReturnToTop={scrollToShops}
@@ -397,6 +420,7 @@ function PublicShopDirectoryWorkspace({
   const reduced = useReducedMotion()
   const [expanded, setExpanded] = useState(false)
   const [page, setPage] = useState(1)
+  useResetOverviewPageOnMobile(expanded, setPage)
   const heading = useRef<HTMLHeadingElement>(null)
   const scroll = useShopSectionScroll(heading)
   const filterKey = JSON.stringify(query)
@@ -410,7 +434,7 @@ function PublicShopDirectoryWorkspace({
   const result = usePublicShopRead(
     JSON.stringify(request),
     (signal) => readPublicShopDirectory(request, signal),
-    shops.length
+    page === 1 && !expanded && query.sort === 'newest' && !query.categories.length && shops.length
       ? { shops, page: 1, hasNextPage: false, refreshAfterMs: 30000 }
       : undefined
   )
@@ -464,14 +488,9 @@ function PublicShopDirectoryWorkspace({
               </>
             )}
           </button>
-          {result.loading && <p role="status">Loading Shops...</p>}
+          {result.loading && !result.data?.shops.length && <ShopCardLoadingGrid className={styles.allShopsGrid} label="Loading shops" />}
           {result.error && (
-            <p role="alert">
-              {result.error}{' '}
-              <button type="button" onClick={() => result.retry()}>
-                Retry
-              </button>
-            </p>
+            <ContentReadError title="Unable to load shops" message={result.error} variant="green" onRetry={result.retry} />
           )}
           {!result.loading && !result.error && !result.data?.shops.length && (
             <p className={styles.demoNote} role="status">
@@ -489,14 +508,15 @@ function PublicShopDirectoryWorkspace({
               </div>
             ))}
           </div>
-          {expanded && (page > 1 || result.data?.hasNextPage) && (
+          {!result.loading && !result.error && Boolean(result.data?.shops.length) && (
             <MarketPagination
               page={page}
               pageCount={page + (result.data?.hasNextPage ? 1 : 0)}
               unknownTotal={Boolean(result.data?.hasNextPage)}
               label="Shop pages"
-              className={discovery.sectionPagination}
+              className={`${discovery.sectionPagination} ${!expanded || (page === 1 && !result.data?.hasNextPage) ? flow.desktopOnlyPagination : ''}`}
               onChange={(value) => {
+                if (value === page) return
                 setPage(value)
                 scroll()
               }}

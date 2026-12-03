@@ -31,7 +31,7 @@ async function main() {
     user_metadata: {},
     aud: 'authenticated',
   }
-  let password = 'Original1!',
+  let password = 'Original1！',
     sequence = 0,
     mode = '',
     calls = [],
@@ -197,7 +197,7 @@ async function main() {
     request('change-password', body, cookie, headers, method)
   let cases = 0
   try {
-    const a = await login()
+    const a = await login('Original1!')
     await login()
     const originalToken = [...sessions.keys()][0],
       otherToken = [...sessions.keys()][1]
@@ -257,7 +257,7 @@ async function main() {
     }
     mode = ''
     calls = []
-    const success = await change(input(), a)
+    const success = await change({ ...input('Replacement2！'), currentPassword: 'Original1!', confirmation: 'Replacement2!' }, a)
     assert.deepEqual(success.body, {
       passwordUpdated: true,
       otherSessionsRevoked: true,
@@ -302,6 +302,7 @@ async function main() {
       'old password rejected'
     )
     await login('Replacement2!')
+    await login('Replacement2！')
     cases++
     // Every SDK-suppressed failure must remain a partial result, not success.
     for (const status of [401, 403, 404, 500]) {

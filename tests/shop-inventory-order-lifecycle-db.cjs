@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const net = require('node:net')
+const os = require('node:os')
 const path = require('node:path')
 const { spawn, spawnSync } = require('node:child_process')
 
@@ -34,7 +35,6 @@ function run(name, args, input) {
     windowsHide: true,
     timeout: 30000,
     maxBuffer: 4 * 1024 * 1024,
-    ...(name === 'pg_ctl' ? { stdio: 'ignore' } : {}),
   })
   assert.equal(result.status, 0, result.stderr || result.error?.message)
   return result.stdout || ''
@@ -52,10 +52,62 @@ async function freePort() {
   })
 }
 
+function waitForPostgres(port, child) {
+  return new Promise((resolve, reject) => {
+    let settled = false
+    let stderr = ''
+    const finish = (error) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timeout)
+      child.off('error', onError)
+      child.off('exit', onExit)
+      error ? reject(error) : resolve()
+    }
+    const tryConnect = () => {
+      const ready = spawnSync(
+        bin('pg_isready'),
+        ['-h', '127.0.0.1', '-p', String(port), '-d', 'postgres'],
+        { env, windowsHide: true }
+      )
+      if (ready.status === 0) return finish()
+      if (!settled) setTimeout(tryConnect, 50)
+    }
+    const onError = (error) => finish(error)
+    const onExit = (code) =>
+      finish(new Error(`postgres exited during startup (${code}): ${stderr}`))
+    const timeout = setTimeout(
+      () => finish(new Error(`postgres did not start: ${stderr}`)),
+      10000
+    )
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk.toString()
+    })
+    child.once('error', onError)
+    child.once('exit', onExit)
+    tryConnect()
+  })
+}
+
+async function stopPostgres(child) {
+  if (!child || child.exitCode !== null) return
+  await new Promise((resolve) => {
+    const timeout = setTimeout(resolve, 5000)
+    child.once('exit', () => {
+      clearTimeout(timeout)
+      resolve()
+    })
+    child.kill()
+  })
+}
+
 async function main() {
   const port = await freePort()
+  // The isolated cluster is runtime data, not a repository artifact. Keeping it
+  // under the OS temp root also avoids Windows EPERM failures in read-only or
+  // synchronized worktrees.
   const folder = fs.mkdtempSync(
-    path.resolve('tests/artifacts/shop-inventory-order-lifecycle-')
+    path.join(os.tmpdir(), 'uu-shop-inventory-order-lifecycle-')
   )
   const data = path.join(folder, 'data')
   const args = [
@@ -72,7 +124,7 @@ async function main() {
     '-d',
     'postgres',
   ]
-  let started = false
+  let postgres
   try {
     run('initdb', [
       '-D',
@@ -83,16 +135,15 @@ async function main() {
       '--no-locale',
       '--encoding=UTF8',
     ])
-    run('pg_ctl', [
+    postgres = spawn(bin('postgres'), [
       '-D',
       data,
-      '-l',
-      path.join(folder, 'postgres.log'),
-      '-o',
-      `-h 127.0.0.1 -p ${port}`,
-      'start',
-    ])
-    started = true
+      '-h',
+      '127.0.0.1',
+      '-p',
+      String(port),
+    ], { env, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] })
+    await waitForPostgres(port, postgres)
     const sql = (source) => run('psql', args, source)
     const seller = uuid(1)
     const buyerA = uuid(2)
@@ -281,8 +332,7 @@ async function main() {
       'PASS isolated Shop inventory Order lifecycle: one-unit reserve, partial/final completion, idempotency, cancellation/expiry release, audit, private access, and concurrent final-unit safety'
     )
   } finally {
-    if (started)
-      run('pg_ctl', ['-D', data, '-m', 'immediate', '-w', '-t', '5', 'stop'])
+    await stopPostgres(postgres)
     fs.rmSync(folder, { recursive: true, force: true })
   }
 }

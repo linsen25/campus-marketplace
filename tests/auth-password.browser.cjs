@@ -61,7 +61,7 @@ const base = process.env.BASE_URL || 'http://localhost:3100'
       const rules = field.locator('ul li')
       assert.equal(await rules.count(), 4)
       const labels = [
-        '8+ characters',
+        '8+ characters, no spaces',
         '1 uppercase letter',
         '1 number',
         '1 symbol',
@@ -72,6 +72,11 @@ const base = process.env.BASE_URL || 'http://localhost:3100'
         ['Abcdefgh', [true, true, false, false]],
         ['Abcdefg1', [true, true, true, false]],
         ['Abcdefg1!', [true, true, true, true]],
+        ['Abcdefg1！', [true, true, true, true]],
+        ['Abcdefg1?', [true, true, true, true]],
+        ['Abcdefg1？', [true, true, true, true]],
+        ['Abc defg1!', [false, true, true, true]],
+        ['Abc　defg1？', [false, true, true, true]],
       ]
       await auth
         .getByLabel('Western email', { exact: true })

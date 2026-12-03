@@ -1,3 +1,4 @@
+import { ContentReadError } from '@/components/listings/content-state-error'
 import { ArrowDownWideNarrow, ChevronDown } from 'lucide-react'
 import { useRouter } from 'next/router'
 import { useEffect, useMemo, useState } from 'react'
@@ -220,7 +221,7 @@ export function FormalOrders({
     return selected ? <OrderDetailSkeleton /> : <OrderListSkeleton />
   if (query.error && !query.data)
     return (
-      <OrderLoadError message={query.error} onRetry={() => query.refresh()} />
+      <OrderLoadError message={query.error} onRetry={() => query.retry()} />
     )
   if (!query.userId)
     return <WorkspaceEmpty>Sign in to view your {mode}.</WorkspaceEmpty>
@@ -323,18 +324,7 @@ export function FormalOrders({
       </div>
       <SegmentedContent value={bucket} index={bucket === 'history' ? 1 : 0}>
         {query.error && (
-          <div role="alert">
-            <p>{query.error}</p>
-            <span className={actionStyles.single}>
-              <ShiningButton
-                variant="green"
-                desktopAppearance={true}
-                onClick={() => query.refresh()}
-              >
-                Retry Orders
-              </ShiningButton>
-            </span>
-          </div>
+          <ContentReadError compact title="Unable to load orders" message={query.error} variant="green" retryLabel="Retry Orders" onRetry={() => query.retry()} />
         )}
         <section
           aria-label={orderWorkspaceLabels[mode]}

@@ -65,6 +65,7 @@ assert.equal(
   validate({
     ...fields,
     preferredFulfillment: 'DELIVERY',
+    preferredDeliveryMethod: 'courier',
     meetingLocation: null,
   }).meetingLocation,
   null
@@ -75,6 +76,7 @@ for (const text of ['-1', '1.234', 'Infinity', '1e3', '90071992547409.92'])
       validate({
         ...fields,
         preferredFulfillment: 'DELIVERY',
+        preferredDeliveryMethod: 'courier',
         estimatedDeliveryFee: text,
       }),
     /estimated delivery fee/

@@ -1,0 +1,60 @@
+/* Editorial story and locally implemented, restrained bento lighting. */
+.statement { display: grid; gap: 12px; margin: 0 0 clamp(32px, 5vw, 64px); padding: clamp(24px, 4vw, 52px) 0; border-block: 1px solid #ffffff20; }
+.statement p { max-width: 32ch; margin: 0; font-size: clamp(24px, 3.3vw, 43px); line-height: 1.25; font-weight: 650; letter-spacing: -.035em; color: #f7f3fc; }
+.statement p:nth-child(2) { color: #c4a5ff; }
+.visionGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(16px, 2.5vw, 32px); }
+.editorial { min-width: 0; }
+.storyPhoto { margin: 0; aspect-ratio: 3 / 4; overflow: hidden; border-radius: 18px; background: #241a30; }
+.storyPhoto img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .45s ease; }
+.storyCopy { padding: 22px 0 0; }
+.storyLabel { display: block; margin-bottom: 10px; color: #c4a5ff; font-size: 12px; font-weight: 650; letter-spacing: .11em; text-transform: uppercase; }
+.storyLabel[data-vision-kind='create'] { color: #9bddaf; }
+.storyCopy h3, .tile h3 { margin: 0 0 10px; font-size: clamp(19px, 2vw, 25px); line-height: 1.25; font-weight: 650; letter-spacing: -.02em; }
+.storyCopy p, .tile p { margin: 0; color: #c8becf; font-size: 15px; line-height: 1.65; }
+.finePrint { margin: 28px 0 0; color: #c5b8cf; font-size: 13px; line-height: 1.65; max-width: 100ch; }
+.trustGrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
+.tile { --light-x: 50%; --light-y: 50%; position: relative; isolation: isolate; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding: clamp(20px, 2.5vw, 32px); border: 1px solid #594568; border-radius: 20px; background: #21182d; overflow: hidden; }
+.tile::before { content: ''; position: absolute; z-index: -1; inset: 0; opacity: 0; background: radial-gradient(280px circle at var(--light-x) var(--light-y), #b184ff30, transparent 75%); transition: opacity .25s ease; pointer-events: none; }
+.tileIcon { color: #c4a5ff; flex-shrink: 0; }
+.tile h3 { margin: 0; }
+.identityTile, .agreementTile { grid-column: span 3; }
+.privacyTile, .reportTile { grid-column: span 2; }
+.paymentTile { grid-column: 1 / -1; }
+.identityExample { width: 100%; box-sizing: border-box; display: grid; gap: 14px; border: 1px solid #ffffff16; background: #ffffff09; border-radius: 14px; padding: 18px; }
+.identityRow { display: flex; align-items: center; gap: 12px; }
+.avatar { flex: 0 0 44px; height: 44px; display: grid; place-items: center; color: #d8c1ff; background: #563976; border-radius: 50%; }
+.identityRow strong, .identityRow div > span { display: block; }
+.identityRow div > span, .paymentHeader span { font-size: 13px; line-height: 1.45; color: #c8becf; }
+.badges { display: flex; flex-wrap: wrap; gap: 8px; }
+.privacyArt { width: 100%; display: grid; place-items: center; min-height: 112px; }
+.orbit { position: relative; display: grid; place-items: center; width: 104px; aspect-ratio: 1; border: 1px dashed #8a65b7; border-radius: 50%; }
+.orbit > span { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: #b99ae9; }
+.orbit > span:nth-child(1) { top: -3px; left: calc(50% - 3px); }
+.orbit > span:nth-child(2) { right: -3px; top: calc(50% - 3px); }
+.orbit > span:nth-child(3) { bottom: -3px; left: calc(50% - 3px); }
+.orbit > span:nth-child(4) { left: -3px; top: calc(50% - 3px); }
+.lockCore { display: grid; place-items: center; width: 72px; height: 72px; color: #d6baff; background: #342343; border: 1px solid #8056ae; border-radius: 50%; }
+.agreementTerms { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.agreementTerms > span { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; min-width: 0; padding: 12px 4px; border-radius: 10px; background: #ffffff08; font-size: 12px; overflow-wrap: anywhere; }
+.agreementTerms svg { color: #c4a5ff; }
+.paymentHeader { width: 100%; display: flex; gap: 20px; align-items: center; }
+.paymentHeader > div { flex: 1; min-width: 0; }
+.paymentHeader h3 { margin: 0 0 4px; }
+.stripeWord { color: #bdaaff; font-size: clamp(27px, 3vw, 38px); letter-spacing: -.05em; }
+.paymentIcon { color: #c4a5ff; flex-shrink: 0; }
+.paymentTile > p { width: 100%; padding-top: 14px; border-top: 1px solid #ffffff1c; }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .tile:hover { border-color: #a580da; }
+  .tile:hover::before { opacity: 1; }
+  .editorial:hover .storyPhoto img { transform: scale(1.035); }
+}
+@media (max-width: 767px) {
+  .visionGrid, .trustGrid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .identityTile, .privacyTile, .reportTile, .agreementTile, .paymentTile { grid-column: auto; }
+  .storyPhoto { aspect-ratio: 5 / 4; }
+  .storyCopy { padding-top: 16px; }
+  .paymentHeader { flex-wrap: wrap; gap: 12px; }
+  .paymentHeader > div { flex-basis: 65%; }
+  .paymentIcon { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .storyPhoto img, .tile::before { transition: none; } }

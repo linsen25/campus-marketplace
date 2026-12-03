@@ -96,13 +96,13 @@ window.setup=()=>{window.writes=0;window.posts=[];window.feed={unreadCount:54,no
         )
         await content.evaluate((node) => (node.scrollTop = node.scrollHeight))
         const closeBox = await detail
-          .getByRole('button', { name: 'Close', exact: true })
+          .getByRole('button', { name: 'Done', exact: true })
           .boundingBox()
         assert(
           closeBox.y >= longBox.y &&
             closeBox.y + closeBox.height <= longBox.y + longBox.height
         )
-        await detail.getByRole('button', { name: 'Close', exact: true }).focus()
+        await detail.getByRole('button', { name: 'Done', exact: true }).focus()
         await p.keyboard.press('Tab')
         await p.keyboard.press('Tab')
         assert(
@@ -112,7 +112,7 @@ window.setup=()=>{window.writes=0;window.posts=[];window.feed={unreadCount:54,no
           'focus remains trapped'
         )
 
-        await detail.getByRole('button', { name: 'Close', exact: true }).click()
+        await detail.getByRole('button', { name: 'Done', exact: true }).click()
         await detail.waitFor({ state: 'hidden' })
         await p
           .getByRole('button', {
@@ -142,20 +142,16 @@ window.setup=()=>{window.writes=0;window.posts=[];window.feed={unreadCount:54,no
           })
           .first()
           .click()
-        await p
-          .getByRole('dialog')
-          .getByRole('button', { name: 'Open in app', exact: true })
-          .click()
-        await p.waitForFunction(() =>
-          window.actions.at(-1)?.includes('section=orders')
-        )
+        await p.getByRole('dialog').getByText('Orders › Buying', { exact:true }).waitFor()
+        await p.getByRole('dialog').getByRole('button', {name:'Done', exact:true}).click()
+        assert.equal(await p.evaluate(()=>window.actions.some(x=>x.includes('section=orders'))), false)
         assert.deepEqual(errors, [])
         await p.close()
         console.log(
           'PASS',
           width,
           reducedMotion,
-          'feed/detail frozen Shop, long name, generic fallback, read/unread, load more and original Order navigation'
+          'feed/detail frozen Shop, long name, generic fallback, read/unread, load more and read-only Order path'
         )
       }
   } finally {

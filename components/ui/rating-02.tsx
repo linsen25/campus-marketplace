@@ -206,9 +206,18 @@ export function Rating02({
 }
 
 /** Single read-only expression for a saved half-star rating. */
-export function Rating02Expression({ value }: { value: number }) {
+export function Rating02Expression({ value, animated = false }: { value: number; animated?: boolean }) {
   const rating = RATINGS[Math.max(0, Math.min(4, Math.round(value) - 1))];
-  return <img src={srcOf(rating)} alt={rating.label} width={36} height={36} loading="lazy" draggable={false} style={{ objectFit: "contain", flexShrink: 0 }} />;
+  const prefersReducedMotion = useReducedMotion();
+  const imageProps = {
+    src: srcOf(rating), alt: rating.label, width: 36, height: 36,
+    loading: "lazy" as const, draggable: false,
+    style: { objectFit: "contain" as const, flexShrink: 0 },
+  };
+  if (!animated || prefersReducedMotion) return <img {...imageProps} />;
+  return <motion.img {...imageProps} initial={false}
+    animate={{ opacity: 1, scale: [1, 1.04, 1], y: [0, -5, 0], rotate: 0 }}
+    transition={{ duration: 2.6, repeat: Infinity, ease: "easeInOut" }} />;
 }
 
 export default Rating02;

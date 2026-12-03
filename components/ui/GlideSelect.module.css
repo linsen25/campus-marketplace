@@ -107,6 +107,7 @@
   z-index: 20;
   width: 100%;
   min-width: 100%;
+  box-sizing: border-box;
   padding: 4px;
   border-radius: var(--gs-menu-radius, var(--gs-radius));
   background: var(--gs-menu-surface, var(--gs-surface));
@@ -114,8 +115,7 @@
   overflow: hidden;
   transform-origin: var(--gs-origin);
   opacity: 0%;
-  transform: translateY(var(--dropdown-panel-offset))
-    scale(var(--dropdown-panel-scale));
+  transform: translateY(var(--dropdown-panel-offset));
   transition: opacity var(--gs-pop) var(--gs-ease-out),
     transform var(--gs-pop) var(--gs-ease-out);
 }
@@ -123,7 +123,7 @@
 .glide-select__menu[data-state='panel'],
 .glide-select__menu[data-state='content'] {
   opacity: 100%;
-  transform: translateY(0) scale(1);
+  transform: translateY(0);
 }
 
 .glide-select__menu[data-state='closed'],
@@ -151,6 +151,10 @@
 .glide-select__list {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   gap: 1px;
   touch-action: pan-y;
   max-height: min(220px, calc(100dvh - 180px));
@@ -225,6 +229,9 @@
   align-items: center;
   gap: 8px;
   height: var(--gs-row);
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   padding: 0 8px 0 10px;
   border-radius: var(--gs-menu-inner-radius, var(--gs-inner-radius));
   color: var(--gs-text);
@@ -234,25 +241,21 @@
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
   opacity: 0%;
-  transform: translateY(var(--dropdown-content-offset));
+  /* Animate the list as a whole; transformed rows extend its scrollable overflow
+     and temporarily introduce a scrollbar, shifting every right-aligned check. */
   transition: background-color 150ms ease,
     opacity var(--dropdown-content-enter) var(--gs-ease-out)
-      calc(var(--dropdown-content-delay) + var(--gs-option-index, 0) * 25ms),
-    transform var(--dropdown-content-enter) var(--gs-ease-out)
       calc(var(--dropdown-content-delay) + var(--gs-option-index, 0) * 25ms);
 }
 
 .glide-select__menu[data-state='content'] .glide-select__option {
   opacity: 100%;
-  transform: translateY(0);
 }
 
 .glide-select__menu[data-state='closing'] .glide-select__option {
   opacity: 0%;
-  transform: translateY(calc(var(--dropdown-panel-offset) * -1));
-  transition-duration: 150ms, var(--dropdown-content-exit),
-    var(--dropdown-content-exit);
-  transition-delay: 0ms, 0ms, 0ms;
+  transition-duration: 150ms, var(--dropdown-content-exit);
+  transition-delay: 0ms, 0ms;
 }
 
 .glide-select__option[aria-selected='true'] {
@@ -290,6 +293,7 @@
   height: 18px;
   place-items: center;
   flex-shrink: 0;
+  margin-inline-start: auto;
   border: 1px solid color-mix(in srgb, var(--gs-text) 45%, transparent);
   border-radius: 50%;
   color: transparent;
@@ -298,7 +302,7 @@
 .glide-select__check[data-on] {
   border-color: transparent;
   background: var(--gs-accent);
-  color: #211329;
+  color: var(--gs-check-color, #211329);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -378,3 +382,18 @@
   transform: none;
   transition-delay: 0ms, 0ms;
 }
+
+/* Opt-in shared light product wizard; no global changes to other selects. */
+:global([data-listing-creation-sheet]) .glide-select { --gs-text: #18181b !important; --gs-overlay-min-width: 304; }
+:global([data-listing-creation-sheet]) .glide-select__trigger,
+:global([data-listing-creation-sheet]) .glide-select__menu { border-color: #d4d4d8; box-sizing: border-box; }
+:global([data-listing-creation-sheet]) .glide-select__trigger:is(:focus,:focus-visible,[aria-expanded='true']) { border-color: #111; outline: none; box-shadow: inset 0 0 0 1px #111; }
+:global([data-listing-creation-sheet]) .glide-select__trigger { text-align: left; }
+:global([data-listing-creation-sheet]) .glide-select__label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:global([data-listing-creation-sheet]) .glide-select__chevron { flex-shrink: 0; }
+:global([data-listing-creation-sheet]) .glide-select__list { box-sizing: border-box; width: 100%; min-width: 0; grid-template-columns: minmax(0,1fr); }
+:global([data-listing-creation-sheet]) .glide-select__option { box-sizing: border-box; min-width: 0; width: 100%; }
+:global([data-listing-creation-sheet]) .glide-select__check[data-on] { background: #111; color: #fff; }
+:global([data-listing-creation-sheet='shop']) .glide-select__menu { transform: translateY(0) scale(1); transition: opacity var(--gs-pop) var(--gs-ease-out); }
+:global([data-listing-creation-sheet='shop']) .glide-select__list,
+:global([data-listing-creation-sheet='shop']) .glide-select__option { transform: none; transition-property: opacity,background-color; transition-duration: var(--dropdown-content-enter),150ms; transition-delay: 0ms,0ms; }

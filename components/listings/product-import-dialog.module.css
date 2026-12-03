@@ -462,3 +462,36 @@
     flex-wrap: wrap;
   }
 }
+
+/* Channel-specific circular close hover; retain the existing Import Data dialog. */
+.dialog[data-product-import-channel] .header > button { width: 40px; height: 40px; flex: 0 0 40px; display: grid; place-items: center; border-radius: 50%; padding: 0; }
+.dialog[data-product-import-channel='resale'] .header > button:is(:hover,:focus-visible) { background: #ede9fe; color: #7c3aed; }
+.dialog[data-product-import-channel='shop'] .header > button:is(:hover,:focus-visible) { background: #d1f2d5; color: #008c19; }
+
+/* Light CSV import, isolated from all Order progress and other dialogs. */
+.dialog[data-product-import-channel] { --import-accent: #7c3aed; --import-tint: #ede9fe; background: #fff; color: #18181b; border-color: #e4e4e7; color-scheme: light; }
+.dialog[data-product-import-channel='shop'] { --import-accent: var(--color-shop-green,#008c19); --import-tint: #d1f2d5; }
+.dialog[data-product-import-channel] :is(.header,.footer) { border-color: #e4e4e7; }
+.dialog[data-product-import-channel] .header > button { color: #52525b; }
+.dialog[data-product-import-channel] .header > button:is(:hover,:focus-visible) { background: var(--import-accent); color: #fff; }
+.dialog[data-product-import-channel] :is(.header p,.upload p,.blocked p,.preview p,.uploadLimit,.dropZone > span,.mediaPlaceholder,.rowNumber,.imageCount,.productMeta,.rowProgress) { color: #52525b; }
+.dialog[data-product-import-channel] :is(.titleIcon,.dropZone .browseLabel) { background: var(--import-tint); border-color: #e4e4e7; color: var(--import-accent); }
+.dialog[data-product-import-channel] :is(.upload,.blocked,.productCard,.productMedia) { background: #fafafa; border-color: #e4e4e7; }
+.dialog[data-product-import-channel] .dropZone { background: #fafafa; color: #18181b; border-color: #a1a1aa; }
+.dialog[data-product-import-channel] .dropZone:is(:hover,:focus-visible) { background: var(--import-tint); border-color: var(--import-accent); outline-color: var(--import-accent); }
+.dialog[data-product-import-channel] :is(.dropZone > svg,.templateLink) { color: var(--import-accent); }
+.dialog[data-product-import-channel] .templateLink:hover { color: var(--import-accent); }
+.dialog[data-product-import-channel] :is(.productName,.productPrice) { color: #18181b; }
+.dialog[data-product-import-channel] .rowStatus { background: var(--import-tint); border-color: #e4e4e7; color: var(--import-accent); }
+.dialog[data-product-import-channel] :is(.rowError,.error) { color: #b91c1c !important; }
+.dialog[data-product-import-channel] .rowStatus[data-state='error'] { background: #fee2e2; color: #b91c1c; border-color: #fecaca; }
+.dialog[data-product-import-channel] .productCard[data-invalid] { border-color: #fca5a5; }
+.dialog[data-product-import-channel] :is(.rowStatus[data-state='warning'],.warning,.imageWarning,.blocked) { color: #92400e !important; }
+.dialog[data-product-import-channel] .rowStatus[data-state='warning'] { background: #fef3c7; border-color: #fde68a; }
+.dialog[data-product-import-channel] .progress { color: var(--import-accent) !important; }
+.dialog[data-product-import-channel] .timeline [data-slot='stepper'] li { color: #71717a; }
+.dialog[data-product-import-channel] .timeline [data-slot='stepper'] li::after { background: #e4e4e7; }
+.dialog[data-product-import-channel] .timeline [data-slot='stepper'] li > span:first-child { background: #f4f4f5; border-color: #d4d4d8; color: #71717a; }
+.dialog[data-product-import-channel] .timeline [data-slot='stepper'] li[data-done]::after,
+.dialog[data-product-import-channel] .timeline [data-slot='stepper'] li:is([data-done],[aria-current]) > span:first-child { background: var(--import-accent); border-color: var(--import-accent); color: #fff; }
+.dialog[data-product-import-channel] .timeline [data-slot='stepper'] li:is([data-done],[aria-current]) > span:nth-child(2) { color: var(--import-accent); }

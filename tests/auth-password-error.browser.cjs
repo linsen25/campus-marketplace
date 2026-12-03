@@ -46,7 +46,7 @@ const assert = require('node:assert/strict')
       assert.equal(submitted, expected, 'Current controlled value reaches request without changes')
     }
     await submit()
-    await password.fill(' Abcdefg1! ')
+    await password.fill('Abcdefg1！')
     assert.equal(await auth.getByText(passwordMessage, { exact: true }).count(), 0)
     await submit()
     assert(await auth.getByText(passwordMessage, { exact: true }).isVisible(), 'New failure is displayed')
@@ -57,6 +57,6 @@ const assert = require('node:assert/strict')
       await password.fill(before + 'A')
       assert(await auth.getByRole('alert').filter({ hasText: error }).isVisible(), 'Unrelated error remains')
     }
-    console.log('PASS signup password: four rules without lowercase, current payload identity/no trimming, stale password error clears, retry error returns, unrelated network/email/username errors remain (mocked auth).')
+    console.log('PASS signup password: four rules without lowercase, current valid payload identity (including fullwidth punctuation), stale password error clears, retry error returns, unrelated network/email/username errors remain (mocked auth).')
   } finally { await browser.close() }
 })().catch((error) => { console.error(error); process.exitCode = 1 })

@@ -16,7 +16,7 @@ aliases['@/components/listings/marketplace-session'] = path.join(
 aliases['@/lib/messages-realtime'] = path.join(root, 'notification-mock.js')
 fs.writeFileSync(
   path.join(root, 'entry.tsx'),
-  `import 'tailwindcss/src/css/preflight.css';import React from 'react';import {createRoot} from 'react-dom/client';import {flushSync} from 'react-dom';import {LazyMotion,domAnimation} from 'framer-motion';import {NotificationsProvider} from '@/components/notifications/notification-state';import {NotificationsView} from '@/components/notifications/notifications-view';import {NotificationBell} from '@/components/notifications/notification-bell';const root=createRoot(document.getElementById('root'));window.channels=0;window.actions=[];window.show=user=>{window.user=user;flushSync(()=>root.render(<LazyMotion features={domAnimation}><NotificationsProvider><NotificationBell/><nav>Notifications  Settings</nav><NotificationsView/></NotificationsProvider></LazyMotion>))};document.body.style.background='#0b0b0b';document.body.style.color='#f5f5f5';const style=document.createElement('style');style.textContent='.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}';document.head.append(style);window.fixtureRequest=async(url,method,input)=>{if(url.startsWith('/api/notification-preferences'))return {inApp:true,sounds:false,email:true};if(window.fail){window.fail=false;throw Error('Controlled error')}await new Promise(r=>setTimeout(r,50));if(method==='POST'){window.writes++;(window.posts||=[]).push(input);if(input.action==='delete')window.feed.notifications=window.feed.notifications.filter(n=>!input.ids.includes(n.id));else if(input.action==='markRead')window.feed.notifications.forEach(n=>{if(input.ids.includes(n.id)&&!n.read_at)n.read_at=new Date().toISOString()});else if(input.action==='markAllRead')window.feed.notifications.forEach(n=>n.read_at=new Date().toISOString());else window.feed.notifications.find(n=>n.id===input.id).read_at=new Date().toISOString();window.feed.unreadCount=window.feed.notifications.filter(n=>!n.read_at).length;if(input.id)return {id:input.id,readAt:window.feed.notifications.find(n=>n.id===input.id).read_at};}const q=new URL(url,'https://fixture.invalid').searchParams;const category=n=>n.event_type==='new_message'?'message':n.event_type==='price_drop'?'listing':n.event_type==='notification_test'?'system':'order';let rows=window.feed.notifications.filter(n=>(!q.get('category')||category(n)===q.get('category'))&&(!q.get('status')||(q.get('status')==='read'?Boolean(n.read_at):!n.read_at)));const index=rows.findIndex(n=>n.id===q.get('beforeId'));if(index>=0)rows=rows.slice(index+1);if(window.delayCategory && q.get('category')==='message')await new Promise(r=>setTimeout(r,1000));const part=rows.slice(0,50),last=part.at(-1);return structuredClone({notifications:part,unreadCount:window.feed.unreadCount,hasMore:rows.length>50,nextCursor:rows.length>50?{before:last.created_at,beforeId:last.id}:null})};`
+  `import 'tailwindcss/src/css/preflight.css';import React from 'react';import {createRoot} from 'react-dom/client';import {flushSync} from 'react-dom';import {LazyMotion,domAnimation} from 'framer-motion';import {NotificationsProvider} from '@/components/notifications/notification-state';import {NotificationsView} from '@/components/notifications/notifications-view';import {NotificationBell} from '@/components/notifications/notification-bell';const root=createRoot(document.getElementById('root'));window.channels=0;window.actions=[];window.show=user=>{window.user=user;flushSync(()=>root.render(<LazyMotion features={domAnimation}><NotificationsProvider><NotificationBell/><nav>Notifications  Settings</nav><NotificationsView/></NotificationsProvider></LazyMotion>))};document.body.style.background='#0b0b0b';document.body.style.color='#f5f5f5';const style=document.createElement('style');style.textContent='.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}';document.head.append(style);window.fixtureRequest=async(url,method,input)=>{if(url.startsWith('/api/notification-preferences'))return {inApp:true,sounds:false,email:true};if(window.fail){window.fail=false;throw Error('Controlled error')}await new Promise(r=>setTimeout(r,50));if(method==='POST'){window.writes++;(window.posts||=[]).push(input);if(input.action==='delete')window.feed.notifications=window.feed.notifications.filter(n=>!input.ids.includes(n.id));else if(input.action==='markRead')window.feed.notifications.forEach(n=>{if(input.ids.includes(n.id)&&!n.read_at)n.read_at=new Date().toISOString()});else if(input.action==='markAllRead')window.feed.notifications.forEach(n=>n.read_at=new Date().toISOString());else window.feed.notifications.find(n=>n.id===input.id).read_at=new Date().toISOString();window.feed.unreadCount=window.feed.notifications.filter(n=>!n.read_at).length;if(input.id)return {id:input.id,readAt:window.feed.notifications.find(n=>n.id===input.id).read_at};}const q=new URL(url,'https://fixture.invalid').searchParams;if(q.get('workspaceSummary')==='1'){const counts={'messages:buying':0,'messages:selling':0,'orders:purchases':0,'orders:sales':0};window.feed.notifications.forEach(n=>{const scope=n.destination.section+':'+n.destination.destination;if(!n.read_at&&Object.hasOwn(counts,scope))counts[scope]++});return {counts}}const category=n=>n.event_type==='new_message'?'message':n.event_type==='price_drop'?'listing':n.event_type==='notification_test'?'system':'order';let rows=window.feed.notifications.filter(n=>(!q.get('category')||category(n)===q.get('category'))&&(!q.get('status')||(q.get('status')==='read'?Boolean(n.read_at):!n.read_at)));const index=rows.findIndex(n=>n.id===q.get('beforeId'));if(index>=0)rows=rows.slice(index+1);if(window.delayCategory && q.get('category')==='message')await new Promise(r=>setTimeout(r,1000));const part=rows.slice(0,50),last=part.at(-1);return structuredClone({notifications:part,unreadCount:window.feed.unreadCount,hasMore:rows.length>50,nextCursor:rows.length>50?{before:last.created_at,beforeId:last.id}:null})};`
 )
 ;(async () => {
   await build(aliases)
@@ -254,18 +254,10 @@ fs.writeFileSync(
           exact: true,
         })
         .click()
-      await page
-        .getByRole('dialog')
-        .getByRole('button', { name: 'Open in app', exact: true })
-        .click()
-      await page
-        .getByRole('dialog')
-        .getByRole('button', { name: 'Close', exact: true })
-        .click()
+      await page.getByRole('dialog').getByText('Messages › Buying', { exact:true }).waitFor()
+      await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click()
       await page.getByRole('dialog').waitFor({ state: 'hidden' })
-      await page.waitForFunction(() =>
-        window.actions.some((x) => x.includes('conversation='))
-      )
+      assert.equal(await page.evaluate(() => window.actions.some(x => x.includes('conversation='))), false)
       await expectUnread()
       assert.equal(await dialog.locator('li').count(), 0)
       await page.evaluate(() => {
@@ -318,25 +310,11 @@ fs.writeFileSync(
           exact: true,
         })
         .click()
-      await page
-        .getByRole('dialog')
-        .getByRole('button', { name: 'Open in app', exact: true })
-        .click()
-      await page
-        .getByRole('dialog')
-        .getByRole('button', { name: 'Close', exact: true })
-        .click()
+      await page.getByRole('dialog').getByText('Messages › Buying', { exact:true }).waitFor()
+      await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click()
       await page.getByRole('dialog').waitFor({ state: 'hidden' })
-      await page.waitForFunction(() =>
-        window.actions.some((x) => x.includes('conversation='))
-      )
-      assert(
-        (
-          await page.evaluate(() =>
-            window.actions.find((x) => x.includes('conversation='))
-          )
-        ).includes('conversation=bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')
-      )
+      assert.equal(await page.evaluate(() => window.actions.some(x => x.includes('conversation='))), false)
+      assert.equal(await page.evaluate(() => window.actions.length),0)
       await page.waitForTimeout(250)
       await page.evaluate(() => {
         window.fail = true
@@ -462,7 +440,7 @@ fs.writeFileSync(
         .waitFor()
       await page
         .getByRole('dialog')
-        .getByRole('button', { name: 'Close', exact: true })
+        .getByRole('button', { name: 'Done', exact: true })
         .click()
       await page.getByRole('dialog').waitFor({ state: 'hidden' })
       const labels = {

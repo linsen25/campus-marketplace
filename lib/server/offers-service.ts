@@ -1,4 +1,7 @@
 import { ListingApiError } from '@/lib/listing-validation'
+import { validDeliveryDate } from '@/lib/offer-delivery-dates'
+import { createTrustedFinancialClient } from '@/lib/server/financial-capabilities-service'
+import { privateAddress, verifyDeliverySelection, verifyMeetingSelection } from '@/lib/server/offer-delivery-address'
 import { validMeetingReference } from '@/lib/meeting-location'
 import {
   SellerPayoutNotReadyError,
@@ -16,6 +19,7 @@ import type {
   OfferStatus,
   OfferEvent,
   OfferTerms,
+  SharedAgreement,
 } from '@/types/offer'
 
 type Row = {
@@ -44,6 +48,7 @@ type Row = {
   withdrawn_by: string | null
   withdrawal_note: string | null
   can_withdraw?: boolean
+  shared_agreement?: SharedAgreement
   changed_fields?: string[]
   mutation_kind?: 'counter' | 'create' | 'revise'
 }
@@ -135,11 +140,14 @@ export function mapTerms(
     ['seller_delivery', 'courier'].includes(String(v.delivery_method))
   ) {
     const area = deliveryArea(v.delivery_area)
+    const hasDates = v.dispatch_date !== undefined || v.estimated_arrival_date !== undefined
+    if (hasDates && (!validDeliveryDate(v.dispatch_date) || !validDeliveryDate(v.estimated_arrival_date) || v.estimated_arrival_date < v.dispatch_date)) throw new ListingApiError('Invalid delivery dates.', 503)
     return {
       ...common,
       fulfillment: 'delivery',
       deliveryFeeCents: Number(v.delivery_fee_cents),
       deliveryMethod: v.delivery_method as 'courier' | 'seller_delivery',
+      ...(validDeliveryDate(v.dispatch_date) && validDeliveryDate(v.estimated_arrival_date) ? { dispatchDate: v.dispatch_date, estimatedArrivalDate: v.estimated_arrival_date } : {}),
       ...(area && {
         deliveryArea: area,
       }),
@@ -196,7 +204,17 @@ export function mapOffer(row: Row, viewer: string): Offer {
       row.status === 'active' &&
       row.sender_user_id === viewer &&
       (row.can_withdraw ?? Date.now() < Date.parse(row.created_at) + 300000),
-    changedFields: row.changed_fields ?? [],
+    ...(row.shared_agreement && {
+      sharedAgreement: {
+        buyerConfirmedAt: row.shared_agreement.buyerConfirmedAt ?? null,
+        sellerConfirmedAt: row.shared_agreement.sellerConfirmedAt ?? null,
+        buyerReady: row.shared_agreement.buyerReady === true,
+        sellerReady: row.shared_agreement.sellerReady === true,
+        ...(typeof row.shared_agreement.deliveryAddressReady === 'boolean' && { deliveryAddressReady: row.shared_agreement.deliveryAddressReady }),
+        blockReason: row.shared_agreement.blockReason ?? null,
+      },
+    }),
+    changedFields: Array.from(new Set(row.changed_fields ?? [])),
     mutationKind: row.mutation_kind ?? 'create',
   }
 }
@@ -249,6 +267,22 @@ export function createOffersService(context: MarketplaceContext) {
     return { data, viewer: user.id }
   }
   return {
+    async ownDeliveryAddress(id: unknown) {
+      const { data } = await call('marketplace_offer_own_delivery_address', { p_offer_id: messageUuid(id) })
+      return data
+    },
+    async saveDeliveryAddress(id: unknown, body: Record<string, unknown>) {
+      const offerId = messageUuid(id)
+      const user = await requireMarketplaceUser(client)
+      // Authenticated buyer-only read first; a seller/outsider cannot invoke the provider write.
+      await call('marketplace_offer_own_delivery_address', { p_offer_id: offerId })
+      const selection = await verifyDeliverySelection(body.deliverySelection, user.id)
+      const result = await createTrustedFinancialClient().rpc('marketplace_set_offer_delivery_address', {
+        p_actor: user.id, p_offer_id: offerId, p_place_id: selection.placeId, p_address: privateAddress(selection),
+      })
+      if (result.error) throw new ListingApiError('Address must match the current Offer delivery area. Refresh and review.', 409)
+      return { saved: true }
+    },
     async context(listingId: unknown) {
       const { data } = await call('marketplace_listing_offer_context', {
         p_listing_id: messageUuid(listingId),
@@ -302,6 +336,17 @@ export function createOffersService(context: MarketplaceContext) {
         sellerId: data.seller_id,
       }
     },
+    async confirm(id: unknown, body: Record<string, unknown>): Promise<{ orderId: string | null }> {
+      const offerId = messageUuid(id)
+      const commandId = messageUuid(body.clientActionId)
+      const { data } = await call('marketplace_confirm_offer_agreement', {
+        p_offer_id: offerId,
+      }, 'confirm Agreement')
+      if (data.orderId) return { orderId: data.orderId }
+      if (!data.readyToFinalize) return { orderId: null }
+      const result = await this.accept(offerId, { clientActionId: commandId })
+      return { orderId: result.orderId }
+    },
     async history(conversationId: unknown) {
       const { data, viewer } = await call('marketplace_offer_history', {
         p_conversation_id: messageUuid(conversationId),
@@ -315,6 +360,8 @@ export function createOffersService(context: MarketplaceContext) {
             created_at: string
             status: Agreement['status']
             listing_title: string
+            buyer_confirmed_at?: string | null
+            seller_confirmed_at?: string | null
             buyer_id: string
             seller_id: string
             terms: Record<string, unknown>
@@ -324,6 +371,8 @@ export function createOffersService(context: MarketplaceContext) {
             createdAt: value.created_at,
             status: value.status,
             listingTitle: value.listing_title,
+            buyerConfirmedAt: value.buyer_confirmed_at ?? null,
+            sellerConfirmedAt: value.seller_confirmed_at ?? null,
             buyerId: value.buyer_id,
             sellerId: value.seller_id,
             terms: mapTerms({
@@ -374,6 +423,27 @@ export function createOffersService(context: MarketplaceContext) {
               p_client_action_id: messageUuid(body.clientActionId),
               ...(action === 'withdraw' ? { p_note: body.note ?? null } : {}),
             }
+      if (action === 'create' && body.terms && typeof body.terms === 'object' && !Array.isArray(body.terms)) {
+        const terms = body.terms as Record<string, unknown>
+        if (terms.fulfillment === 'on_campus') {
+          if (body.deliverySelection !== undefined) throw new ListingApiError('Meeting cannot include a private delivery address.')
+          const user = await requireMarketplaceUser(client)
+          await verifyMeetingSelection(terms, user.id)
+          const staged = await createTrustedFinancialClient().rpc('marketplace_stage_offer_meeting_place', {
+            p_actor: user.id, p_conversation_id: messageUuid(body.conversationId), p_command_id: messageUuid(body.clientActionId), p_terms: terms,
+          })
+          if (staged.error) throw new ListingApiError('Unable to verify the meeting location for this Offer. Refresh and retry.', 409)
+        }
+      }
+      if (action === 'create' && body.deliverySelection !== undefined) {
+        const user = await requireMarketplaceUser(client)
+        const selection = await verifyDeliverySelection(body.deliverySelection, user.id)
+        const staged = await createTrustedFinancialClient().rpc('marketplace_stage_offer_delivery_address', {
+          p_actor: user.id, p_conversation_id: messageUuid(body.conversationId), p_command_id: messageUuid(body.clientActionId),
+          p_terms: body.terms, p_place_id: selection.placeId, p_address: privateAddress(selection),
+        })
+        if (staged.error) throw new ListingApiError('Unable to verify the address for this Offer. Check your delivery area and retry.', 409)
+      }
       const { data, viewer } = await call(
         `marketplace_${action === 'create' ? 'submit' : action}_offer`,
         params

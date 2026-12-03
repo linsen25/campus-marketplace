@@ -1,10 +1,14 @@
+import { ContentReadError } from '@/components/listings/content-state-error'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useRouter } from 'next/router'
+import { useMarketplaceSession } from '@/components/listings/marketplace-session'
+import { recordShopView } from '@/lib/record-marketplace-view'
 import type { CSSProperties } from 'react'
 
-import ShiningButton from '@/components/animata/button/shining-button'
 import grid from '@/components/infinite-grid.module.css'
 import { DemoListingCard } from '@/components/listings/demo-listing-card'
 import { MarketPagination } from '@/components/listings/market-pagination'
+import flow from '@/components/listings/market-feed-viewport.module.css'
 import { PublishedListingCard } from '@/components/listings/published-listing-card'
 import { ListingSkeletonGrid } from '@/components/ui/workspace-skeletons'
 import { readPublicShopProducts } from '@/lib/public-shop-api'
@@ -40,6 +44,17 @@ export function ShopProducts({
   overlayStyle?: CSSProperties
   onOverlayActiveChange?: (active: boolean) => void
 }) {
+  const router = useRouter()
+  const { seller } = useMarketplaceSession()
+  const viewShop = (listing: Listing) => {
+    const shop = listing.shop
+    if (!shop) return
+    window.sessionStorage.setItem('uu-market-shop-return-scroll', String(window.scrollY))
+    void router.push({ pathname: '/listings', query: { shop: shop.username } }, undefined, { shallow: true, scroll: false }).then(navigated => {
+      if (!navigated) window.sessionStorage.removeItem('uu-market-shop-return-scroll')
+      if (navigated && seller && seller.id !== listing.seller.id) recordShopView(shop.id)
+    }).catch(() => window.sessionStorage.removeItem('uu-market-shop-return-scroll'))
+  }
   const [productPage, setProductPage] = useState(1)
   const [knownPages, setKnownPages] = useState(1)
   const [retry, setRetry] = useState(0)
@@ -136,25 +151,7 @@ export function ShopProducts({
         />
       )}
       {result.status === 'error' && (
-        <div
-          role="status"
-          aria-label="Shop products could not be loaded"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            minHeight: 160,
-          }}
-        >
-          <ShiningButton
-            size="compact"
-            variant="purple"
-            showArrow={false}
-            onClick={() => setRetry((value) => value + 1)}
-          >
-            Retry
-          </ShiningButton>
-        </div>
+        <ContentReadError title="Unable to load Shop products" variant="green" onRetry={() => setRetry((value) => value + 1)} />
       )}
       {result.status === 'ready' && (
         <>
@@ -197,6 +194,8 @@ export function ShopProducts({
                   <div key={listing.id} data-shop-product={listing.id}>
                     <PublishedListingCard
                       listing={listing}
+                      marketLayout
+                      onViewShop={listing.shop ? () => viewShop(listing) : undefined}
                       overlayClassName={overlayClassName}
                       overlayStyle={overlayStyle}
                       onOverlayActiveChange={onOverlayActiveChange}
@@ -204,14 +203,15 @@ export function ShopProducts({
                   </div>
                 ))}
           </div>
-          {!result.demo && knownPages > 1 && (
+          {!result.demo && (knownPages > 1 || !empty) && (
             <MarketPagination
               label="Shop product pages"
-              className={styles.sectionPagination}
+              className={`${styles.sectionPagination} ${knownPages === 1 ? flow.desktopOnlyPagination : ''}`}
               page={productPage}
               pageCount={result.hasNext ? knownPages : productPage}
               unknownTotal={result.hasNext}
               onChange={(page) => {
+                if (page === productPage) return
                 pendingScroll.current = true
                 setProductPage(page)
               }}

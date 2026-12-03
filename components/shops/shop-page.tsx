@@ -1,6 +1,7 @@
+import { ContentReadError } from '@/components/listings/content-state-error'
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/router'
-import { ChevronDown, Info, LoaderCircle, MessageCircle, Star } from 'lucide-react'
+import { ChevronRight, LoaderCircle, MessageCircle, Star } from 'lucide-react'
 
 import marketStyles from '@/components/listings/market-layout.module.css'
 import gridStyles from '@/components/infinite-grid.module.css'
@@ -16,30 +17,37 @@ import { usePublicShopRead } from '@/hooks/use-public-shop-read'
 import { useShopFavorite } from '@/hooks/use-shop-favorites'
 import { useMarketplaceSession } from '@/components/listings/marketplace-session'
 import { readPublicShop } from '@/lib/public-shop-api'
+import { readResaleStorefront } from '@/lib/public-seller'
 import type { PublicShop, PublicShopResult } from '@/types/shop'
 
 import styles from './shop.module.css'
 import detailStyles from './shop-market-detail.module.css'
+import heroStyles from './shop-storefront-preview.module.css'
 import {
   ShopStorefrontBackdrop,
   ShopStorefrontHero,
 } from './shop-storefront-preview'
 import { useContactShop } from './use-contact-shop'
+import { ReportAction } from './report-shop-action'
 import { ReviewCard } from '@/components/reviews/review-card'
 import { RatingStars } from '@/components/reviews/rating-stars'
+import { Skeleton } from '@/components/ui/skeleton'
+import { ReviewListSkeleton } from '@/components/reviews/review-loading'
 import { ratingBucket, sortReviews, useShopReviews } from '@/components/reviews/use-shop-reviews'
 
 export function ShopPage({
   embedded = false,
   revalidatePublicShop = !embedded,
+  resaleSellerId,
   ...initial
-}: PublicShop & { embedded?: boolean; revalidatePublicShop?: boolean }) {
+}: PublicShop & { embedded?: boolean; revalidatePublicShop?: boolean; resaleSellerId?: string }) {
+  const resale = Boolean(resaleSellerId)
   const router = useRouter()
   const session = useMarketplaceSession()
-  const contact = useContactShop(initial.shop.id || '')
-  const favorite = useShopFavorite(initial.shop.id)
+  const contact = useContactShop(resale ? '' : initial.shop.id || '')
+  const favorite = useShopFavorite(resale ? undefined : initial.shop.id)
   const targetId =
-    router.isReady &&
+    !resale && router.isReady &&
     typeof router.query.listing === 'string' &&
     router.query.listing.length <= 128
       ? router.query.listing
@@ -62,12 +70,14 @@ export function ShopPage({
     state: 'available',
   }
   const result = usePublicShopRead(
-    `${initial.shop.username}:${page}`,
+    resaleSellerId ? `resale:${resaleSellerId}:${page}` : `${initial.shop.username}:${page}`,
     (signal) =>
-      !revalidatePublicShop && page === 1
-        ? Promise.resolve(initialResult)
-        : readPublicShop(initial.shop.username, { page, pageSize: 15 }, signal),
-    initialResult
+      resaleSellerId
+        ? readResaleStorefront(resaleSellerId, page, signal)
+        : !revalidatePublicShop && page === 1
+          ? Promise.resolve(initialResult)
+          : readPublicShop(initial.shop.username, { page, pageSize: 15 }, signal),
+    !resale || page === 1 ? initialResult : undefined
   )
   const data = result.data?.state === 'available' ? result.data : undefined
 
@@ -161,11 +171,11 @@ export function ShopPage({
   }, [data, page, result.loading, targetId, targetPage])
   const shop = data?.shop || initial.shop
   const listings = data?.listings || []
-  const reviewData = useShopReviews(shop.id)
+  const reviewData = useShopReviews(resaleSellerId ?? shop.id, resale ? 'resale_seller' : 'shop')
   const visibleReviews = sortReviews(reviewData.reviews.filter(row => reviewMood === 'all' || (reviewMood === 'good' ? row.ratingUnits > 6 : row.ratingUnits <= 6)), reviewSort)
   const reviewsComplete = reviewData.summary?.reviewCount === reviewData.reviews.length && !reviewData.loading && !reviewData.error
   const fallbackImage = shop.imageUrl || shop.avatarUrl
-  const shopLogoUrl = `/api/shop/logo-image/${encodeURIComponent(
+  const shopLogoUrl = resale ? shop.avatarUrl || '' : `/api/shop/logo-image/${encodeURIComponent(
     shop.username
   )}`
   useEffect(() => {
@@ -182,9 +192,9 @@ export function ShopPage({
   }
   const Surface = embedded ? 'section' : 'main'
   const ownShop = session.seller?.id === shop.sellerProfileId
-  const canContact = !session.loading && !ownShop && Boolean(shop.id)
+  const canContact = !resale && !session.loading && !ownShop && Boolean(shop.id)
   return (
-    <Surface data-uu-shop-market="true" className={embedded ? styles.embeddedSurface : styles.surface}>
+    <Surface data-uu-shop-market="true" data-uu-resale-market={resale || undefined} className={embedded ? styles.embeddedSurface : styles.surface}>
       <div
         className={
           embedded
@@ -195,12 +205,7 @@ export function ShopPage({
         <div className={`${styles.storefront} ${detailStyles.marketStorefront}`}>
           {targetError && <p role="alert">{targetError}</p>}
           {result.error && (
-            <p role="alert">
-              {result.error}{' '}
-              <button type="button" onClick={() => result.retry()}>
-                Retry
-              </button>
-            </p>
+            <ContentReadError title="Unable to load details" message={result.error} variant={resale ? 'purple' : 'green'} onRetry={result.retry} />
           )}
           {result.loading && !data && (
             <ListingSkeletonGrid
@@ -209,17 +214,28 @@ export function ShopPage({
             />
           )}
           {result.data?.state === 'unavailable' && (
-            <p role="status">This shop is temporarily unavailable.</p>
+            <p role="status">{resale ? 'This seller is temporarily unavailable.' : 'This shop is temporarily unavailable.'}</p>
           )}
           {result.data?.state === 'not_found' && (
-            <p role="status">Shop not found.</p>
+            <p role="status">{resale ? 'Seller not found.' : 'Shop not found.'}</p>
           )}
           {data && (
             <>
-              <div className={detailStyles.marketHero}>
+              <div className={detailStyles.marketHero} data-subject={resale ? 'resale' : 'shop'}>
                 <ShopStorefrontBackdrop imageUrl={shopLogoUrl} fallbackImage={fallbackImage} />
-                <div className={detailStyles.marketHeroIdentity}>
-                  <ShopStorefrontHero
+                <div className={detailStyles.marketHeroIdentity} aria-busy={reviewData.loading}>
+                  {reviewData.loading ? (
+                    <header className={heroStyles.hero} data-public-storefront-hero="true" data-storefront-subject={resale ? 'resale' : 'shop'} role="status" aria-label={resale ? 'Loading seller identity' : 'Loading shop identity'}>
+                      <div className={heroStyles.identity} aria-hidden="true">
+                        <Skeleton className={heroStyles.avatar} />
+                        <div className={heroStyles.identityCopy}>
+                          <Skeleton style={{ width: 180, maxWidth: '100%', height: 27 }} />
+                          <Skeleton style={{ width: 96, maxWidth: '100%', height: 15 }} />
+                          <Skeleton className={detailStyles.ratingLoadingInline} />
+                        </div>
+                      </div>
+                    </header>
+                  ) : <ShopStorefrontHero
                     shop={{
                       name: shop.shopName,
                       imageUrl: shopLogoUrl,
@@ -227,24 +243,30 @@ export function ShopPage({
                       description: shop.description,
                       about: shop.about ?? null,
                       emailVerified: Boolean(shop.emailVerified),
-                      // Never infer UWO verification from public Shop data.
-                      uwoVerified: false,
+                      // Use canonical public seller trust, not email domain or session state.
+                      uwoVerified: shop.uwoVerified === true,
                       membershipTier: shop.badgeTier ?? null,
                     }}
                     imageUrl={shopLogoUrl}
                     fallbackImage={fallbackImage}
+                    subjectKind={resale ? 'resale' : 'shop'}
+                    verificationOwnerId={resale ? undefined : shop.sellerProfileId}
+                    publicDetail
                     headingLevel="h1"
                     showFavorite={false}
                     ratingDisplay={
-                      reviewData.summary ? <RatingStars rating={reviewData.summary.averageRating} count={reviewData.summary.reviewCount} emptyLabel="New Shop · No reviews yet" /> : <span>{reviewData.error ? 'Reviews unavailable' : 'Loading rating...'}</span>
+                      reviewData.summary ? <RatingStars rating={reviewData.summary.averageRating} count={reviewData.summary.reviewCount} emptyLabel={resale ? 'New Seller · No reviews yet' : 'New Shop · No reviews yet'} /> : <span>Reviews unavailable</span>
                     }
-                  />
+                  />}
                 </div>
-                <section className={detailStyles.marketHeroAbout} aria-label="About the Shop">
-                  <h2>
-                    About the Shop <Info size={17} aria-hidden="true" />
-                  </h2>
-                  <p>{shop.description || 'No shop introduction yet.'}</p>
+                <section className={detailStyles.marketHeroAbout} aria-label={resale ? 'About the Seller' : 'About the Shop'}>
+                  <div className={detailStyles.marketAboutHeading}>
+                    <h2>{resale ? 'About the Seller' : 'About the Shop'}</h2>
+                    {resale && <ReportAction kind="seller" iconOnly triggerLabel="Report Seller" disabledReason={ownShop ? "You cannot report your own seller profile." : undefined} targetId={resaleSellerId ?? shop.sellerProfileId} name={shop.shopName} image={shopLogoUrl || fallbackImage} meta={[`@${shop.username}`, reviewData.summary?.averageRating != null ? `${reviewData.summary.averageRating.toFixed(1)} / 5` : ''].filter(Boolean).join(' · ')} content={shop.description} fields={{ name: `${shop.shopName} · @${shop.username}`, about: shop.description }} disabled={session.loading || ownShop}/>}
+                  </div>
+                  {resale && shop.sellerDetailsUnavailable ? (
+                    <ContentReadError compact title="Seller introduction and verification unavailable" onRetry={result.retry} />
+                  ) : <p>{shop.description || (resale ? 'No public seller introduction available.' : 'No shop introduction yet.')}</p>}
                   {shop.tags?.length ? (
                     <ul className={detailStyles.shopTags} aria-label="Shop tags">
                       {shop.tags.map((tag) => (
@@ -253,7 +275,7 @@ export function ShopPage({
                     </ul>
                   ) : null}
                 </section>
-                <div className={detailStyles.marketHeroActions}>
+                {!resale && <div className={detailStyles.marketHeroActions}>
                   <ShiningButton
                     variant="green"
                     showArrow={!contact.busy}
@@ -274,18 +296,22 @@ export function ShopPage({
                     confirmOnChange
                     showCount={false}
                     size={19}
-                    idleColor="#e8e8ec"
-                    likedColor="#ff4d6d"
+                    idleColor="#a3e8b1"
+                    likedColor="#5cdb83"
                     pillColor="transparent"
                     className={detailStyles.shopLikeHeart}
                     label={favorite.liked ? 'Unlike Shop' : 'Like Shop'}
                     onChange={(liked) => favorite.change(liked)}
                   />
-                </div>
+                  <div className={detailStyles.marketReportAction}>
+                    <ReportAction kind="shop" iconOnly triggerLabel="Report Shop" disabledReason={ownShop ? "You cannot report your own shop." : undefined} targetId={shop.id ?? ''} name={shop.shopName} meta={[shop.category, reviewData.summary?.averageRating != null ? `${reviewData.summary.averageRating.toFixed(1)} / 5` : ''].filter(Boolean).join(' · ')} image={shopLogoUrl || fallbackImage} content={shop.description} fields={{ name: shop.shopName, description: shop.description, about: shop.about }} disabled={session.loading || ownShop} />
+                  </div>
+                </div>}
               </div>
               <div
                   id="market-shop-rating-distribution"
                   className={`${detailStyles.heroRatingRegion} ${detailStyles.foldRegion}`}
+                  data-subject={resale ? 'resale' : 'shop'}
                   data-expanded={reviewsExpanded}
                 >
                   <div className={detailStyles.foldInner}>
@@ -296,8 +322,8 @@ export function ShopPage({
                           <span className={detailStyles.ratingSummaryIcon} aria-hidden="true"><Star size={24} /></span>
                           <div>
                             <span className={detailStyles.ratingSummaryLabel}>Average Rating</span>
-                            <strong>{reviewData.summary?.averageRating?.toFixed(1) ?? '—'} <small>/ 5</small></strong>
-                            <span className={detailStyles.ratingSummaryNote}>{reviewData.summary ? (reviewData.summary.reviewCount === 0 ? 'No ratings yet' : `Based on ${reviewData.summary.reviewCount} reviews`) : reviewData.error ? 'Ratings unavailable' : 'Loading rating...'}</span>
+                            {reviewData.loading ? <Skeleton className={detailStyles.ratingLoadingNumber} /> : <strong>{reviewData.summary?.averageRating?.toFixed(1) ?? '—'} <small>/ 5</small></strong>}
+                            {reviewData.loading ? <Skeleton className={detailStyles.ratingLoadingNote} /> : <span className={detailStyles.ratingSummaryNote}>{reviewData.summary ? (reviewData.summary.reviewCount === 0 ? 'No ratings yet' : `Based on ${reviewData.summary.reviewCount} reviews`) : 'Ratings unavailable'}</span>}
                           </div>
                         </div>
                         <div className={detailStyles.ratingSummaryCard}>
@@ -305,8 +331,8 @@ export function ShopPage({
                           <span className={detailStyles.ratingSummaryIcon} aria-hidden="true"><MessageCircle size={24} /></span>
                           <div>
                             <span className={detailStyles.ratingSummaryLabel}>Total Reviews</span>
-                            <strong>{reviewData.summary?.reviewCount ?? '—'}</strong>
-                            <span className={detailStyles.ratingSummaryNote}>{reviewData.summary ? (reviewData.summary.reviewCount === 0 ? 'No reviews yet' : 'Customer reviews') : reviewData.error ? 'Reviews unavailable' : 'Loading reviews...'}</span>
+                            {reviewData.loading ? <Skeleton className={detailStyles.ratingLoadingNumber} /> : <strong>{reviewData.summary?.reviewCount ?? '—'}</strong>}
+                            {reviewData.loading ? <Skeleton className={detailStyles.ratingLoadingNote} /> : <span className={detailStyles.ratingSummaryNote}>{reviewData.summary ? (reviewData.summary.reviewCount === 0 ? 'No reviews yet' : resale ? 'Buyer reviews' : 'Customer reviews') : 'Reviews unavailable'}</span>}
                           </div>
                         </div>
                       </div>
@@ -314,14 +340,16 @@ export function ShopPage({
                         <ShopStorefrontBackdrop imageUrl={shopLogoUrl} fallbackImage={fallbackImage} />
                         <div className={detailStyles.heroRatingHeading}>
                           <strong>Rating Distribution</strong>
-                          <span>{reviewsComplete ? `${reviewData.reviews.length} reviews` : '—'}</span>
+                          {reviewData.loading ? <Skeleton className={detailStyles.ratingLoadingNote} /> : <span>{reviewsComplete ? `${reviewData.reviews.length} reviews` : '—'}</span>}
                         </div>
                         <div className={detailStyles.heroRatingBars} aria-label="Rating distribution">
                           {[5, 4, 3, 2, 1].map((stars) => (
                             <div className={detailStyles.heroRatingBar} key={stars}>
                               <span>{stars} ★</span>
-                              <progress className={detailStyles.heroRatingTrack} max={reviewData.reviews.length || 1} value={reviewsComplete ? reviewData.reviews.filter(row => ratingBucket(row) === stars).length : 0}/>
-                              <span>{reviewsComplete ? reviewData.reviews.filter(row => ratingBucket(row) === stars).length : '—'}</span>
+                              {reviewData.loading ? <><Skeleton className={detailStyles.ratingLoadingBar}/><Skeleton className={detailStyles.ratingLoadingCount}/></> : <>
+                                <progress className={detailStyles.heroRatingTrack} max={reviewData.reviews.length || 1} value={reviewsComplete ? reviewData.reviews.filter(row => ratingBucket(row) === stars).length : 0}/>
+                                <span>{reviewsComplete ? reviewData.reviews.filter(row => ratingBucket(row) === stars).length : '—'}</span>
+                              </>}
                             </div>
                           ))}
                         </div>
@@ -331,21 +359,16 @@ export function ShopPage({
               </div>
               {contact.error && <p role="alert">{contact.error}</p>}
               {favorite.error && (
-                <p role="alert">
-                  {favorite.error}{' '}
-                  <button type="button" onClick={() => favorite.retry()}>
-                    Retry
-                  </button>
-                </p>
+                <ContentReadError compact title="Favorite status unavailable" message={favorite.error} variant="green" onRetry={favorite.retry} />
               )}
             </>
           )}
         </div>
         {data && (
-          <div className={detailStyles.marketSections}>
-            <section className={detailStyles.reviewSection} aria-label="Shop Reviews">
+          <div className={detailStyles.marketSections} data-subject={resale ? 'resale' : 'shop'}>
+            <section className={detailStyles.reviewSection} aria-label={resale ? 'Seller Reviews' : 'Shop Reviews'}>
               <div className={detailStyles.reviewHeading} data-expanded={reviewsExpanded}>
-                <h2>Shop Reviews{reviewData.summary ? ` (${reviewData.summary.reviewCount})` : ''}</h2>
+                <h2>{resale ? 'Seller Reviews' : 'Shop Reviews'}{reviewData.summary ? ` (${reviewData.summary.reviewCount})` : ''}</h2>
                 <div className={detailStyles.reviewControls} data-expanded={reviewsExpanded}>
                   {reviewsExpanded && (
                     <>
@@ -390,28 +413,13 @@ export function ShopPage({
                     />
                     </>
                   )}
-                  <span className={detailStyles.foldAction}>
-                    <ShiningButton
-                      variant="outline"
-                      showArrow={false}
-                      ariaExpanded={reviewsExpanded}
-                      ariaControls="market-shop-review-content"
-                      onClick={() => {
+                  <button type="button" className={detailStyles.foldIcon} aria-label={`${reviewsExpanded ? 'Collapse' : 'Expand'} ${resale ? 'Seller Reviews' : 'Shop Reviews'}`} aria-expanded={reviewsExpanded} aria-controls="market-shop-review-content" onClick={() => {
                         setReviewSortOpen(false)
                         setReviewMoodOpen(false)
                         setReviewsExpanded((value) => !value)
-                      }}
-                    >
-                      <span className={detailStyles.foldLabel}>
-                        {reviewsExpanded ? 'Collapse' : 'Expand'}
-                        <ChevronDown
-                          size={17}
-                          className={reviewsExpanded ? detailStyles.chevronUp : undefined}
-                          aria-hidden="true"
-                        />
-                      </span>
-                    </ShiningButton>
-                  </span>
+                      }}>
+                    <ChevronRight size={22} aria-hidden="true" />
+                  </button>
                 </div>
               </div>
               <div
@@ -420,31 +428,16 @@ export function ShopPage({
                 data-expanded={reviewsExpanded}
               >
                 <div className={detailStyles.foldInner}>
-                  {reviewData.loading ? <p role="status">Loading reviews...</p> : reviewData.error ? <div role="alert">{reviewData.error} <button type="button" onClick={reviewData.retry}>Retry</button></div> : visibleReviews.length ? <div style={{display:'grid',gap:12}}>{visibleReviews.map(review => <ReviewCard key={review.reviewId} review={review}/>)}</div> : <div className={detailStyles.reviewEmpty} role="status">{reviewData.reviews.length ? 'No reviews match the filters.' : 'No reviews yet. Reviews will appear here after a completed order is rated.'}</div>}
+                  {reviewData.loading ? <ReviewListSkeleton /> : reviewData.error ? <ContentReadError title="Unable to load reviews" message={reviewData.error} variant={resale ? 'purple' : 'green'} onRetry={reviewData.retry} /> : visibleReviews.length ? <div style={{display:'grid',gap:12}}>{visibleReviews.map(review => <ReviewCard key={review.reviewId} review={review} showReplies={!resale} shopIdentity={resale ? undefined : { name:shop.shopName, image:shopLogoUrl || fallbackImage }} />)}</div> : <div className={detailStyles.reviewEmpty} role="status">{reviewData.reviews.length ? 'No reviews match the filters.' : 'No reviews yet. Reviews will appear here after a completed order is rated.'}</div>}
                 </div>
               </div>
             </section>
-            <section className={detailStyles.storySection} aria-label="Our Story">
+            {!resale && <section className={detailStyles.storySection} aria-label="Our Story">
               <div className={detailStyles.storyHeading}>
                 <h2>Our Story</h2>
-                <span className={detailStyles.foldAction}>
-                  <ShiningButton
-                    variant="outline"
-                    showArrow={false}
-                    ariaExpanded={storyExpanded}
-                    ariaControls="market-shop-story-content"
-                    onClick={() => setStoryExpanded((value) => !value)}
-                  >
-                    <span className={detailStyles.foldLabel}>
-                      {storyExpanded ? 'Collapse' : 'Expand'}
-                      <ChevronDown
-                        size={17}
-                        className={storyExpanded ? detailStyles.chevronUp : undefined}
-                        aria-hidden="true"
-                      />
-                    </span>
-                  </ShiningButton>
-                </span>
+                <button type="button" className={detailStyles.foldIcon} aria-label={`${storyExpanded ? 'Collapse' : 'Expand'} ${'Our Story'}`} aria-expanded={storyExpanded} aria-controls="market-shop-story-content" onClick={() => setStoryExpanded((value) => !value)}>
+                  <ChevronRight size={22} aria-hidden="true" />
+                </button>
               </div>
               <div
                 id="market-shop-story-content"
@@ -457,7 +450,7 @@ export function ShopPage({
                   </p>
                 </div>
               </div>
-            </section>
+            </section>}
           </div>
         )}
         <div className={styles.productsArea}>
@@ -467,13 +460,17 @@ export function ShopPage({
                 {listings.length ? (
                   <MarketListingFeed
                     isApp={isApp}
-                    feedKey={shop.username}
+                    feedKey={resaleSellerId ?? shop.username}
                     items={listings.map((listing) => ({
                       id: listing.id,
                       title: listing.title,
                       customContent: (
                         <PublishedListingCard
                           listing={listing}
+                          marketLayout={embedded}
+                          inIdentityDetail={embedded}
+                          onViewSeller={embedded && resale ? () => undefined : undefined}
+                          onViewShop={embedded && !resale && listing.shop?.id === shop.id ? () => undefined : undefined}
                           openOnMount={listing.id === openTargetId}
                         />
                       ),

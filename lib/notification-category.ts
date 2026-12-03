@@ -10,6 +10,8 @@ export type NotificationCategory = typeof notificationCategories[number]
 
 export type NotificationItem = {
   listingProvenance?: ConversationListingProvenance
+  subjectTitle?: string
+  counterpartName?: string
   id: string
   event_type: string
   created_at: string

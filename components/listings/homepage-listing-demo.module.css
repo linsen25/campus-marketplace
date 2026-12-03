@@ -122,3 +122,65 @@
     transform: none !important;
   }
 }
+
+/* Welcome storytelling only; existing media sizes and card geometry remain intact. */
+.storyKicker { display: block; margin-bottom: 12px; color: #c4a5ff; font-size: 13px; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; }
+.resaleAccent { color: #c4a5ff; }
+.shopAccent { color: #8ad6a2; }
+.storyCaption { margin-top: 18px; }
+.storyCaption strong { font-size: 20px; line-height: 1.4; }
+.storyCaption p { margin-top: 8px; color: #c8becf; font-size: 15px; line-height: 1.6; }
+.shopPhotos { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 4px; }
+.videoSlot > img { width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: cover; display: block; }
+.shopPhotos > img:first-child { object-position: center 65%; }
+
+/* Full-width photography first; the real demo card and narrative follow. */
+.fullGallery { width: 100%; min-width: 0; }
+.productStoryRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(32px, 5vw, 72px);
+  align-items: center;
+  margin-top: clamp(36px, 5vw, 72px);
+}
+.productStoryRow > * { min-width: 0; }
+.productStoryCopy { max-width: 52ch; }
+.productStoryCopy h3 { font-size: clamp(24px, 3vw, 36px); font-weight: 650; line-height: 1.25; }
+.productStoryCopy p { margin-top: 16px; color: #c8becf; font-size: 17px; line-height: 1.7; }
+.productStoryCopy .note { font-size: 13px; line-height: 1.6; color: #bbacc6; }
+@media (max-width: 767px) {
+  .productStoryRow { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .productStoryCopy p { font-size: 16px; }
+}
+
+/* Welcome-only compact product narrative; no shared Market geometry changes. */
+.productStoryRow { grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: clamp(24px,4vw,56px); margin-top: clamp(24px,3vw,44px); }
+.productStoryRow { align-items: stretch; }
+.productStoryCopy { max-width: none; display: flex; flex-direction: column; justify-content: flex-start; gap: clamp(16px, 1.8vw, 24px); align-self: stretch; }
+.storyIntro { min-width: 0; }
+.storyIntro p { max-width: 68ch; }
+.storyFeatures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; flex: 1 1 auto; align-content: stretch; grid-auto-rows: 1fr; }
+.storyFeature { display: flex; align-items: flex-start; gap: 12px; min-width: 0; border: 1px solid rgb(196 165 255 / .17); border-radius: 14px; padding: clamp(14px, 1.5vw, 20px); background: rgb(196 165 255 / .045); }
+.storyFeature > svg { flex-shrink: 0; color: #c4a5ff; width: 26px; height: 26px; margin-top: 1px; }
+.storyFeature h4 { margin: 0; font-size: clamp(15px, 1.5vw, 19px); font-weight: 650; line-height: 1.35; }
+.productStoryCopy .storyFeature p { margin: 8px 0 0; font-size: 15px; line-height: 1.55; }
+.storyFeatures[data-story-variant='shop'] .storyFeature { border-color: rgb(138 214 162 / .17); background: rgb(138 214 162 / .045); }
+.storyFeatures[data-story-variant='shop'] .storyFeature > svg { color: #8ad6a2; }
+.storyClosing { border-top: 1px solid rgb(196 165 255 / .22); padding-top: 16px; color: #c4a5ff; }
+.storyClosing[data-story-variant='shop'] { border-color: rgb(138 214 162 / .22); color: #8ad6a2; }
+.storyClosing strong { font-size: 16px; font-weight: 650; }
+.exampleLabel { margin: 6px 0 0; color: #bbacc6; font-size: 11px; line-height: 1.5; }
+.productStoryCopy .storyClosing .note { margin: 6px 0 0; }
+@media (max-width: 1023px) { .productStoryRow { grid-template-columns: minmax(0, 1fr); } .productStoryRow > [data-demo-enter="card"] { width: min(100%, 340px); margin-inline: auto; } .storyFeatures { grid-auto-rows: auto; gap: 10px; } }
+@media (max-width: 767px) { .storyFeatures { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 767px) { .productStoryCopy { gap: 16px; } .storyFeature { padding: 12px; } .productStoryCopy .storyFeature p { font-size: 14px; } }
+.productStoryCopy h3 { font-size: clamp(22px,2.5vw,30px); letter-spacing: -.02em; }
+.productStoryCopy p { margin-top: 10px; font-size: 16px; line-height: 1.6; }
+@media (max-width: 767px) {
+  .section { padding: 24px 0 40px; }
+  .heading { margin-bottom: 22px; }
+  .heading p { margin-top: 10px; font-size: 15px; }
+  .productStoryRow { grid-template-columns: minmax(0,1fr); gap: 18px; margin-top: 24px; }
+  .productStoryRow > [data-demo-enter='card'] { width: min(100%, 280px); margin-inline: auto; }
+  .productStoryCopy p { font-size: 14px; }
+}

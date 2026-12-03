@@ -44,3 +44,30 @@
 .fade[data-exiting] {
   pointer-events: none;
 }
+
+/* Only the explicit external-overlay opt-in uses this non-modal shell. */
+.externalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: #08050dcc;
+  animation: enter 160ms ease-out both;
+}
+
+.externalBackdrop[data-exiting] {
+  animation: exit 180ms ease-in both;
+}
+
+dialog.externalOverlays[open] {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  z-index: 10001;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .externalBackdrop,
+  .externalBackdrop[data-exiting] {
+    animation: none;
+  }
+}

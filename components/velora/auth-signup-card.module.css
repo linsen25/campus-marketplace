@@ -192,11 +192,12 @@
   font-weight: 500;
 }
 .input {
+  box-sizing: border-box;
   width: 100%;
   height: var(--auth-control-height);
-  padding: 0 12px;
+  padding: 0 16px;
   border: 1px solid #594961;
-  border-radius: 8px;
+  border-radius: 999px;
   background: #241c2e;
   color: #f5f2f8;
   font: inherit;
@@ -536,10 +537,17 @@
   opacity: 0.5;
   cursor: wait;
 }
-.dialog button:focus-visible,
-.dialog input:focus-visible {
-  outline: 2px solid #c7a0e9;
-  outline-offset: 3px;
+/* Keyboard focus only; StatefulButton draws its own single edge. */
+.dialog button:not([data-state]):focus-visible,
+.dialog input:not(.input):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
+/* Match UU's dark input contract: stable geometry, one 2px white edge. */
+.dialog .input:is(:focus, :focus-visible) {
+  border-color: #fff;
+  outline: none;
+  box-shadow: inset 0 0 0 1px #fff;
 }
 .standards {
   padding: 28px;

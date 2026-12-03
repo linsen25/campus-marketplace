@@ -31,7 +31,7 @@ import { getScrollLockPadding } from '@/utils/browser'
 type AuthMode = 'signin' | 'signup'
 type AuthRequest = {
   mode?: AuthMode
-  intent?: 'contact-seller' | 'contact-shop' | 'join' | 'login' | 'navigate'
+  intent?: 'contact-seller' | 'contact-shop' | 'report-shop' | 'join' | 'login' | 'navigate'
   next?: string
   onDismiss?: () => void
 }
@@ -256,12 +256,14 @@ export function AuthModalProvider({ children }: { children: ReactNode }) {
     // A request completing after dismissal must not resurrect an old intent.
     const next = pendingIntent.current
     if (next !== request) return
-    if (next.intent === 'contact-seller' || mode === 'recovery') {
+    const resumeInPlace =
+      next.intent === 'contact-seller' || next.intent === 'contact-shop' || next.intent === 'report-shop'
+    if (resumeInPlace || mode === 'recovery') {
       await refresh()
       if (pendingIntent.current !== request) return
       pendingIntent.current = null
       setIntent(null)
-      if (next.intent !== 'contact-seller')
+      if (!resumeInPlace)
         await router.push(marketplaceAuthDestination(next.next))
       return
     }

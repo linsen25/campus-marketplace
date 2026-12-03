@@ -522,7 +522,7 @@
 .panel { --message-accent: var(--color-primary-purple, #7c3aed); --message-tint: #f0e5fc; container-type: inline-size; }
 .panel[data-chat-channel='shop'] { --message-accent: var(--color-shop-green, #008c19); --message-tint: var(--color-shop-green-tint, #d1f2d5); }
 .composer { --composer-action-size: 48px; }
-.composer .send.send, .composer .attachment.attachment { --surface: var(--message-accent); color: #fff; }
+.composer .send.send, .composer .attachment.attachment { --surface: #007aff; color: #fff; }
 .composer .send.send { flex: 0 0 96px; width: 96px; font-size: 14px; }
 .sendArrow { display: none; }
 .composer textarea { flex: 1; resize: none; }
@@ -540,3 +540,10 @@
   .sendLabel { display: none; }
   .sendArrow { display: block; }
 }
+
+/* Participant identity and a single, explicit conversation-list control. */
+.conversationsToggle { display:grid; place-items:center; width:44px; height:44px; flex:none; background:#ffffff0b; border:1px solid #ffffff40; border-radius:10px; color:#fff; cursor:pointer; }
+.conversationsToggle:hover { background:#ffffff16; }
+.conversationsToggle:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+.participantAvatar { width:44px; height:44px; flex:none; border-radius:50%; overflow:hidden; }
+@media(max-width:767px) { .participantAvatar { width:40px; height:40px; } }

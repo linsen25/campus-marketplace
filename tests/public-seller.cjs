@@ -10,11 +10,11 @@ let absent = false,
   profileUsername = 'SellerFixture',
   failed = false,
   rows = [],
-  reads = 0
+  reads = 0, metadataFailed = false
 const original = { ...process.env },
   originalFetch = global.fetch
 Object.assign(process.env, {
-  APP_ENV: 'staging',
+  APP_ENV: 'uu',
   NEXT_PUBLIC_SUPABASE_URL: 'https://staging.example.test',
   NEXT_PUBLIC_SUPABASE_ANON_KEY: 'public-fixture-key',
 })
@@ -100,6 +100,11 @@ function load(file) {
             assert.equal(options.auth.persistSession, false)
             return {
               from: query,
+              rpc: async (name, args) => {
+                assert.equal(name, 'marketplace_get_resale_seller_details')
+                assert.deepEqual(args, {p_seller:id})
+                return metadataFailed ? {data:null,error:{}} : {data:{about:'Public introduction',story:'Public story',memberSince:'2026-10-01T00:00:00Z',emailVerified:true,uwoVerified:false,ignored:'DO_NOT_PUBLISH'},error:null}
+              },
               storage: {
                 from: () => ({
                   getPublicUrl: (photo) => ({
@@ -188,6 +193,17 @@ async function main() {
     make(4, { seller_id: 'another-seller' }),
   ]
   const seller = await service.getPublicSeller(id)
+  const detailed = await service.getPublicSeller(id,1,15,true)
+  assert.equal(detailed.details.about,'Public introduction')
+  assert.equal(detailed.details.emailVerified,true)
+  assert.equal(detailed.details.uwoVerified,false)
+  assert(!JSON.stringify(detailed).includes('DO_NOT_PUBLISH'))
+  metadataFailed=true
+  const unavailable = await service.getPublicSeller(id,1,15,true)
+  assert.equal(unavailable.detailsUnavailable,true)
+  assert.equal(unavailable.details,undefined)
+  assert.equal(unavailable.listings.length,1)
+  metadataFailed=false
   assert.deepEqual(await service.getPublicSeller('sellerfixture'), seller)
   assert.deepEqual(await service.getPublicSeller('SELLERFIXTURE'), seller)
   assert.equal(await service.getPublicSeller('missing_seller'), null)
@@ -262,6 +278,12 @@ async function main() {
   assert.equal(first.listings.length, 24)
   assert(first.hasNextPage)
   assert.equal(second.listings.length, 2)
+  const marketFirst = await service.getPublicSeller(id, 1, 15)
+  const marketSecond = await service.getPublicSeller(id, 2, 15)
+  assert.equal(marketFirst.listings.length, 15)
+  assert.equal(marketFirst.hasNextPage, true)
+  assert.equal(marketSecond.listings.length, 11)
+  assert.equal(marketSecond.hasNextPage, false)
   const before = reads
   assert.equal(await service.getPublicSeller('../invalid'), null)
   assert.equal(await service.getPublicSeller(id, NaN), null)
@@ -310,6 +332,10 @@ async function main() {
   }
   // Fixture URL is intercepted above, never sent to Stripe or the network.
   process.env.UU_PUBLIC_STAGING_ORIGIN = 'https://uu-staging.example.org'
+  process.env.APP_ENV = 'staging'
+  await assert.rejects(() => profile.sellerOnboardingProfile(id), { status: 503 })
+  assert.equal(fetches, 0)
+  process.env.APP_ENV = 'uu'
   assert.equal(
     (await profile.sellerOnboardingProfile(id)).business_url,
     'https://uu-staging.example.org/seller/' + id

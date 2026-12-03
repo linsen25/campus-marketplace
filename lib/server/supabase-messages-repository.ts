@@ -180,7 +180,7 @@ export function createSupabaseMessagesRepository(context: MarketplaceContext) {
       counterpart
         ? client
             .from('profiles')
-            .select('id,display_name,uwo_email_verified')
+            .select('id,display_name,uwo_email_verified,avatar_path')
             .eq('id', counterpart)
             .maybeSingle()
         : Promise.resolve({ data: null, error: null }),
@@ -210,6 +210,9 @@ export function createSupabaseMessagesRepository(context: MarketplaceContext) {
       person: {
         id: counterpart || 'former-member',
         name: profile.data?.display_name || 'Former member',
+        ...(profile.data?.avatar_path && profile.data.id
+          ? { avatar: `/api/profile/avatar/${encodeURIComponent(profile.data.id)}` }
+          : {}),
         ...(profile.data?.uwo_email_verified === true
           ? { uwoEmailVerified: true }
           : {}),
@@ -414,18 +417,14 @@ export function createSupabaseMessagesRepository(context: MarketplaceContext) {
     async findOrCreateShop(shopId: unknown) {
       await actor()
       const id = messageUuid(shopId)
-      const existing = await client
-        .from('conversations')
-        .select('*')
-        .eq('subject_kind', 'shop')
-        .eq('shop_id', id)
-        .maybeSingle()
-      checked(existing.error)
-      if (existing.data) return dto(existing.data as Row)
+      // The Shop RPC owns eligibility, self-contact rejection, and reuse.
+      // Participant RLS alone also exposes incoming threads to the Shop owner.
       const { data, error } = await client.rpc(
         'marketplace_find_or_create_shop_conversation',
         { p_shop_id: id }
       )
+      if (error?.code === '23514')
+        throw new ListingApiError('Choose another publicly available Shop.')
       checked(error)
       return dto(data as Row)
     },

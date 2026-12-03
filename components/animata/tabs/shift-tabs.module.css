@@ -24,8 +24,8 @@
 }
 .focus:focus-visible {
   z-index: 10;
-  outline: 2px solid #c7a0e9;
-  outline-offset: 3px;
+  outline: 2px solid #fff;
+  outline-offset: -2px;
 }
 .transition {
   transition: background-color 200ms, border-color 200ms;
@@ -35,7 +35,7 @@
 }
 .selected {
   background: #49335c;
-  border-bottom: 2px solid #c7a0e9;
+  border-bottom: 2px solid var(--color-light-purple-border, #76509266);
 }
 .unselected {
   background: transparent;
@@ -67,7 +67,7 @@
 }
 .faceSelected {
   transform: rotate(0);
-  border-color: #c7a0e9;
+  border-color: var(--color-light-purple-border, #76509266);
   color: #d6bee7;
 }
 .faceUnselected {

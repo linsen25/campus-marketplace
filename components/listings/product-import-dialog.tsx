@@ -107,6 +107,8 @@ export function ProductImportDialog({
                 condition: row.condition,
                 fulfillment: row.fulfillment,
                 paymentMethod: row.paymentMethod,
+                deliveryMethod: row.deliveryMethod,
+                destination: row.destination,
                 pickupArea: row.pickupArea,
                 estimatedDeliveryFeeCents: row.estimatedDeliveryFeeCents,
                 imageUrls: row.imageUrls,
@@ -182,6 +184,8 @@ export function ProductImportDialog({
               condition: row.condition,
               fulfillment: row.fulfillment,
               paymentMethod: row.paymentMethod,
+              deliveryMethod: row.deliveryMethod,
+              destination: row.destination,
               pickupArea: row.pickupArea,
               estimatedDeliveryFeeCents: row.estimatedDeliveryFeeCents,
               imageUrls: row.imageUrls,
@@ -257,6 +261,7 @@ export function ProductImportDialog({
     <FadingDialog
       className={styles.dialog}
       aria-label="Import product data"
+      data-product-import-channel={channel}
       dismissOnBackdrop={false}
       focusAtTop={true}
       tabIndex={-1}
@@ -272,6 +277,7 @@ export function ProductImportDialog({
             {channel === 'shop' ? 'Shop products' : 'Resale listings'} · CSV
             validation preview
           </p>
+          <p>Destination is optional; supplied addresses must be verified.</p>
         </span>
         <DialogCloseButton aria-label="Close import dialog" onClick={onClose} />
       </header>
@@ -300,7 +306,8 @@ export function ProductImportDialog({
             >
               <div className={styles.uploadCopy}>
                 <h3>Upload CSV</h3>
-                <p>Import multiple products at once using a CSV file.</p>
+                <p>Import multiple Delivery products at once using a CSV file. Use UU Pay and choose a delivery method for every row.</p>
+                <p>Buyer addresses and delivery dates are agreed later in Offers. Meeting imports currently require a verified Google Place and are not supported by CSV.</p>
                 <span className={styles.uploadLimit}>
                   Maximum {productImportLimits.rows} rows · 1 MB · UTF-8
                 </span>
@@ -425,7 +432,7 @@ export function ProductImportDialog({
           <span>
             <ShiningButton
               size="compact"
-              variant="purple"
+              variant={channel === 'shop' ? 'green' : 'purple'}
               showArrow={false}
               disabled={importing}
               onClick={() => {
@@ -446,7 +453,7 @@ export function ProductImportDialog({
             {stage === 'upload' && (
               <ShiningButton
                 size="compact"
-                variant="purple"
+                variant={channel === 'shop' ? 'green' : 'purple'}
                 showArrow={false}
                 onClick={() => inputRef.current?.click()}
               >
@@ -457,7 +464,7 @@ export function ProductImportDialog({
               (canImport ? (
                 <ShiningButton
                   size="compact"
-                  variant="purple"
+                  variant={channel === 'shop' ? 'green' : 'purple'}
                   showArrow={false}
                   loading={importing}
                   disabled={importing}
@@ -472,7 +479,7 @@ export function ProductImportDialog({
               ) : (
                 <ShiningButton
                   size="compact"
-                  variant="purple"
+                  variant={channel === 'shop' ? 'green' : 'purple'}
                   showArrow={false}
                   onClick={() => {
                     returnToUpload()
@@ -488,7 +495,7 @@ export function ProductImportDialog({
               (failedRowCount > 0 ? (
                 <ShiningButton
                   size="compact"
-                  variant="purple"
+                  variant={channel === 'shop' ? 'green' : 'purple'}
                   showArrow={false}
                   loading={importing}
                   disabled={importing}
@@ -499,7 +506,7 @@ export function ProductImportDialog({
               ) : (
                 <ShiningButton
                   size="compact"
-                  variant="purple"
+                  variant={channel === 'shop' ? 'green' : 'purple'}
                   showArrow={false}
                   onClick={onClose}
                 >

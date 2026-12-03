@@ -15,10 +15,12 @@ function validateBody(body: unknown, action: string) {
     'terms',
     'comparisonOfferId',
     'kind',
+    'deliverySelection',
   ]
-  if (action === 'accept') allowed = ['clientActionId']
+  if (action === 'accept' || action === 'confirm') allowed = ['clientActionId']
   if (action === 'deny') allowed = ['clientActionId']
   if (action === 'withdraw') allowed = ['clientActionId', 'note']
+  if (action === 'address') allowed = ['deliverySelection']
   if (Object.keys(body).some((key) => !allowed.includes(key)))
     throw new ListingApiError('Offer identity and lifecycle are server-owned.')
 }
@@ -34,12 +36,12 @@ export default async function handler(
       : req.query.segments || []
   if (
     parts.length &&
-    !(parts.length === 2 && ['withdraw', 'accept', 'deny'].includes(parts[1]))
+    !(parts.length === 2 && ['withdraw', 'accept', 'deny', 'confirm', 'address'].includes(parts[1]))
   )
     return res.status(404).json({ error: 'Not found.' })
   if (
     !['GET', 'POST'].includes(req.method || '') ||
-    (parts.length && req.method !== 'POST')
+    (parts.length && parts[1] !== 'address' && req.method !== 'POST')
   )
     return res.status(405).json({ error: 'Method not allowed.' })
   try {
@@ -48,7 +50,9 @@ export default async function handler(
     validateBody(body, parts[1] || 'create')
     const service = createOffersService({ req, res })
     let result
-    if (parts[1] === 'accept') result = await service.accept(parts[0], body)
+    if (parts[1] === 'address') result = req.method === 'GET' ? await service.ownDeliveryAddress(parts[0]) : await service.saveDeliveryAddress(parts[0], body)
+    else if (parts[1] === 'confirm') result = await service.confirm(parts[0], body)
+    else if (parts[1] === 'accept') result = await service.accept(parts[0], body)
     else if (req.method === 'GET')
       result = req.query.listingId
         ? await service.context(req.query.listingId)

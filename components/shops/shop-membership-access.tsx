@@ -1,8 +1,9 @@
+import { ContentReadError } from '@/components/listings/content-state-error'
+import { LoadingFields } from '@/components/ui/data-loading-skeletons'
 import { LockKeyhole } from 'lucide-react'
 import Image from 'next/image'
 import { useState } from 'react'
 
-import ShiningButton from '@/components/animata/button/shining-button'
 import PricingCard from '@/components/pricing-card'
 import type { ShopMembership } from '@/types/shop-membership'
 
@@ -105,22 +106,10 @@ export function ShopMembershipAccess({
         </figure>
       </header>
       {status === 'loading' && (
-        <p className={styles.loading} role="status">
-          Checking your Shop membership...
-        </p>
+        <LoadingFields label="Checking your Shop membership" count={2} />
       )}
       {status === 'error' && (
-        <div className={styles.notice} role="status">
-          <span>{error || 'Shop membership is unavailable.'}</span>
-          <ShiningButton
-            size="compact"
-            variant="outline"
-            showArrow={false}
-            onClick={onRetry}
-          >
-            Retry
-          </ShiningButton>
-        </div>
+        <ContentReadError compact title="Shop membership is unavailable" message={error} variant="green" onRetry={onRetry} />
       )}
       <div className={styles.content}>
         <ShopPreviewShowcase />

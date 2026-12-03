@@ -25,6 +25,18 @@ export function notificationTarget(value: unknown): string | null {
 }
 
 const copy: Record<string, [string, string]> = {
+  content_report_received: ['Report received', 'Your report has been received. UU will review it.'],
+  content_report_upheld: ['Report upheld', 'UU reviewed your report and found it justified. Any enforcement action is handled separately.'],
+  content_report_dismissed: ['Report dismissed', 'UU reviewed your report and did not uphold it.'],
+  content_report_reply: ['Reply from UU', 'UU sent a response to your report.'],
+  content_report_warning: ['Warning from UU', 'UU issued a warning regarding your content.'],
+  content_report_correction: ['Correction required', 'UU requested a correction to your content.'],
+  listing_removed: ['Listing removed', 'UU removed one of your listings after moderation. Review the in-app notice for next steps.'],
+  listing_restored: ['Listing restored', 'UU restored one of your listings after moderation.'],
+  shop_paused: ['Shop paused by UU', 'Your Shop is temporarily unavailable after moderation. Existing Orders are not cancelled.'],
+  shop_resumed: ['Shop resumed by UU', 'Your Shop is available again, subject to its normal membership and admission rules.'],
+  transaction_restricted: ['New transactions restricted', 'UU restricted new Listings, Offers and Orders for your account. Existing Orders are not cancelled.'],
+  transaction_restriction_lifted: ['Transaction restriction lifted', 'Your account can create new marketplace transactions again.'],
   external_exchange_buyer_confirmed: [
     'Buyer confirmed the exchange',
     'The Buyer reports a direct exchange. Confirm only if you received payment and handed over the item. No UU payment protection.',

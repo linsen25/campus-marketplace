@@ -20,11 +20,14 @@ export function FadingDialog({
   onKeyDownCapture,
   focusAtTop = false,
   dismissOnBackdrop = true,
+  allowExternalOverlays = false,
   ...props
 }: DialogHTMLAttributes<HTMLDialogElement> & {
   onRequestClose?: () => void
   focusAtTop?: boolean
   dismissOnBackdrop?: boolean
+  // Stripe Connect may render interactive overlays outside this dialog.
+  allowExternalOverlays?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [present, remove] = usePresence()
@@ -33,9 +36,20 @@ export function FadingDialog({
     const dialog = ref.current
     const opener = document.activeElement
     const releaseScroll = acquireDialogScrollLock()
+    // Keep the application inert, not Stripe's body-level overlay hosts.
+    const app = allowExternalOverlays ? document.getElementById('__next') : null
+    const wasInert = app?.hasAttribute('inert') ?? false
+    const restoreApp = () => {
+      if (app && !wasInert) app.removeAttribute('inert')
+    }
     try {
-      dialog?.showModal()
+      if (allowExternalOverlays) {
+        if (!app || app.contains(dialog)) throw new Error('External overlay dialog requires a body portal')
+        app.setAttribute('inert', '')
+        dialog?.show()
+      } else dialog?.showModal()
     } catch (error) {
+      restoreApp()
       releaseScroll()
       throw error
     }
@@ -47,21 +61,31 @@ export function FadingDialog({
     }
     return () => {
       dialog?.close()
+      restoreApp()
       releaseScroll()
       if (opener instanceof HTMLElement && opener.isConnected)
         opener.focus({ preventScroll: true })
     }
-  }, [focusAtTop])
+  }, [focusAtTop, allowExternalOverlays])
   useEffect(() => {
     if (present) return undefined
     const timer = setTimeout(() => remove?.(), reduced ? 0 : dialogExitDuration)
     return () => clearTimeout(timer)
   }, [present, reduced, remove])
   return createPortal(
+    <>
+    {allowExternalOverlays && (
+      <div
+        className={styles.externalBackdrop}
+        data-exiting={!present || undefined}
+        aria-hidden="true"
+        onClick={() => { if (present && dismissOnBackdrop) onRequestClose?.() }}
+      />
+    )}
     <dialog
       {...props}
       ref={ref}
-      className={cn(className, styles.fade)}
+      className={cn(className, styles.fade, allowExternalOverlays && styles.externalOverlays)}
       data-exiting={!present || undefined}
       onCancel={(event) => {
         event.preventDefault()
@@ -87,6 +111,14 @@ export function FadingDialog({
           onClickCapture?.(event)
         }
       }}
+      onKeyDown={(event) => {
+        props.onKeyDown?.(event)
+        // Escape inside the UU shell closes it; Stripe iframe events stay with Stripe.
+        if (allowExternalOverlays && present && !event.defaultPrevented && event.key === 'Escape') {
+          event.preventDefault()
+          onRequestClose?.()
+        }
+      }}
       onKeyDownCapture={(event) => {
         if (!present) {
           event.preventDefault()
@@ -95,7 +127,8 @@ export function FadingDialog({
       }}
     >
       {children}
-    </dialog>,
+    </dialog>
+    </>,
     document.body
   )
 }

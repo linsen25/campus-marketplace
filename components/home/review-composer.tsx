@@ -190,13 +190,16 @@ function emptyDraft(): ReviewDraft {
 type StepDraft = ReviewDraft & { insertedTagText: Record<string, string> }
 const freshDraft = (): StepDraft => ({ ...emptyDraft(), insertedTagText: {} })
 
-export function ReviewComposer({ orderId, order, sections, onClose, onSubmitted }: {
+export function ReviewComposer({ orderId, order, sections, onClose, onSubmitted, localExample }: {
   orderId: string
   order: ReviewOrderSummary
   sections: ReviewSection[]
   onClose: () => void
   onSubmitted: (subject: ReviewSubjectType) => void
+  localExample?: { sellerAvatarUrl?: string }
 }) {
+  if (localExample && (!orderId.startsWith('welcome-demo-') || order.id !== orderId))
+    throw new Error('Local example requires an isolated example order.')
   // Freeze the original eligible subject sequence while submitting. Eligibility
   // is still enforced by the server for every individual command.
   const [steps] = useState<ReviewSection[]>(() => {
@@ -271,6 +274,7 @@ export function ReviewComposer({ orderId, order, sections, onClose, onSubmitted 
   const stagedPhotoAction = useRef<string | null>(null)
   const uploadedPhotoAction = useRef<string | null>(null)
   const cancelStagedPhotos = async () => {
+    if (localExample) return
     const actionId = stagedPhotoAction.current
     if (!actionId) return
     await cancelReviewPhotoUpload({ orderId, actionId })
@@ -339,6 +343,14 @@ export function ReviewComposer({ orderId, order, sections, onClose, onSubmitted 
       }
       if (!photoStep && hasPhotoStep) {
         switchStep(steps.length)
+        return
+      }
+      if (localExample) {
+        // The same rating, tags, comment and photo steps, with no upload,
+        // UUID command generation, server receipt or persistent review.
+        if (drafts.some(value => !value.ratingUnits)) throw new Error('Choose a rating for each example review.')
+        for (const item of steps) onSubmitted(item.subjectType)
+        onClose()
         return
       }
       if (hasPhotoStep) {
@@ -421,7 +433,7 @@ export function ReviewComposer({ orderId, order, sections, onClose, onSubmitted 
   const seller = section?.subjectType === 'resale_seller'
   const sellerId = order.sellerId
   useEffect(() => {
-    if (!seller || !sellerId) return
+    if (localExample || !seller || !sellerId) return
     const controller = new AbortController()
     void fetch(`/api/reviews/seller-avatar?id=${encodeURIComponent(sellerId)}`, {
       signal: controller.signal,
@@ -432,18 +444,18 @@ export function ReviewComposer({ orderId, order, sections, onClose, onSubmitted 
         setSellerAvatar({ sellerId, url: result.avatarUrl })
     }).catch(() => { /* Public avatar unavailable; retain the initials fallback. */ })
     return () => controller.abort()
-  }, [seller, sellerId])
+  }, [seller, sellerId, localExample])
   const product = section?.subjectType === 'shop_product' || section?.subjectType === 'resale_product'
   const name = product ? order.title : seller ? order.sellerName : order.shopName || order.sellerName
-  const image = product ? order.imageUrl : seller ? (sellerAvatar?.sellerId === sellerId ? sellerAvatar?.url : null) : order.shopLogo
+  const image = product ? order.imageUrl : seller ? (localExample ? localExample.sellerAvatarUrl : sellerAvatar?.sellerId === sellerId ? sellerAvatar?.url : null) : order.shopLogo
   const stepLabel = (item: ReviewSection) => group(item.subjectType) === 'product' ? 'Product' : item.subjectType === 'shop' ? 'Shop' : 'User'
   const shopReview = sections.some(({ subjectType }) => subjectType === 'shop' || subjectType === 'shop_product')
   const reviewVariant = shopReview ? 'green' : 'purple'
   const disabled = busy || Boolean(section && submittedSubjects.has(section.subjectType))
-  return (
-    <FadingDialog className={`${styles.dialog} ${styles.composer}${photoStep ? ` ${styles.photoComposer}` : ''}`} data-review-channel={shopReview ? 'shop' : 'resale'} aria-labelledby="review-composer-title" onRequestClose={close} focusAtTop dismissOnBackdrop={!busy}>
+  const composerClass = `${styles.dialog} ${styles.composer}${photoStep ? ` ${styles.photoComposer}` : ''}`
+  const content = (<>
       <header className={styles.header}>
-        <div><p>YOUR ORDER</p><h3 id="review-composer-title">#{order.id.slice(0, 8).toUpperCase()}</h3></div>
+        <div><p>{localExample ? 'EXAMPLE ORDER' : 'YOUR ORDER'}</p><h3 id="review-composer-title">{localExample ? 'Review example' : `#${order.id.slice(0, 8).toUpperCase()}`}</h3></div>
         <div className={styles.headerProgress}>
           <span className={styles.completed}>Completed</span>
         <div className={styles.steps} aria-label="Review progress">
@@ -501,12 +513,13 @@ export function ReviewComposer({ orderId, order, sections, onClose, onSubmitted 
       <footer className={styles.footer}>
         <div className={styles.stepActions}>
           {step > 0 && <ShiningButton variant={reviewVariant} desktopAppearance widthMode="full" showArrow={false} disabled={busy || stepPhase !== 'idle'} onClick={() => { if (photoStep) void changePhotoSelection(() => switchStep(step - 1)); else { setError(''); switchStep(step - 1) } }}>Back</ShiningButton>}
-          <ShiningButton variant={reviewVariant} desktopAppearance widthMode="full" showArrow={false} loading={busy} disabled={busy || stepPhase !== 'idle' || (!photoStep && !draft?.ratingUnits)} onClick={() => void advance()}>{photoStep ? 'Submit Review' : step < steps.length - 1 || hasPhotoStep ? 'Continue' : 'Submit Review'}</ShiningButton>
+          <ShiningButton variant={reviewVariant} desktopAppearance widthMode="full" showArrow={false} loading={busy} disabled={busy || stepPhase !== 'idle' || (!photoStep && !draft?.ratingUnits)} onClick={() => void advance()}>{!photoStep && (step < steps.length - 1 || hasPhotoStep) ? 'Continue' : localExample ? 'Finish example' : 'Submit Review'}</ShiningButton>
         </div>
-        <p className={styles.disclosure}>Your review will be public and cannot be edited.</p>
+        <p className={styles.disclosure}>{localExample ? 'Example only. Text and photos stay in this browser view and are not submitted.' : 'Your review will be public and cannot be edited.'}</p>
       </footer>
-    </FadingDialog>
-  )
+    </>)
+  if (localExample) return <section className={composerClass} data-review-channel={shopReview ? 'shop' : 'resale'} data-review-example="true" aria-labelledby="review-composer-title">{content}</section>
+  return <FadingDialog className={composerClass} data-review-channel={shopReview ? 'shop' : 'resale'} aria-labelledby="review-composer-title" onRequestClose={close} focusAtTop dismissOnBackdrop={!busy}>{content}</FadingDialog>
 }
 
 export function ReviewViewer({
