@@ -3,6 +3,7 @@ import { createMarketplaceClient } from '@/lib/supabase/server'
 import { requireMarketplaceUser, requireSameOriginWrite } from '@/lib/server/marketplace-auth'
 import { ListingApiError } from '@/lib/listing-validation'
 import { parseResaleSellerEdit, parseResaleSellerText } from '@/lib/resale-seller-details'
+import { preparePublicTextSafety } from '@/lib/server/content-safety-review-write'
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader('Cache-Control', 'private, no-store')
@@ -23,6 +24,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     let edit
     try { edit = parseResaleSellerEdit(req.body) }
     catch (error) { throw new ListingApiError(error instanceof Error ? error.message : 'Invalid seller introduction.') }
+    const current = await client.from('resale_seller_profiles').select('about,story').eq('user_id', user.id).maybeSingle()
+    if (current.error) throw new ListingApiError('Unable to load your seller introduction. Please retry.', 503)
+    const next = { about: current.data?.about ?? '', story: current.data?.story ?? '', [edit.field]: edit.value }
+    if (`${next.about}\n${next.story}`.trim()) await preparePublicTextSafety(client, user.id, [{ surface: 'profile_text', subjectKey: `${user.id.toLowerCase()}:resale-seller-profile`, text: `${next.about}\n${next.story}` }])
     // Only the edited field is sent. The omitted column keeps its default on INSERT
     // and is not overwritten by a concurrent edit to the other field on UPDATE.
     const { data, error } = await client.from('resale_seller_profiles')

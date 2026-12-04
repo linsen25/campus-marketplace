@@ -23,7 +23,7 @@ export default async function handler(req: NextApiRequest,res: NextApiResponse) 
   const d=result.data
   if(!d||d.access?.viewerId!==user.id||d.access.platform!==true)throw new ListingApiError('Invalid admin response.',503)
   if(reportId!==undefined){if(d.access.reports!==true||d.reportId!==reportId||!reportUuid(d.targetId)||!['product','shop','seller'].includes(d.targetKind)||(d.detail!==null&&(!d.detail||d.detail.id!==d.targetId)))throw new ListingApiError('Invalid report response.',503)}
-  else if(d.kind!==kind||!Array.isArray(d.rows)||d.rows.length>25||(d.next!==null&&(!reportUuid(d.next?.id)||typeof d.next?.at!=='string')))throw new ListingApiError('Invalid directory response.',503)
+  else if(d.kind!==kind||!Array.isArray(d.rows)||d.rows.length>25||d.rows.some((r: {id?:unknown;moderationStatus?:unknown}|null)=>!r||!reportUuid(r.id)||(r.moderationStatus!==undefined&&r.moderationStatus!=='active'&&r.moderationStatus!==(kind==='listings'?'removed':kind==='shops'?'paused':'restricted')))||(d.next!==null&&(!reportUuid(d.next?.id)||typeof d.next?.at!=='string')))throw new ListingApiError('Invalid directory response.',503)
   return res.status(200).json(d)
  }catch(e){return res.status(e instanceof ListingApiError?e.status:500).json({error:e instanceof ListingApiError?e.message:'Unable to load directory.'})}
 }

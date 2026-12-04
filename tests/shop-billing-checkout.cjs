@@ -19,6 +19,14 @@ let failure = null
 let customerCalls = 0
 let sessionCalls = 0
 let priceCalls = 0
+let wrongAmount
+let stripeFailureCalls = 0
+const fixturePrices = {
+  price_PlusMonthly: { amount: 199, term: 'auto_renew' },
+  price_PlusOneMonth: { amount: 299, term: 'one_month' },
+  price_ProMonthly: { amount: 499, term: 'auto_renew' },
+  price_ProOneMonth: { amount: 599, term: 'one_month' },
+}
 const actionId = '10000000-0000-4000-8000-000000000001'
 
 function rpc(_name, params) {
@@ -56,37 +64,26 @@ const stripe = {
   prices: {
     retrieve: async (id) => {
       priceCalls += 1
-      if (id === 'price_PlusMonthly')
-        return {
-          id,
-          livemode: false,
-          active: true,
-          currency: 'cad',
-          type: 'recurring',
-          recurring: { interval: 'month', interval_count: 1 },
-        }
-      if (id === 'price_PlusOneMonth')
-        return {
-          id,
-          livemode: false,
-          active: true,
-          currency: 'cad',
-          type: 'one_time',
-          recurring: null,
-        }
+      const fixture = fixturePrices[id]
+      assert.ok(fixture, 'Unexpected fixture Price')
+      const recurring = fixture.term === 'auto_renew'
       return {
         id,
         livemode: false,
         active: true,
         currency: 'cad',
-        type: 'recurring',
-        recurring: { interval: 'month', interval_count: 1 },
+        unit_amount: wrongAmount === undefined ? fixture.amount : wrongAmount,
+        type: recurring ? 'recurring' : 'one_time',
+        recurring: recurring ? { interval: 'month', interval_count: 1 } : null,
       }
     },
   },
   customers: {
     create: async (data, options) => {
-      if (failure === 'stripe') throw Error('Stripe unavailable')
+      if (failure === 'stripe') {
+        stripeFailureCalls += 1
+        throw Error('Stripe unavailable')
+      }
       if (!customers.has(options.idempotencyKey)) {
         customerCalls += 1
         customers.set(options.idempotencyKey, {
@@ -101,15 +98,19 @@ const stripe = {
   checkout: {
     sessions: {
       create: async (data, options) => {
-        if (failure === 'stripe') throw Error('Stripe unavailable')
-        const expected =
-          data.mode === 'payment' ? 'price_PlusOneMonth' : 'price_PlusMonthly'
-        assert.equal(data.line_items[0].price, expected)
+        if (failure === 'stripe') {
+          stripeFailureCalls += 1
+          throw Error('Stripe unavailable')
+        }
+        const fixture = fixturePrices[data.line_items[0].price]
+        assert.ok(fixture)
+        assert.equal(data.mode, fixture.term === 'one_month' ? 'payment' : 'subscription')
         if (!sessions.has(options.idempotencyKey)) {
           sessionCalls += 1
           sessions.set(options.idempotencyKey, {
-            id: 'cs_test_Synthetic',
-            url: 'https://checkout.stripe.test/synthetic',
+            id: `cs_test_Synthetic${sessions.size + 1}`,
+            url: `https://checkout.stripe.test/synthetic${sessions.size + 1}`,
+            fixturePriceId: data.line_items[0].price,
             livemode: false,
             metadata: data.metadata,
           })
@@ -122,6 +123,11 @@ const stripe = {
   },
 }
 
+const priceModule = { exports: {} }
+new Function('module', 'exports', ts.transpileModule(
+  fs.readFileSync(path.join(root, 'lib/shop-plan-prices.ts'), 'utf8'),
+  { compilerOptions: { module: 1, target: 7 } }
+).outputText)(priceModule, priceModule.exports)
 const source = fs.readFileSync(
   path.join(root, 'lib/server/shop-billing-checkout.ts'),
   'utf8'
@@ -133,6 +139,7 @@ const loaded = { exports: {} }
 new Function('require', 'module', 'exports', compiled)(
   (name) => {
     if (name === '@/lib/listing-validation') return { ListingApiError }
+    if (name === '@/lib/shop-plan-prices') return priceModule.exports
     if (name === '@/lib/server/financial-capabilities-service')
       return {
         createTrustedFinancialClient: () => ({
@@ -200,6 +207,30 @@ async function main() {
   assert.equal(customerCalls, 1, 'One-month reuses the owner-bound Customer')
   assert.equal(sessionCalls, 2, 'One-month Checkout is idempotent by action ID')
   assert.equal(priceCalls, 4, 'One-month Price is verified on every request')
+  assert.notEqual(first.checkoutUrl, oneMonthFirst.checkoutUrl)
+  for (const [term, expected, id] of [
+    ['auto_renew', 'price_ProMonthly', '90000000-0000-4000-8000-000000000009'],
+    ['one_month', 'price_ProOneMonth', 'a0000000-0000-4000-8000-00000000000a'],
+  ]) {
+    const request = { ...input, tier: 'pro', billingTerm: term, actionId: id }
+    const result = await loaded.exports.startShopBillingCheckout({}, request)
+    const retry = await loaded.exports.startShopBillingCheckout({}, request)
+    assert.deepEqual(retry, result)
+    assert.equal([...sessions.values()].find(row => row.url === result.checkoutUrl).fixturePriceId, expected)
+  }
+  for (const [index, amount] of [0, 9999, null].entries()) {
+    wrongAmount = amount
+    const before = sessionCalls
+    await assert.rejects(
+      () => loaded.exports.startShopBillingCheckout({}, {
+        ...input, actionId: `b0000000-0000-4000-8000-00000000000${index}`,
+      }),
+      error => error instanceof ListingApiError && error.status === 503
+    )
+    assert.equal(sessionCalls, before, 'Mismatched amount must not create a session')
+  }
+  wrongAmount = undefined
+  console.log('PASS four term/tier prices and rejection of mismatched or absent amounts')
   assert.equal(
     loaded.exports.checkoutModeForBillingTerm('one_month'),
     'payment'
@@ -277,12 +308,14 @@ async function main() {
         {},
         {
           tier: 'plus',
+          billingTerm: 'auto_renew',
           membershipRevision: revision,
           actionId: '70000000-0000-4000-8000-000000000007',
         }
       ),
-    (error) => error instanceof Error
+    (error) => error instanceof Error && !(error instanceof ListingApiError) && error.message === 'Stripe unavailable'
   )
+  assert.equal(stripeFailureCalls, 1, 'The failure must reach the mocked Stripe provider')
   console.log(
     'PASS Shop Billing Checkout fixtures: term-specific Test prices/modes, forged fields, revision/owner/database failures, Stripe failure, and idempotent Checkout creation.'
   )

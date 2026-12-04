@@ -1,6 +1,6 @@
 /* White Agreement surfaces; scoped to the shared negotiation and record. */
-.card,.dialogBody { --agreement-accent:#7c3aed; display:grid; gap:14px; color:#18181b; background:#fff; text-align:left; min-width:0; overflow-wrap:anywhere; font-size:13px; line-height:1.5; }
-.card[data-channel='shop'],.dialogBody[data-channel='shop'] { --agreement-accent:#008c19; }
+.card,.record,.dialogBody { --agreement-accent:#7c3aed; display:grid; gap:14px; color:#18181b; background:#fff; text-align:left; min-width:0; overflow-wrap:anywhere; font-size:13px; line-height:1.5; }
+.card[data-channel='shop'],.record[data-channel='shop'],.dialogBody[data-channel='shop'] { --agreement-accent:#008c19; }
 .card { width:min(410px,100%); margin:0 auto; border:1px solid #e4e4e7; border-radius:20px; padding:18px; }
 .dialog { width:min(560px,calc(100vw - 28px)); max-height:calc(100dvh - 32px); margin:auto; padding:0; background:#fff; color:#18181b; border:1px solid #e4e4e7; border-radius:20px; overflow:auto; }
 .dialogBody { padding:22px; }
@@ -30,7 +30,7 @@
 .requirement>svg { color:#52525b; }
 .requirement strong { font-weight:600; }
 .view { text-decoration:underline; text-underline-offset:3px; color:#52525b; min-height:32px; border-radius:8px; }
-.card :global(.shining-button--full),.dialogBody :global(.shining-button--full) { width:100%; }
+.card :global(.shining-button--full),.record :global(.shining-button--full),.dialogBody :global(.shining-button--full) { width:100%; }
 @media(max-width:420px){ .card{padding:14px;} .dialogBody{padding:16px;} .product{grid-template-columns:48px minmax(0,1fr);} .photo{width:48px;height:48px;} .price{grid-column:2;} .requirement{grid-template-columns:24px minmax(0,1fr) auto;} }
 
 /* Close only: Print and other controls retain their original geometry. */
@@ -75,3 +75,13 @@
 .dialogBody .icon[aria-label='Close Agreement']:focus-visible { outline:none; }
 .dialogBody .icon[aria-label='Close Agreement'] { border:0; box-shadow:none; }
 @media(max-width:420px) { .destinationCard { padding:10px; } .paymentSummary dl { padding:10px; } }
+
+/* Agreement result: one dialog surface, no nested conversation card. */
+.recordDialog { width: min(480px, calc(100vw - 28px)); }
+.record { width: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; }
+.record .header { align-items: center; }
+@media (max-width: 420px) {
+  .record .header { gap: 8px; }
+  .record .symbol { width: 36px; height: 36px; }
+  .record .icon { width: 32px; height: 36px; }
+}

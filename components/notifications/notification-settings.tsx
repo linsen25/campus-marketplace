@@ -2,6 +2,7 @@ import { ContentReadError } from '@/components/listings/content-state-error'
 import SquishSwitch from '@/components/react-bits/squish-switch'
 import { Skeleton } from '@/components/ui/skeleton'
 
+import { DevicePushSettings } from './device-push-settings'
 import styles from './notification-settings.module.css'
 import { useNotifications } from './notification-state'
 
@@ -53,6 +54,7 @@ export function NotificationSettings() {
           )}
         </div>
       ))}
+      {state.owner && !state.isDemo && <DevicePushSettings key={state.owner} owner={state.owner} />}
       {error && (
         <ContentReadError compact title="Unable to load notification preferences" message={error} onRetry={refresh} />
       )}

@@ -3,6 +3,7 @@ import { createHash } from 'crypto'
 import type Stripe from 'stripe'
 
 import { ListingApiError } from '@/lib/listing-validation'
+import { shopPlanPricesCents } from '@/lib/shop-plan-prices'
 import { createTrustedFinancialClient } from '@/lib/server/financial-capabilities-service'
 import {
   shopBillingCheckoutConfiguration,
@@ -98,10 +99,12 @@ export function checkoutModeForBillingTerm(
 function assertTestPrice(
   price: Stripe.Price,
   term: ShopBillingTerm,
-  expectedId: string
+  expectedId: string,
+  expectedAmountCents: number
 ) {
   if (
     price.id !== expectedId ||
+    price.unit_amount !== expectedAmountCents ||
     price.livemode ||
     !price.active ||
     price.currency.toLowerCase() !== 'cad'
@@ -211,7 +214,12 @@ export async function startShopBillingCheckout(
   const runtime = await stripeRuntime()
   const expectedPrice = config.checkoutPrices[input.billingTerm][input.tier]
   const price = await runtime.stripe.prices.retrieve(expectedPrice)
-  assertTestPrice(price, input.billingTerm, expectedPrice)
+  assertTestPrice(
+    price,
+    input.billingTerm,
+    expectedPrice,
+    shopPlanPricesCents[input.tier][input.billingTerm]
+  )
   const checkoutMode = checkoutModeForBillingTerm(input.billingTerm)
 
   let state = await command('prepare', user.id, input, config.platform, {

@@ -25,6 +25,7 @@ export function notificationTarget(value: unknown): string | null {
 }
 
 const copy: Record<string, [string, string]> = {
+  admin_customer_message: ['UU Customer Support', 'Open Notifications to read this customer support message.'],
   content_report_received: ['Report received', 'Your report has been received. UU will review it.'],
   content_report_upheld: ['Report upheld', 'UU reviewed your report and found it justified. Any enforcement action is handled separately.'],
   content_report_dismissed: ['Report dismissed', 'UU reviewed your report and did not uphold it.'],

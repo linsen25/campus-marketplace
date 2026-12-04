@@ -32,6 +32,8 @@ const listing = {
   meetingArea: null,
   meetingLocation: { label: 'Campus' },
   meetingLocationDetail: null,
+  preferredDeliveryMethod: null,
+  preferredDeliveryArea: null,
   estimatedDeliveryFeeCents: 0,
   status: 'available',
   seller: { id, displayName: 'real_seller' },
@@ -45,9 +47,11 @@ const page = { page: 1, hasNextPage: false, refreshAfterMs: 1000 }
 let result,
   error,
   calls = [],
-  options
+  options,
+  authMode = 'verified',
+  cookieScope = []
 process.env.NEXT_PUBLIC_SUPABASE_URL = 'http://127.0.0.1:1'
-process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'offline-only'
+process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'uu-offline-shop-fixture-key'
 global.fetch = async () => {
   throw Error('Network forbidden')
 }
@@ -62,20 +66,26 @@ function load(file) {
   }).outputText
   new Function('require', 'module', 'exports', code)(
     (name) => {
-      if (name === '@supabase/supabase-js')
+      if (name === '@supabase/ssr')
         return {
-          createClient: (url, key, opts) => {
+          parseCookieHeader: (header) => header.split(';').filter(Boolean).map(part => {
+            const [name, ...value] = part.trim().split('=')
+            return { name, value: value.join('=') }
+          }),
+          serializeCookieHeader: () => { throw Error('Unexpected cookie write') },
+          createServerClient: (url, key, opts) => {
             options = opts
             assert.equal(url, 'http://127.0.0.1:1')
-            assert.equal(key, 'offline-only')
-            return {
-              rpc: async (name, args) => {
-                calls.push({ name, args })
-                return { data: result, error }
-              },
-            }
+            assert.equal(key, 'uu-offline-shop-fixture-key')
+            cookieScope = opts.cookies.getAll()
+            return client
           },
         }
+      // This contract exercises SSR data loading, not React rendering.
+      if (name === 'react/jsx-runtime') return {
+        jsx: () => { throw Error('Unexpected render') },
+        jsxs: () => { throw Error('Unexpected render') },
+      }
       if (name === 'next/head') return () => null
       if (name === '@/components/shops/shop-page')
         return { ShopPage: () => null }
@@ -86,6 +96,29 @@ function load(file) {
     module.exports
   )
   return module.exports
+}
+const client = {
+  auth: { getUser: async () => ({
+    data: { user: authMode === 'anonymous' ? null : {
+      id, role: 'authenticated', email: authMode === 'admin' ? 'operator@admin.uu.invalid' : 'fixture@example.invalid',
+      email_confirmed_at: authMode === 'unverified' ? null : '2026-10-19T00:00Z',
+    } }, error: null,
+  }) },
+  from(table) {
+    assert.equal(table, 'profiles')
+    return { select(fields) {
+      assert.equal(fields, 'id,display_name')
+      return { eq(column, value) {
+        assert.equal(column, 'id'); assert.equal(value, id)
+        return { single: async () => ({ data: { id, display_name: 'Fixture' }, error: null }) }
+      } }
+    } }
+  },
+  rpc: async (name, args) => {
+    assert.equal(authMode, 'verified', 'Unauthorized transport invocation')
+    calls.push({ name, args })
+    return { data: result, error }
+  },
 }
 const source = load('lib/server/public-shop.ts'),
   handler = load('pages/api/public-shops/[[...segments]].ts').default
@@ -103,7 +136,7 @@ async function request(query = {}, method = 'GET') {
     },
   }
   await handler(
-    { query, method, headers: { cookie: 'private-owner-cookie' } },
+    { query, method, headers: { cookie: 'uu-shop-session=synthetic; uu-admin-auth-v1=must-not-cross' } },
     res
   )
   assert.match(headers['Cache-Control'], /no-store/)
@@ -114,14 +147,22 @@ async function main() {
     shops: [{ ...shop, email: 'must-not-leak', trialClaimed: true }],
     ...page,
   }
-  assert.deepEqual(await source.getPublicShops(), { shops: [shop], ...page })
-  assert.deepEqual(options.auth, {
-    persistSession: false,
-    autoRefreshToken: false,
-    detectSessionInUrl: false,
-  })
-  assert(!options.cookies)
+  assert.deepEqual(await source.getPublicShops(client), { shops: [shop], ...page })
   assert.equal(calls[0].name, 'marketplace_public_shops')
+  assert.deepEqual(calls[0].args, { p_query: {} })
+  result = { shops: [shop], page: 3, hasNextPage: true, refreshAfterMs: 999999 }
+  assert.deepEqual(await source.getPublicShops(client, { page: 3, pageSize: 15 }), {
+    shops: [shop], page: 3, hasNextPage: true, refreshAfterMs: 30000,
+  })
+  assert.deepEqual(calls.at(-1).args, { p_query: { page: 3, pageSize: 15 } })
+  for (const [mode, status] of [['anonymous', 401], ['unverified', 403], ['admin', 403]]) {
+    authMode = mode
+    const before = calls.length
+    await assert.rejects(source.getPublicShops(client), e => e.status === status)
+    assert.equal((await request()).code, status)
+    assert.equal(calls.length, before)
+  }
+  authMode = 'verified'
   result = {
     state: 'available',
     shop: { ...shop, privateSetting: 'secret' },
@@ -130,27 +171,30 @@ async function main() {
     ],
     ...page,
   }
-  const detail = await source.getPublicShop('real_seller')
+  const detail = await source.getPublicShop(client, 'real_seller')
   assert.equal(detail.state, 'available')
   assert.deepEqual(detail.listings, [listing])
   assert.deepEqual(detail.shop, shop)
+  const products = await source.getPublicShopProducts(client, { username: 'real_seller', page: 1 })
+  assert.deepEqual(products.listings, [listing])
+  assert.equal(calls.at(-1).name, 'marketplace_public_shop_products')
   assert(!JSON.stringify(detail).includes('privateSetting'))
   assert(!JSON.stringify(detail).includes('storage_bucket'))
   for (const state of ['unavailable', 'not_found']) {
     result = { state, shop, listings: [listing] }
-    assert.deepEqual(await source.getPublicShop('real_seller'), { state })
-    assert.deepEqual(await source.getPublicShopListing(id), { state })
+    assert.deepEqual(await source.getPublicShop(client, 'real_seller'), { state })
+    assert.deepEqual(await source.getPublicShopListing(client, id), { state })
   }
   const n = calls.length
-  assert.deepEqual(await source.getPublicShop('../private'), {
+  assert.deepEqual(await source.getPublicShop(client, '../private'), {
     state: 'not_found',
   })
-  assert.deepEqual(await source.getPublicShop('x'.repeat(21)), {
+  assert.deepEqual(await source.getPublicShop(client, 'x'.repeat(21)), {
     state: 'not_found',
   })
   assert.equal(calls.length, n)
   result = { state: 'available', listing, refreshAfterMs: 1000 }
-  assert.equal((await source.getPublicShopListing(id)).listing.id, id)
+  assert.equal((await source.getPublicShopListing(client, id)).listing.id, id)
   result = {
     state: 'available',
     listing: {
@@ -159,11 +203,18 @@ async function main() {
     },
     refreshAfterMs: 1000,
   }
-  await assert.rejects(source.getPublicShopListing(id), (e) => e.status === 503)
+  await assert.rejects(source.getPublicShopListing(client, id), (e) => e.status === 503)
   result = { shops: [], ...page }
   let r = await request()
   assert.equal(r.code, 200)
   assert.deepEqual(r.body.shops, [])
+  assert.deepEqual(cookieScope, [{ name: 'uu-shop-session', value: 'synthetic' }])
+  assert.equal(options.cookieOptions.httpOnly, true)
+  assert.equal(options.cookieOptions.sameSite, 'lax')
+  assert.equal(options.cookieOptions.path, '/')
+  assert.equal((await request({ segments: ['one', 'two'] })).code, 404)
+  assert.equal((await request({ kind: 'wrong' })).code, 400)
+  assert.equal((await request({ kind: 'listing', q: '{}' })).code, 400)
   assert.equal((await request({}, 'POST')).code, 405)
   assert.equal((await request({ q: '{' })).code, 400)
   assert.equal((await request({ q: ['{}', '{}'] })).code, 400)
@@ -178,50 +229,48 @@ async function main() {
   const route = load('pages/shop/[username].tsx')
   const headers = {}
   const res = { setHeader: (k, v) => (headers[k] = v) }
+  const req = { headers: { cookie: 'uu-shop-session=synthetic; uu-admin-auth-v1=must-not-cross' } }
+  const ssr = (username) => route.getServerSideProps({
+    params: { username }, req, res, resolvedUrl: '/shop/' + username,
+  })
+  for (const mode of ['anonymous', 'unverified', 'admin']) {
+    authMode = mode
+    const before = calls.length
+    assert.deepEqual(await ssr('real_seller'), {
+      redirect: { destination: '/?auth=signin&next=%2Fshop%2Freal_seller', permanent: false },
+    })
+    assert.equal(calls.length, before)
+  }
+  authMode = 'verified'
   result = { state: 'unavailable' }
   assert.deepEqual(
-    await route.getServerSideProps({
-      params: { username: 'real_seller' },
-      res,
-    }),
-    { props: { message: 'This shop is temporarily unavailable.' } }
+    await ssr('real_seller'),
+    { props: { __uuMarketplaceActor: id, message: 'This shop is temporarily unavailable.' } }
   )
   result = { state: 'not_found' }
   assert.deepEqual(
-    await route.getServerSideProps({
-      params: { username: 'real_seller' },
-      res,
-    }),
+    await ssr('real_seller'),
     { notFound: true }
   )
   result = { state: 'available', shop, listings: [listing], ...page }
   assert.equal(
     (
-      await route.getServerSideProps({
-        params: { username: 'REAL_SELLER' },
-        res,
-      })
+      await ssr('REAL_SELLER')
     ).redirect.destination,
     '/listings?shop=real_seller'
   )
-  const loaded = await route.getServerSideProps({
-    params: { username: 'real_seller' },
-    res,
-  })
+  const loaded = await ssr('real_seller')
   assert.equal(loaded.redirect.destination, '/listings?shop=real_seller')
   error = { code: 'XX000' }
   assert.equal(
     (
-      await route.getServerSideProps({
-        params: { username: 'real_seller' },
-        res,
-      })
+      await ssr('real_seller')
     ).props.message,
     'Shop unavailable. Please retry.'
   )
   assert.equal(res.statusCode, 503)
   console.log(
-    'PASS B15 public API/SSR: anonymous authority, whitelist, unavailable/not-found/error, canonical username, bounded transport and no Demo/private fallback'
+    'PASS B15 verified Shop API/SSR: anonymous/unverified/admin denied, cookie isolation, whitelist, paging, unavailable/not-found/error, canonical username, bounded transport and no Demo/private fallback'
   )
 }
 main().catch((e) => {

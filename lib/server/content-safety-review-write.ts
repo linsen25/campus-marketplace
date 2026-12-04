@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { createHash } from 'node:crypto'
 import { ListingApiError } from '@/lib/listing-validation'
 import type { MarketplaceClient } from '@/lib/supabase/server'
 import type { ReviewSubjectType } from '@/types/review'
@@ -27,6 +28,21 @@ const unavailable = () =>
     'Content safety service is temporarily unavailable. Please retry.',
     503
   )
+
+/**
+ * A trusted server has persisted the exact public text for an administrator.
+ * This is deliberately an error response: the protected write has not run and
+ * the caller must not claim that publication succeeded.
+ */
+export class ContentSafetyManualReviewError extends ListingApiError {
+  constructor() {
+    super(
+      'This content is awaiting administrator review. It has not been published.',
+      422
+    )
+    this.name = 'ContentSafetyManualReviewError'
+  }
+}
 
 // The database migration publishes this RPC in the same transaction as the
 // receipt triggers.  This is deliberately a database contract check, rather
@@ -77,9 +93,21 @@ async function recordDecision(
     throw unavailable()
   const checkedAt = Date.now()
   const result = await inspectPublicText({ ownerId, subjectId, surface }, text)
-  const evidence = result.evidence.find(
+  const providerEvidence = result.evidence.find(
     (row) => row.check === 'harmful_content'
   )
+  const platformEvidence = result.evidence.find(
+    (row) => row.check === 'platform_rules'
+  )
+  // A platform hold deliberately short-circuits provider transfer. It can
+  // record a non-allow receipt, but must never authorize publication alone.
+  const evidence =
+    providerEvidence ??
+    (result.decision.status !== 'allow' &&
+    platformEvidence &&
+    platformEvidence.status !== 'allow'
+      ? platformEvidence
+      : undefined)
   if (!evidence) throw unavailable()
   const decision =
     evidence.status === 'unavailable' ? 'unavailable' : result.decision.status
@@ -90,6 +118,31 @@ async function recordDecision(
       detectSessionInUrl: false,
     },
   })
+  if (decision === 'review') {
+    const { data, error } = await service.rpc(
+      'marketplace_queue_content_safety_text_review',
+      {
+        p_owner_id: ownerId,
+        p_surface: surface,
+        p_subject_key: subjectId,
+        p_digest: result.subject.digest,
+        p_policy_version: policyVersion,
+        p_content: text,
+        p_reason: result.decision.reason,
+        p_checked_at: new Date(checkedAt).toISOString(),
+      }
+    )
+    if (error || !data || typeof data !== 'object') throw unavailable()
+    const state = (data as { state?: unknown }).state
+    if (state === 'approved') return
+    if (state === 'pending') throw new ContentSafetyManualReviewError()
+    if (state === 'rejected')
+      throw new ListingApiError(
+        'This text was not approved for publication. Please revise it and retry.',
+        422
+      )
+    throw unavailable()
+  }
   const { error } = await service.rpc(
     'marketplace_record_content_safety_text',
     {
@@ -111,6 +164,85 @@ async function recordDecision(
       'This text cannot be published automatically. Please revise it and retry.',
       422
     )
+}
+
+export async function prepareUsernameSafety(
+  client: MarketplaceClient,
+  ownerId: string,
+  username: string
+) {
+  await preparePublicTextSafety(client, ownerId, [
+    {
+      surface: 'profile_text',
+      subjectKey: `${ownerId.toLowerCase()}:username`,
+      text: username,
+    },
+  ])
+}
+
+/**
+ * Initial signup has no profile UUID.  The opaque HttpOnly pending-signup
+ * capability, not a browser-supplied owner id, is the authorization subject.
+ */
+export async function prepareSignupUsernameSafety(
+  client: MarketplaceClient,
+  ticket: string,
+  username: string
+) {
+  if (!(await contentSafetyEnforced(client))) return
+  if (!/^[a-f0-9]{64}$/.test(ticket)) throw unavailable()
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const key = process.env.SUPABASE_SECRET_KEY
+  if (
+    typeof window !== 'undefined' ||
+    url !== 'https://uqhyjpjiznpgomuizfqe.supabase.co' ||
+    !key ||
+    !/^sb_secret_[A-Za-z0-9_-]+$/.test(key)
+  )
+    throw unavailable()
+  const ticketHash = createHash('sha256').update(ticket).digest('hex')
+  const checkedAt = Date.now()
+  const result = await inspectPublicText(
+    {
+      ownerId: 'signup',
+      subjectId: `signup:${ticketHash}`,
+      surface: 'profile_text',
+    },
+    username
+  )
+  const provider = result.evidence.find((row) => row.check === 'harmful_content')
+  const platform = result.evidence.find((row) => row.check === 'platform_rules')
+  const evidence =
+    provider ??
+    (result.decision.status !== 'allow' && platform?.status !== 'allow'
+      ? platform
+      : undefined)
+  if (!evidence || evidence.status === 'unavailable') throw unavailable()
+  const service = createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  })
+  const { data, error } = await service.rpc(
+    'marketplace_record_pending_signup_content_safety',
+    {
+      p_ticket: ticket,
+      p_username: username,
+      p_digest: result.subject.digest,
+      p_policy_version: policyVersion,
+      p_decision: result.decision.status,
+      p_reason: result.decision.reason,
+      p_checked_at: new Date(checkedAt).toISOString(),
+    }
+  )
+  if (error || !data || typeof data !== 'object') throw unavailable()
+  const state = (data as { state?: unknown }).state
+  if (state === 'allow' || state === 'approved') return
+  if (state === 'pending') throw new ContentSafetyManualReviewError()
+  if (state === 'rejected' || result.decision.status === 'reject')
+    throw new ListingApiError(
+      'This username was not approved. Choose a different username.',
+      422
+    )
+  throw unavailable()
 }
 
 /** Shared trusted-server receipt signer. Do not call from browser code. */

@@ -13,6 +13,13 @@ import { requireUuServerSecret } from '@/lib/server/supabase-secret'
 const cookieName = 'marketplace-pending-signup'
 export const newSignupTicket = () => randomBytes(32).toString('hex')
 
+export function pendingSignupTicket(req: NextApiRequest) {
+  const ticket = parseCookieHeader(req.headers.cookie || '').find(
+    ({ name }) => name === cookieName
+  )?.value
+  return ticket && /^[0-9a-f]{64}$/.test(ticket) ? ticket : null
+}
+
 // Read-only recovery proof. This staging-first RPC is deliberately unavailable
 // on production until a separately authorized production rollout.
 export async function isPendingSignupResumable(req: NextApiRequest) {
@@ -67,10 +74,8 @@ export async function correctPendingUsername(
   email: string,
   username: string
 ) {
-  const ticket = parseCookieHeader(req.headers.cookie || '').find(
-    ({ name }) => name === cookieName
-  )?.value
-  if (!ticket || !/^[0-9a-f]{64}$/.test(ticket))
+  const ticket = pendingSignupTicket(req)
+  if (!ticket)
     throw new ListingApiError(pendingSignupUnavailableMessage, 403)
   const ref = requireMessagesEnvironment()
   let secret: ReturnType<typeof requireUuServerSecret>
@@ -103,4 +108,34 @@ export async function correctPendingUsername(
       message = 'Choose a valid, non-reserved username.'
     throw new ListingApiError(message, error.code === '23505' ? 409 : 400)
   }
+}
+
+/** Service-only lookup used to bind a text receipt to the existing pending
+ * Auth identity before its protected profile row is changed. */
+export async function pendingSignupOwner(
+  req: NextApiRequest,
+  email: string
+) {
+  const ticket = pendingSignupTicket(req)
+  if (!ticket)
+    throw new ListingApiError(pendingSignupUnavailableMessage, 403)
+  const ref = requireMessagesEnvironment()
+  let secret: ReturnType<typeof requireUuServerSecret>
+  try {
+    secret = requireUuServerSecret()
+  } catch {
+    throw new ListingApiError('Signup editing is temporarily unavailable.', 503)
+  }
+  if (secret.ref !== ref)
+    throw new ListingApiError('Signup editing is temporarily unavailable.', 503)
+  const admin = createClient(secret.url, secret.key, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  })
+  const { data, error } = await admin.rpc(
+    'marketplace_pending_signup_content_safety_owner',
+    { p_ticket: ticket, p_email: email }
+  )
+  if (error || typeof data !== 'string' || !/^[0-9a-f-]{36}$/i.test(data))
+    throw new ListingApiError(pendingSignupUnavailableMessage, 403)
+  return { ownerId: data, ticket }
 }

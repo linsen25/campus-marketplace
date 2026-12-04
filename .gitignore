@@ -44,3 +44,11 @@ yarn-error.log*
 .env.uu.local
 /tests/artifacts/
 *.tsbuildinfo
+
+# UU local development artifacts
+/.next-fullbaseline-dev/
+/.next-local-trial-dev/
+/.uu-staged-migrations/
+/.uu-backups/
+__pycache__/
+/UU-*.zip

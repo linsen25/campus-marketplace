@@ -16,5 +16,19 @@ async function main(){
  result={data:{access,reportId:id,targetId:action,targetKind:'product',detail:{id:action,description:'Test'}},error:null};assert.equal((await invoke(directory,'GET',{reportId:id})).code,200);assert.equal(calls.at(-1).name,'marketplace_admin_report_target');result.data.detail.id=other;assert.equal((await invoke(directory,'GET',{reportId:id})).code,503);
  result={data:null,error:{code:'42501',message:'private'}};assert.equal((await invoke(directory,'GET',{reportId:id})).code,403);
  const page=read('pages/admin/index.tsx'),component=read('components/admin/admin-directory.tsx');compile('pages/admin/index.tsx');compile('components/admin/admin-directory.tsx');assert.match(page,/isDirectory\(view\) && access.platform/);assert.ok(component.includes('if(!expanded)return'));assert.ok(!component.slice(component.indexOf('export function DirectoryPreview'),component.indexOf('export default function AdminDirectory')).includes('marketplaceRequest'));
+ const md=load('lib/admin-moderation-directory.ts',{'@/lib/shop-report':deps['@/lib/shop-report']});
+ const selector=load('pages/api/admin/moderation-reports.ts',{...deps,'@/lib/admin-moderation-directory':md}).default;
+ const fullAccess={...access,role:'administrator',audit:true};const query={targetKind:'product',targetId:action};const row={id,targetKind:'product',targetId:action,status:'upheld',reason:'other',decidedAt:'2026-12-01T00:00:00Z'};
+ result={data:{access:fullAccess,targetKind:'product',targetId:action,rows:[row],next:null},error:null};
+ assert.equal((await invoke(selector,'GET',query)).code,200);assert.equal(calls.at(-1).name,'marketplace_admin_moderation_reports');assert.equal(calls.at(-1).args.p_target_id,action);
+ for(const bad of [{...row,targetId:other},{...row,targetKind:'shop'},{...row,status:'pending'}]){result.data.rows=[bad];assert.equal((await invoke(selector,'GET',query)).code,503)}
+ result.data.rows=[row];result.data.access={...fullAccess,viewerId:other};assert.equal((await invoke(selector,'GET',query)).code,503);result.data.access={...fullAccess,reports:false};assert.equal((await invoke(selector,'GET',query)).code,503);
+ assert.equal((await invoke(selector,'GET',{...query,id})).code,400);assert.equal((await invoke(selector,'POST',query)).code,405);
+ result={data:null,error:{code:'42501'}};assert.equal((await invoke(selector,'GET',query)).code,403);
+ const listing=load('pages/api/admin/listing-moderation.ts',{...deps,'@/lib/admin-listing-moderation':load('lib/admin-listing-moderation.ts',{'@/lib/shop-report':deps['@/lib/shop-report']})}).default;
+ result={data:{reportId:id,listingId:other,status:'active',canRemove:true,canRestore:false,blockReason:null,removedAt:null,restoredAt:null},error:null};
+ const before=calls.length;assert.equal((await invoke(listing,'POST',{reportId:id,targetId:action},{viewerId:actor,actionId:id,action:'remove',reason:'fixture'})).code,409);assert.equal(calls.length,before+1);assert.equal(calls.at(-1).name,'marketplace_admin_listing_moderation_status');
+ compile('components/admin/admin-directory-moderation.tsx');
+ console.log('PASS target-bound report selector and wrong-target write rejection (API mocks, not database/browser)');
  console.log('PASS compact directory API mock, validation, viewer and report binding, preview isolation (not browser)');
 }main().catch(e=>{console.error(e);process.exitCode=1})

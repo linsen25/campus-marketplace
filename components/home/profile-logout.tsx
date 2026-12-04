@@ -34,6 +34,16 @@ function welcomeReady(): Promise<void> {
   })
 }
 
+// Only the cookie-backed verification may publish a completed sign-out.
+function publishVerifiedSignOut() {
+  window.dispatchEvent(new Event('marketplace-session-signout-confirmed'))
+  try {
+    localStorage.setItem('marketplace-session-signout-confirmed', String(Date.now()))
+  } catch {
+    // The same-tab lifecycle does not depend on persistent storage.
+  }
+}
+
 // Lives above routed pages so the modal cover survives Home unmounting.
 export function ProfileLogoutProvider({ children }: { children: ReactNode }) {
   const router = useRouter()
@@ -65,11 +75,13 @@ export function ProfileLogoutProvider({ children }: { children: ReactNode }) {
         )
         if (session.seller)
           throw new Error('Your session is still active. Please retry.')
+        publishVerifiedSignOut()
       }
       setStage(2)
       // A fast provider response must not expose the destination through the
       // still-closing panels. Use their actual animation completion event.
       await sourceCovered
+      window.dispatchEvent(new Event('marketplace-session-signout-covered'))
       if (location.pathname !== '/' && !(await router.replace('/')))
         throw new Error('Unable to open Welcome.')
       await welcomeReady()
@@ -96,6 +108,7 @@ export function ProfileLogoutProvider({ children }: { children: ReactNode }) {
           )
           if (session.seller)
             throw new Error('Your session is still active. Please retry.')
+          publishVerifiedSignOut()
           return () => attempt(username, true)
         } catch (error) {
           busy.current = false

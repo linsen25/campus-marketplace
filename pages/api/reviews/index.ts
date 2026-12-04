@@ -1,4 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { requireMarketplaceUser } from '@/lib/server/marketplace-auth'
 
 import { ListingApiError } from '@/lib/listing-validation'
 import { createMarketplaceClient } from '@/lib/supabase/server'
@@ -18,7 +19,7 @@ export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse
 ) {
-  res.setHeader('Cache-Control', process.env.UU_REVIEW_PHOTOS_ENABLED === '1' ? 'private, no-store' : 'public, max-age=60, s-maxage=60')
+  res.setHeader('Cache-Control', 'private, no-store, max-age=0')
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET')
     return res.status(405).json({ error: 'Method not allowed.' })
@@ -44,6 +45,7 @@ export default async function handler(
     )
       throw new ListingApiError('Invalid review cursor.')
     const client = createMarketplaceClient({ req, res })
+    await requireMarketplaceUser(client)
     const summary = await client.rpc('marketplace_get_review_summary', {
       p_subject_type: subjectType,
       p_subject_id: subjectId,

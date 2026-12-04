@@ -91,7 +91,7 @@ for (const name of [
 
 const child = spawn(
   process.execPath,
-  ['node_modules/next/dist/bin/next', 'dev', '-p', '3000', ...(stripeTest ? ['-H', '127.0.0.1'] : [])],
+  ['node_modules/next/dist/bin/next', 'dev', '--webpack', '-p', '3000', ...(stripeTest ? ['-H', '127.0.0.1'] : [])],
   {
     cwd: process.cwd(),
     env: {
@@ -106,6 +106,8 @@ const child = spawn(
       STRIPE_APPLICATION_ORIGIN: 'http://localhost:3000',
       STRIPE_PROVIDER_ENABLED: stripeTest ? 'true' : 'false',
       STRIPE_ORDER_PAYMENTS_ENABLED: stripeOrderTest ? 'true' : 'false',
+      // The launcher binds this explicit Sandbox mode to loopback only.
+      UU_STRIPE_LOCAL_ORDER_TEST: stripeOrderTest ? 'true' : 'false',
       STRIPE_ORDER_REFUNDS_ENABLED: 'false',
       STRIPE_ORDER_TRANSFERS_ENABLED: 'false',
       STRIPE_ORDER_TRANSFERS_CREATE_APPROVED: 'false',

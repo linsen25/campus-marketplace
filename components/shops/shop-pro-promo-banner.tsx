@@ -1,6 +1,6 @@
 import { AnimatePresence, m, useReducedMotion } from 'framer-motion'
 import { X } from 'lucide-react'
-import Image from 'next/image'
+import Image from 'next/legacy/image'
 import { useState } from 'react'
 
 import ShiningButton from '@/components/animata/button/shining-button'

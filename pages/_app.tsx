@@ -122,7 +122,7 @@ export default function App(props: AppProps) {
     )
   }
   return (
-    <MarketplaceSessionProvider>
+    <MarketplaceSessionProvider expectedActorId={typeof props.pageProps.__uuMarketplaceActor === 'string' ? props.pageProps.__uuMarketplaceActor : null}>
       <MarketplacePresence />
       <AuthModalProvider>
         <DesktopRouteTransitionProvider>

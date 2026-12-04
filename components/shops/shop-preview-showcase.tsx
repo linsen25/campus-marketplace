@@ -2,6 +2,7 @@ import {
   ChartNoAxesColumn,
   ChevronRight,
   Heart,
+  MessageCircle,
   Package,
   Settings,
 } from 'lucide-react'
@@ -33,6 +34,14 @@ const previews = [
       'Every sale is a new milestone! See how your shop is doing, celebrate your progress, and discover what could help you grow. Start with the essentials on Plus, and unlock deeper insights with Pro.',
     imagePath: '/static/images/shop-plans/shop-analysis-preview.png',
     Icon: ChartNoAxesColumn,
+  },
+  {
+    key: 'shop-reviews',
+    title: 'Shop Reviews',
+    description:
+      'See what buyers think of your shop. Track ratings and reply rates, filter customer feedback, and respond to reviews from one workspace.',
+    imagePath: '/static/images/shop-plans/shop-reviews-preview.png',
+    Icon: MessageCircle,
   },
   {
     key: 'shop-settings',

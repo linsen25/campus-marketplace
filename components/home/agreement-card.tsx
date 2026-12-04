@@ -136,7 +136,7 @@ export function SharedAgreementDialog({ offer, listing, viewerId, loading, onClo
     </div>
   </FadingDialog>
 }
-export function AgreementCard({ agreement, onView, viewerId, channel, inlineView = false }: { agreement: Agreement; onView: () => void; viewerId?: string; channel?: 'shop'|'resale'; inlineView?: boolean }) {
+export function AgreementCard({ agreement, onView, viewerId, channel, inlineView = false, onClose }: { agreement: Agreement; onView: () => void; viewerId?: string; channel?: 'shop'|'resale'; inlineView?: boolean; onClose?: () => void }) {
   const [open,setOpen] = useState(false)
   const [order,setOrder] = useState<FormalOrder | null>(null)
   const [photos,setPhotos] = useState<string[]>([])
@@ -154,8 +154,8 @@ export function AgreementCard({ agreement, onView, viewerId, channel, inlineView
   const terms = agreement.terms
   const variant = (order?.listingProvenance?.channel || channel) === 'shop' ? 'green' : 'purple'
   const print = () => { if (!order || !agreement.buyerConfirmedAt || !agreement.sellerConfirmedAt || !openAgreementPrint({order,terms,buyerConfirmedAt:agreement.buyerConfirmedAt,sellerConfirmedAt:agreement.sellerConfirmedAt})) setError('Unable to open print. Check the Order and popup permissions.') }
-  return <article className={css.card} data-agreement-status={agreement.status} data-channel={variant === 'green' ? 'shop' : 'resale'}>
-    <Title confirmed={confirmed} print={confirmed ? print : undefined}/>
+  return <article className={onClose ? css.record : css.card} data-agreement-status={agreement.status} data-channel={variant === 'green' ? 'shop' : 'resale'}>
+    <Title confirmed={confirmed} close={onClose} print={confirmed ? print : undefined}/>
     {!confirmed && <p className={css.muted}>Order {agreement.status}. Check recorded confirmation status.</p>}
     <Product title={agreement.listingTitle} images={photos} amount={terms.itemAmountCents} summary={`${offerPaymentLabel(terms)} · ${terms.fulfillment === 'on_campus' ? 'Meeting' : 'Delivery'}`}/>
     <Confirmation buyer={agreement.buyerConfirmedAt} seller={agreement.sellerConfirmedAt}/>
@@ -169,5 +169,5 @@ export function AgreementCard({ agreement, onView, viewerId, channel, inlineView
 }
 
 export function FadingAgreementResult({ agreement, userId, channel, onClose, onOrder }: { agreement:Agreement; userId:string; channel?:'shop'|'resale'; onClose:()=>void; onOrder:()=>void }) {
-  return <FadingDialog className={css.dialog} aria-label="Agreement record" onRequestClose={onClose} focusAtTop><div className={css.dialogBody} data-channel={channel}><button type="button" className={css.icon} aria-label="Close Agreement" onClick={onClose}><X size={20}/></button><AgreementCard agreement={agreement} viewerId={userId} channel={channel} inlineView onView={onOrder}/></div></FadingDialog>
+  return <FadingDialog className={`${css.dialog} ${css.recordDialog}`} aria-label="Agreement record" onRequestClose={onClose} focusAtTop><div className={css.dialogBody} data-channel={channel}><AgreementCard agreement={agreement} viewerId={userId} channel={channel} inlineView onView={onOrder} onClose={onClose}/></div></FadingDialog>
 }

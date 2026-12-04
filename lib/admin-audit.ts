@@ -1,11 +1,12 @@
 import type { AdminAccess, AdminCursor } from '@/lib/admin-console'
 import { reportUuid, validReportText } from '@/lib/shop-report'
 
-export type AuditSource = 'report' | 'review' | 'mail'
+export type AuditSource = 'report' | 'review' | 'mail' | 'contentSafety'
 export type AuditCursor = {
   report: AdminCursor | null
   review: AdminCursor | null
   mail: AdminCursor | null
+  contentSafety: AdminCursor | null
 }
 export type AuditRecord = {
   source: AuditSource
@@ -22,6 +23,7 @@ export type AuditPage = {
   rows: AuditRecord[]
   next: AuditCursor | null
   mailAvailable?: boolean
+  contentSafetyAvailable?: boolean
 }
 type SourcePage = {
   access: AdminAccess
@@ -33,6 +35,7 @@ export const initialAuditCursor: AuditCursor = {
   report: null,
   review: null,
   mail: null,
+  contentSafety: null,
 }
 
 function stamp(value: string): [number, number] {
@@ -248,6 +251,28 @@ export function readAuditSource(
         note: row.note,
       }
     }
+    if (source === 'contentSafety') {
+      if (
+        !validAuditTime(row.at) ||
+        !reportUuid(row.actorId) ||
+        typeof row.targetKind !== 'string' ||
+        !['listing_text', 'shop_text', 'profile_text', 'review_text', 'review_reply'].includes(row.targetKind) ||
+        typeof row.target !== 'string' ||
+        typeof row.action !== 'string' ||
+        !['approved', 'rejected'].includes(row.action)
+      )
+        throw new Error('Invalid content safety audit row.')
+      return {
+        source,
+        id: row.id,
+        at: row.at,
+        targetKind: row.targetKind,
+        target: row.target,
+        action: row.action === 'approved' ? 'Content approved' : 'Content rejected',
+        actorId: row.actorId,
+        note: row.note,
+      }
+    }
     if (
       !validAuditTime(row.createdAt) ||
       !reportUuid(row.actorId) ||
@@ -295,9 +320,10 @@ export function mergeAuditPages(
   report: SourcePage,
   review: SourcePage,
   mail: SourcePage,
+  contentSafety: SourcePage,
   before: AuditCursor
 ): AuditPage {
-  for (const page of [review, mail])
+  for (const page of [review, mail, contentSafety])
     if (
       report.access.viewerId !== page.access.viewerId ||
       report.access.role !== page.access.role ||
@@ -305,26 +331,30 @@ export function mergeAuditPages(
       report.access.platform !== page.access.platform
     )
       throw new Error('Audit access changed.')
-  const rows = [...report.rows, ...review.rows, ...mail.rows]
+  const rows = [...report.rows, ...review.rows, ...mail.rows, ...contentSafety.rows]
     .sort(compareAudit)
     .slice(0, auditPageSize)
   const next: AuditCursor = { ...before }
   let reports = 0,
     reviews = 0,
-    mails = 0
+    mails = 0,
+    contentSafetyCount = 0
   for (const row of rows) {
     next[row.source] = { at: row.at, id: row.id }
     if (row.source === 'report') reports++
     else if (row.source === 'review') reviews++
-    else mails++
+    else if (row.source === 'mail') mails++
+    else contentSafetyCount++
   }
   // Only advance each source past records actually emitted, not the whole fetched page.
   const more =
     reports < report.rows.length ||
     reviews < review.rows.length ||
     mails < mail.rows.length ||
+    contentSafetyCount < contentSafety.rows.length ||
     report.next !== null ||
     review.next !== null ||
-    mail.next !== null
+    mail.next !== null ||
+    contentSafety.next !== null
   return { access: report.access, rows, next: more ? next : null }
 }

@@ -139,7 +139,7 @@ function ChangeDialog({
   }
   const [cooldownBlocked, setCooldownBlocked] = useState(false)
   async function saveUsername() {
-    if (submitting.current || !validUsername(value) || reservedUsername(value) || value === username || availability !== true || cooldown || cooldownBlocked) return
+    if (submitting.current || !validUsername(value) || reservedUsername(value) || value === username || availability !== true || cooldown || cooldownBlocked || (nextAllowedAt && Date.parse(nextAllowedAt) > Date.now())) return
     submitting.current = true
     setSaving(true)
     setSaveError('')
@@ -188,9 +188,21 @@ function ChangeDialog({
       clearTimeout(timer)
     }
   }, [kind, value, username])
-  const cooldown = Boolean(
-    nextAllowedAt && Date.parse(nextAllowedAt) > Date.now()
-  )
+  const [cooldownNow, setCooldownNow] = useState(() => Date.now())
+  const cooldownDeadline = nextAllowedAt ? Date.parse(nextAllowedAt) : NaN
+  useEffect(() => {
+    if (kind !== 'username' || !Number.isFinite(cooldownDeadline)) return undefined
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const update = () => {
+      const currentTime = Date.now()
+      setCooldownNow(currentTime)
+      if (cooldownDeadline > currentTime)
+        timer = setTimeout(update, Math.min(cooldownDeadline - currentTime, 2147483647))
+    }
+    update()
+    return () => clearTimeout(timer)
+  }, [kind, cooldownDeadline])
+  const cooldown = Number.isFinite(cooldownDeadline) && cooldownDeadline > cooldownNow
   let availabilityLabel = 'Availability not yet confirmed'
   if (availability !== null)
     availabilityLabel = availability
@@ -649,7 +661,7 @@ export function ProfileOverview({
                   <div className={`${styles.accountRow} ${styles.profileOverviewRow}`}>
                     <ShieldCheck size={20} aria-hidden="true" />
                     <div>
-                      <span className={styles.fieldLabel}>Email verification</span>
+                      <span className={styles.fieldLabel}>{account && isWesternEmail(account.email) ? 'UWO email verification' : 'Email verification'}</span>
                       {loading ? (
                         <Skeleton className={styles.identitySkeleton} />
                       ) : account ? (
@@ -657,7 +669,6 @@ export function ProfileOverview({
                           <ProfileStatus tone={account.emailVerified ? 'success' : 'warning'}>
                             {account.emailVerified ? 'Verified' : 'Not verified'}
                           </ProfileStatus>
-                          {isWesternEmail(account.email) && <UwoVerificationBadge />}
                         </div>
                       ) : (
                         <p>{unavailable}</p>

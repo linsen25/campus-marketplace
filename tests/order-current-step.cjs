@@ -10,7 +10,7 @@ new Function(
     compilerOptions: { module: ts.ModuleKind.CommonJS },
   }).outputText
 )(moduleUnderTest, moduleUnderTest.exports)
-const { currentOrderStep, currentOrderProgress, participantOrderStatus } =
+const { currentOrderStep, currentOrderProgress, participantOrderStatus, workspaceOrderProgress } =
   moduleUnderTest.exports
 const order = {
   lifecycle: 'open',
@@ -185,6 +185,27 @@ assert.deepEqual(currentOrderProgress(external, externalData).steps, [
   'Completed',
 ])
 assert.equal(currentOrderProgress(external, externalData).completed, 1)
+for (const candidate of [external, order]) {
+  assert.equal(workspaceOrderProgress(candidate, externalData, false, false).current, 1)
+  assert.equal(workspaceOrderProgress(candidate, null, false, false).current, null)
+  assert.equal(workspaceOrderProgress(candidate, externalData, true, false).current, null)
+  assert.equal(workspaceOrderProgress(candidate, externalData, false, true).current, null)
+  for (const state of ['payment_pending', 'awaiting_seller', 'disputed', 'finalized']) {
+    const paused = { fulfillment: { ...externalData.fulfillment, cancellation: { state } } }
+    const historical = currentOrderProgress(candidate, paused)
+    const compact = workspaceOrderProgress(candidate, paused, false, false)
+    assert.equal(currentOrderStep(candidate, paused), 'cancellation')
+    assert.equal(historical.current, null, 'Cancellation must pause historical progress')
+    assert.equal(compact.current, null, 'Cancellation must pause workspace progress')
+    assert.equal(historical.completed, 1)
+    assert.equal(compact.completed, 1)
+    assert.equal(compact.terminal, false)
+  }
+  const complete = workspaceOrderProgress({ ...candidate, lifecycle: 'completed' }, null, false, false)
+  assert.equal(complete.completed, 3)
+  assert.equal(complete.current, null)
+}
+console.log('PASS cancellation/unavailable progress mapping for External and UU Pay')
 externalData.fulfillment.externalExchange.status = 'buyer_confirmed'
 assert.equal(currentOrderProgress(external, externalData).current, 2)
 externalData.fulfillment.externalExchange.status = 'disputed'

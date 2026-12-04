@@ -1,4 +1,5 @@
-import { createClient } from '@supabase/supabase-js'
+import type { MarketplaceClient } from '@/lib/supabase/server'
+import { requireMarketplaceUser } from '@/lib/server/marketplace-auth'
 
 import { productDeliveryArea } from '@/lib/product-destination'
 import { validUsername } from '@/lib/auth-username'
@@ -175,18 +176,9 @@ export function publicShopListingProjection(input: unknown): Listing {
     publishedAt: text(v.publishedAt),
   }
 }
-// Anonymous even for signed-in owners. No cookies or privileged client.
-async function rpc(name: string, args: RecordValue) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  if (!url || !key) throw unavailable()
-  const client = createClient(url, key, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
-    },
-  })
+// Use the caller's verified cookie-backed identity; keep the existing bounded projections.
+async function rpc(client: MarketplaceClient, name: string, args: RecordValue) {
+  await requireMarketplaceUser(client)
   const { data, error } = await client.rpc(name, args)
   if (error) {
     if (['23514', '22P02'].includes(error.code))
@@ -196,17 +188,19 @@ async function rpc(name: string, args: RecordValue) {
   return record(data)
 }
 export async function getPublicShops(
+  client: MarketplaceClient,
   query: PublicShopQuery = {}
 ): Promise<PublicShopDirectory> {
-  const r = await rpc('marketplace_public_shops', { p_query: query })
+  const r = await rpc(client, 'marketplace_public_shops', { p_query: query })
   return { shops: list(r.shops).map(shopProjection), ...pageFields(r) }
 }
 export async function getPublicShop(
+  client: MarketplaceClient,
   username: string,
   query: PublicShopQuery = {}
 ): Promise<PublicShopResult> {
   if (!validUsername(username)) return { state: 'not_found' }
-  const r = await rpc('marketplace_public_shop', {
+  const r = await rpc(client, 'marketplace_public_shop', {
     p_username: username,
     p_query: query,
   })
@@ -221,9 +215,10 @@ export async function getPublicShop(
   }
 }
 export async function getPublicShopProducts(
+  client: MarketplaceClient,
   query: PublicShopQuery & { username?: string; category?: string } = {}
 ): Promise<PublicShopProducts> {
-  const r = await rpc('marketplace_public_shop_products', { p_query: query })
+  const r = await rpc(client, 'marketplace_public_shop_products', { p_query: query })
   if (r.state !== 'available')
     throw new ListingApiError('This shop is temporarily unavailable.', 404)
   return {
@@ -233,10 +228,11 @@ export async function getPublicShopProducts(
   }
 }
 export async function getPublicShopListing(
+  client: MarketplaceClient,
   id: string
 ): Promise<PublicShopListingResult> {
   if (!uuid.test(id)) return { state: 'not_found' }
-  const r = await rpc('marketplace_public_shop_products', { p_query: { id } })
+  const r = await rpc(client, 'marketplace_public_shop_products', { p_query: { id } })
   if (r.state === 'unavailable' || r.state === 'not_found')
     return { state: r.state }
   if (r.state !== 'available') throw unavailable()

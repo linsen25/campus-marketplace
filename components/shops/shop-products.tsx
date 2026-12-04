@@ -22,6 +22,7 @@ const pageSize = 25
 const eligible = (listing: Listing) =>
   listing.listingChannel === 'shop' && listing.status === 'available'
 type Result = {
+  scope: string
   status: 'error' | 'loading' | 'ready'
   listings: Listing[]
   demo: boolean
@@ -58,12 +59,10 @@ export function ShopProducts({
   const [productPage, setProductPage] = useState(1)
   const [knownPages, setKnownPages] = useState(1)
   const [retry, setRetry] = useState(0)
-  const [result, setResult] = useState<Result>({
-    status: 'loading',
-    listings: [],
-    demo: false,
-    hasNext: false,
-  })
+  const scope = JSON.stringify([seller?.id ?? '', productPage, allowDemo])
+  const emptyResult = (): Result => ({ scope, status: 'loading', listings: [], demo: false, hasNext: false })
+  const [snapshot, setResult] = useState<Result>(emptyResult)
+  const result = snapshot.scope === scope ? snapshot : emptyResult()
   const loadedPage = useRef(0)
   const pendingScroll = useRef(false)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -81,7 +80,7 @@ export function ShopProducts({
   useEffect(() => {
     let active = true
     let timer: ReturnType<typeof setTimeout> | undefined
-    setResult({ status: 'loading', listings: [], demo: false, hasNext: false })
+    setResult(previous => previous.scope === scope && previous.status === 'ready' ? previous : { scope, status: 'loading', listings: [], demo: false, hasNext: false })
     const load = async () => {
       try {
         const response = await readPublicShopProducts({
@@ -105,15 +104,18 @@ export function ShopProducts({
         )
         loadedPage.current = productPage
         setKnownPages(productPage + (hasNext ? 1 : 0))
-        setResult({
+        const next: Result = {
+          scope,
           status: 'ready',
           listings: rows.filter(eligible),
           demo: allowDemo && productPage === 1 && rows.length === 0,
           hasNext,
-        })
+        }
+        setResult(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next)
       } catch {
         if (active)
           setResult({
+            scope,
             status: 'error',
             listings: [],
             demo: false,
@@ -129,7 +131,7 @@ export function ShopProducts({
       clearTimeout(timer)
       window.removeEventListener('focus', refresh)
     }
-  }, [productPage, retry, allowDemo])
+  }, [productPage, retry, allowDemo, scope])
   const demoProducts = demoShopProducts
     .filter((item) => eligible(item.listing))
     .slice(0, pageSize)

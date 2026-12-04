@@ -14,15 +14,21 @@ import styles from './admin-console.module.css'
 export default function AdminSubjectModeration({
   reportId,
   viewerId,
+  targetId,
+  targetKind,
+  onChanged,
 }: {
   reportId: string
   viewerId: string
+  targetId?: string
+  targetKind?: 'shop' | 'seller'
+  onChanged?: () => void
 }) {
   const cache = useAdminReadCache(),
     request = cache.request
   const path = `/api/admin/subject-moderation?reportId=${encodeURIComponent(
     reportId
-  )}`
+  )}${targetId ? `&targetId=${encodeURIComponent(targetId)}` : ''}${targetKind ? `&targetKind=${targetKind}` : ''}`
   const [data, setData] = useState<SubjectModerationStatus | null>(null)
   const [reason, setReason] = useState(''),
     [action, setAction] = useState<SubjectModerationAction | null>(null)
@@ -34,11 +40,11 @@ export default function AdminSubjectModeration({
     requestId = useRef(0)
   const accept = useCallback(
     (value: unknown) => {
-      if (!validSubjectModerationStatus(value, reportId))
+      if (!validSubjectModerationStatus(value, reportId) || (targetId !== undefined && (value.subjectId !== targetId || (value as { viewerId?: string }).viewerId !== viewerId || value.subjectKind !== targetKind)))
         throw new Error('Subject moderation state changed.')
       setData(value)
     },
-    [reportId]
+    [reportId, targetId, viewerId, targetKind]
   )
   useEffect(() => {
     const id = ++requestId.current
@@ -94,6 +100,7 @@ export default function AdminSubjectModeration({
       setReason('')
       setConfirmed(false)
       cache.clear()
+      onChanged?.()
     } catch (value) {
       setError(
         value instanceof Error

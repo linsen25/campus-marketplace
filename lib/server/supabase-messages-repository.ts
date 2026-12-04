@@ -132,7 +132,7 @@ export function createSupabaseMessagesRepository(context: MarketplaceContext) {
   }
   async function liveListing(id: string, channel?: string | null) {
     if (channel === 'shop') {
-      const result = await getPublicShopListing(id)
+      const result = await getPublicShopListing(client, id)
       if (result.state === 'unavailable')
         throw new ListingApiError('This shop is temporarily unavailable.', 503)
       return result.state === 'available' ? result.listing : null

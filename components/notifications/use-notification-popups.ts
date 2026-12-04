@@ -60,7 +60,10 @@ export function useNotificationPopups(
     recent.set(owner, seen)
     const existed = seen.has(id)
     seen.add(id)
-    if (seen.size > 1000) seen.delete(seen.values().next().value)
+    if (seen.size > 1000) {
+      const oldest = seen.values().next()
+      if (!oldest.done) seen.delete(oldest.value)
+    }
     return existed
   }, [])
   const hydrate = useCallback(

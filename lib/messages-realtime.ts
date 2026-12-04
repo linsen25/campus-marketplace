@@ -96,6 +96,9 @@ export function connectMessagesRealtime(
           },
           body: '{}',
         })
+        // A stopped connection must not invalidate the next account when a
+        // previously issued token request completes late.
+        if (stopped) throw new Error('Connection closed.')
         if (!response.ok) {
           if ([401, 403].includes(response.status)) {
             stop()

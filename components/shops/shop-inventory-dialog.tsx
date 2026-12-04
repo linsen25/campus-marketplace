@@ -4,7 +4,12 @@ import { useEffect, useRef, useState } from 'react'
 
 import ShiningButton from '@/components/animata/button/shining-button'
 import { FadingDialog } from '@/components/ui/fading-dialog'
-import { adjustShopInventory, getShopInventory } from '@/lib/shop-inventory-api'
+import {
+  adjustShopInventory,
+  getShopInventory,
+  InventoryAdjustmentHttpError,
+  type InventoryAdjustment,
+} from '@/lib/shop-inventory-api'
 import type { Listing, ShopInventory } from '@/types/listing'
 
 import styles from './shop-analysis.module.css'
@@ -31,19 +36,32 @@ export function ProductInventoryDialog({
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const pending = useRef(false)
+  const command = useRef<InventoryAdjustment | null>(null)
+  const [retryRequired, setRetryRequired] = useState(false)
+  const [reloadRequired, setReloadRequired] = useState(true)
   const reload = async () => {
+    if (pending.current || command.current) return
+    pending.current = true
+    setBusy(true)
+    setReloadRequired(true)
     setError('')
     try {
       const next = await getShopInventory(listing.id)
+      if (!next || !Number.isSafeInteger(next.revision) || next.revision < 1)
+        throw new Error('Inventory snapshot is unavailable.')
       setInventory(next)
       onSaved(next)
+      setReloadRequired(false)
     } catch (reason) {
       setError(failure(reason))
+    } finally {
+      pending.current = false
+      setBusy(false)
     }
   }
   useEffect(() => {
-    if (!listing.inventory) void reload()
-    // The owner DTO is already authoritative when it includes inventory.
+    // Always reconcile before a new dialog can issue another adjustment.
+    void reload()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listing.id])
   const close = () => {
@@ -81,21 +99,34 @@ export function ProductInventoryDialog({
       <form
         onSubmit={async (event) => {
           event.preventDefault()
-          if (!inventory || !valid || pending.current) return
+          if (!inventory || !valid || pending.current || reloadRequired) return
           pending.current = true
           setBusy(true)
           setError('')
           try {
-            const next = await adjustShopInventory(listing.id, {
+            const adjustment = command.current ?? {
               actionId: crypto.randomUUID(),
               delta: direction * parsed,
               expectedRevision: inventory.revision,
-            })
+            }
+            command.current = adjustment
+            const next = await adjustShopInventory(listing.id, adjustment)
+            command.current = null
+            setRetryRequired(false)
             setInventory(next)
             onSaved(next)
             setAmount('1')
           } catch (reason) {
-            setError(failure(reason))
+            if (reason instanceof InventoryAdjustmentHttpError && [400, 401, 403, 405, 409].includes(reason.status)) {
+              command.current = null
+              setRetryRequired(false)
+              setReloadRequired(true)
+              setError(`${failure(reason)} Reload inventory before starting another adjustment.`)
+            } else {
+              setRetryRequired(Boolean(command.current))
+              setReloadRequired(!command.current)
+              setError(`${failure(reason)} ${command.current ? 'The result is unconfirmed. Retry the same adjustment, or close and check fresh inventory before making another change.' : 'Reload inventory before starting another adjustment.'}`)
+            }
           } finally {
             pending.current = false
             setBusy(false)
@@ -107,12 +138,12 @@ export function ProductInventoryDialog({
           <input
             inputMode="numeric"
             value={amount}
-            disabled={!inventory || busy}
+            disabled={!inventory || busy || retryRequired || reloadRequired}
             onChange={(event) => setAmount(event.target.value)}
           />
         </label>
         <div className={styles.dialogActions}>
-          {error && (
+          {error && reloadRequired && (
             <ShiningButton
               type="button"
               variant="outline"
@@ -125,7 +156,7 @@ export function ProductInventoryDialog({
           <ShiningButton
             type="button"
             variant={direction === -1 ? 'purple' : 'green'}
-            disabled={busy}
+            disabled={busy || retryRequired || reloadRequired}
             onClick={() => setDirection(-1)}
           >
             <Minus size={16} aria-hidden="true" />
@@ -134,7 +165,7 @@ export function ProductInventoryDialog({
           <ShiningButton
             type="button"
             variant={direction === 1 ? 'purple' : 'green'}
-            disabled={busy}
+            disabled={busy || retryRequired || reloadRequired}
             onClick={() => setDirection(1)}
           >
             <Plus size={16} aria-hidden="true" />
@@ -143,9 +174,9 @@ export function ProductInventoryDialog({
           <ShiningButton
             type="submit"
             loading={busy}
-            disabled={!inventory || !valid || busy}
+            disabled={!inventory || !valid || busy || reloadRequired}
           >
-            Save adjustment
+            {retryRequired ? 'Retry adjustment' : 'Save adjustment'}
           </ShiningButton>
         </div>
       </form>

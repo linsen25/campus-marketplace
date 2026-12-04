@@ -23,6 +23,17 @@ export type NotificationItem = {
 export function notificationCategory(
   item: Pick<NotificationItem, 'destination' | 'event_type'>
 ): NotificationCategory {
+  // Keep this UI projection aligned with marketplace_private.notification_category.
+  if ([
+    'shop_trial_activated', 'shop_membership_access_started', 'shop_membership_access_upgraded',
+    'shop_suspended', 'shop_reopened', 'connected_bank_payout_paid',
+    'connected_bank_payout_failed', 'connected_bank_payout_canceled',
+  ].includes(item.event_type)) return 'system'
+  if ([
+    'order_refund_succeeded', 'order_refund_failed', 'order_refund_unresolved',
+    'seller_transfer_succeeded', 'seller_transfer_failed', 'seller_transfer_unresolved',
+    'seller_transfer_reversed', 'seller_transfer_partially_reversed',
+  ].includes(item.event_type)) return 'order'
   if (item.event_type === 'new_message') return 'message'
   if (
     item.event_type === 'price_drop' ||

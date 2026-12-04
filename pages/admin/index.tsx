@@ -1,6 +1,6 @@
 import type { GetServerSideProps } from 'next'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight, Flag, ShieldCheck, RefreshCw, ChevronRight, Package, Store, Users, LogOut } from 'lucide-react'
+import { ArrowRight, Flag, ShieldCheck, RefreshCw, ChevronRight, Package, Store, Users, LogOut, Mail } from 'lucide-react'
 import ShiningButton from '@/components/animata/button/shining-button'
 import AdminFilterSelect from '@/components/admin/admin-filter-select'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -18,20 +18,26 @@ import AdminReportCommunication from '@/components/admin/admin-report-communicat
 import AdminListingModeration from '@/components/admin/admin-listing-moderation'
 import AdminSubjectModeration from '@/components/admin/admin-subject-moderation'
 import AdminOverviewDashboard from '@/components/admin/admin-overview-dashboard'
+import AdminFinancial from '@/components/admin/admin-financial'
+import { canReadFinancial } from '@/lib/admin-financial'
+import AdminCommunications from '@/components/admin/admin-communications'
+import AdminContentSafetyReviews from '@/components/admin/admin-content-safety-reviews'
+import { canReadCommunications, canWriteCommunications } from '@/lib/admin-customer-communications'
 import { AdminReadCacheContext, adminAccessKey, createAdminReadCache } from '@/lib/admin-read-cache'
 
 import AdminDirectory, { DirectoryPreview, ReportTarget, isDirectory } from '@/components/admin/admin-directory'
 import type { DirectoryKind } from '@/components/admin/admin-directory'
 
-type View = 'overview' | 'reports' | 'reviews' | 'audit' | 'permissions' | DirectoryKind
-const viewNames: Record<View, string> = { overview: 'Overview', reports: 'Reports', reviews: 'Reviews', listings: 'Listings', shops: 'Shops', users: 'Users', audit: 'Audit Log', permissions: 'Permissions' }
+type View = 'overview' | 'reports' | 'reviews' | 'content-safety' | 'audit' | 'financial' | 'communications' | 'permissions' | DirectoryKind
+const viewNames: Record<View, string> = { overview: 'Overview', reports: 'Reports', reviews: 'Reviews', 'content-safety': 'Content safety', listings: 'Listings', shops: 'Shops', users: 'Users', audit: 'Audit Log', financial: 'Financial', communications: 'Communications', permissions: 'Permissions' }
 function OverviewIcon({ width = 20, height = 20 }: { width?: number; height?: number }) { return <svg width={width} height={height} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg> }
 function AuditIcon({ width = 20, height = 20 }: { width?: number; height?: number }) { return <svg width={width} height={height} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M3 12a9 9 0 1 1 3 6.7M3 5v7h7M12 7v5l3 2" strokeLinecap="round" strokeLinejoin="round"/></svg> }
 function ReviewIcon({width=20,height=20}:{width?:number;height?:number}) { return <svg width={width} height={height} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3Z"/></svg> }
-const icons = { overview: OverviewIcon, reports: Flag, reviews: ReviewIcon, listings: Package, shops: Store, users: Users, audit: AuditIcon, permissions: ShieldCheck }
+function FinancialIcon({width=20,height=20}:{width?:number;height?:number}) { return <svg width={width} height={height} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4" strokeLinecap="round"/></svg> }
+const icons = { overview: OverviewIcon, reports: Flag, reviews: ReviewIcon, 'content-safety': ShieldCheck, listings: Package, shops: Store, users: Users, audit: AuditIcon, financial: FinancialIcon, communications: Mail, permissions: ShieldCheck }
 const date = (v: string) => new Date(v).toLocaleString('en-CA', { timeZone: 'America/Toronto' })
 const count = (n: number | undefined) => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 ? n.toLocaleString('en-CA') : '—'
-function allowed(view: View, access: AdminAccess) { return view === 'reports' ? access.reports : (view === 'reviews' || isDirectory(view)) ? access.platform : view === 'audit' ? access.audit : true }
+function allowed(view: View, access: AdminAccess) { return view === 'reports' || view === 'content-safety' ? access.reports : (view === 'reviews' || isDirectory(view)) ? access.platform : view === 'audit' ? access.audit : view === 'financial' ? canReadFinancial(access) : view === 'communications' ? canReadCommunications(access) : true }
 const reportStatuses = [{value:'pending',label:'Pending'},{value:'upheld',label:'Upheld'},{value:'dismissed',label:'Dismissed'}] as const
 const reportTargetIcons = {product:Package,shop:Store,seller:Users,review:ReviewIcon}
 function ReportStatusCards({totals,status,onChange,disabled=false}:{totals:AdminOverview['reports'];status:ReportStatus;onChange:(value:ReportStatus)=>void;disabled?:boolean}) {
@@ -100,7 +106,7 @@ function LocalAdminPreview() {
   return <div className={styles.shell}>
     <aside className={styles.sidebar}>
       <div className={styles.brand}><span className={styles.logo}>UU</span><span>Admin Console<small>Usual &amp; Unusual</small></span></div>
-      <nav aria-label="Admin navigation">{(['overview','reports','reviews','listings','shops','users','audit','permissions'] as View[]).map(v => { const Icon = icons[v]; return <button type="button" key={v} aria-current={view === v ? 'page' : undefined} className={styles.navItem} onClick={() => setView(v)}><Icon width={20} height={20}/><span>{viewNames[v]}</span>{view === v && <ChevronRight size={15}/>}</button> })}</nav>
+      <nav aria-label="Admin navigation">{(['overview','reports','reviews','content-safety','listings','shops','users','audit','permissions'] as View[]).map(v => { const Icon = icons[v]; return <button type="button" key={v} aria-current={view === v ? 'page' : undefined} className={styles.navItem} onClick={() => setView(v)}><Icon width={20} height={20}/><span>{viewNames[v]}</span>{view === v && <ChevronRight size={15}/>}</button> })}</nav>
       <a className={styles.back} href="/admin"><ArrowRight size={18}/> Live administrator sign in</a>
     </aside>
     <main className={styles.main}>
@@ -109,6 +115,7 @@ function LocalAdminPreview() {
       {view === 'overview' && <><div className={styles.stats}>{['Pending reports','Upheld reports','Dismissed reports','Profiles','Shops','Total listings','Available listings','Listing favorites','Shop favorites','Total reviews','Visible reviews','Visible written comments','Visible review replies'].map(label => <article className={styles.stat} key={label}><span>{label}</span><strong aria-label="Live data unavailable">—</strong></article>)}</div><p className={styles.intro}>Sign in to the live Admin Console to load growth and membership charts.</p></>}
       {view === 'reports' && <><ReportStatusCards totals={null} status={status} onChange={setStatus}/><section className={styles.panel}><div className={styles.filters}><AdminFilterSelect label="Status" value={status} onChange={value => setStatus(value as ReportStatus)} options={[{value:'pending',label:'Pending'},{value:'upheld',label:'Upheld'},{value:'dismissed',label:'Dismissed'}]}/><AdminFilterSelect label="Target" value={kind} onChange={value => setKind(value as ReportKind | 'all')} options={[{value:'all',label:'All targets'},{value:'shop',label:'Shop'},{value:'seller',label:'Seller'},{value:'product',label:'Product'},{value:'review',label:'Review'}]}/></div><p>Live report records are not loaded in this preview.</p></section></>}
       {view === 'reviews' && <ReviewPreview/>}
+      {view === 'content-safety' && <section className={styles.panel}><h2>Content safety</h2><p>Preview only. Held text is available only in the live administrator console.</p></section>}
       {isDirectory(view) && <DirectoryPreview kind={view}/>} 
       {view === 'audit' && <AuditPreview/>}
       {view === 'permissions' && <section className={styles.panel}><h2>Your permissions</h2><p>Preview only. No administrator, moderator or auditor permissions have been granted.</p></section>}
@@ -122,10 +129,14 @@ export default function AdminConsole(props: { gate: string; actor?: string; user
   return <LiveAdminConsole actor={props.actor} username={props.username} />
 }
 
+// Session revalidation uses the uncached server transport; cache writes may be in flight.
+const adminSessionTransport = marketplaceRequest
+
 function LiveAdminConsole({ actor, username }: { actor: string; username: string }) {
   const cache = useMemo(() => createAdminReadCache(actor), [actor])
   const marketplaceRequest = cache.request
   const [checkingSession,setCheckingSession] = useState(false)
+  const [concealingSession,setConcealingSession] = useState(false)
   const [signingOut,setSigningOut] = useState(false)
   const signOutPending = useRef(false)
   const [overview, setOverview] = useState<AdminOverview | null>(null)
@@ -148,6 +159,8 @@ function LiveAdminConsole({ actor, username }: { actor: string; username: string
   const reopenAfterDecision = useRef<{id:string;status:ReportStatus}|null>(null)
   const identity = useRef(actor)
   identity.current = actor
+  const lastAccess = useRef<AdminAccess | null>(null)
+  if (overview?.access.viewerId === actor) lastAccess.current = overview.access
   const cursor = stack[stack.length - 1]
   const clearView = useCallback(() => { reopenAfterDecision.current=null; ++request.current; setReports(null); setSelected(''); setExpandedCase(''); setNote(''); setNotice(''); setError('') }, [])
   const clear = useCallback(() => { cache.clear(); clearView(); setOverview(null) }, [cache,clearView])
@@ -155,25 +168,50 @@ function LiveAdminConsole({ actor, username }: { actor: string; username: string
   useEffect(() => {
     let active = true
     let version = 0
-    const end = () => { ++version; clear(); setSessionEnded(true); setCheckingSession(false) }
+    let hiddenAt: number | null = null
+    let deadline: ReturnType<typeof setTimeout> | undefined
+    const cancelDeadline = () => { if (deadline !== undefined) { clearTimeout(deadline); deadline=undefined } }
+    const end = () => { ++version; cancelDeadline(); clear(); setSessionEnded(true); setCheckingSession(false); setConcealingSession(false) }
     const storage = (event: StorageEvent) => { if (event.key === 'uu-admin-session-ended') end() }
     const visibility = () => {
       const check = ++version
-      clear(); setCheckingSession(true)
-      if (document.visibilityState === 'hidden') return
-      void marketplaceRequest<{actor:string;username:string}>('/api/admin/session','GET').then(receipt => {
-        if (!active || check !== version) return
+      cancelDeadline()
+      // A routine short tab switch keeps the previously authorized snapshot painted,
+      // but inert until both fresh server checks pass. Long/unknown absence stays concealed.
+      setCheckingSession(true)
+      const expected = lastAccess.current
+      if (document.visibilityState === 'hidden') {
+        if (hiddenAt === null) hiddenAt = Date.now()
+        setConcealingSession(!expected)
+        return
+      }
+      const elapsed = hiddenAt === null ? Infinity : Date.now() - hiddenAt
+      setConcealingSession(!expected || elapsed < 0 || elapsed > 60_000)
+      const current = () => active && check === version
+      deadline = setTimeout(() => { if (current()) end() }, 8_000)
+      void (async () => {
+        const receipt = await adminSessionTransport<{actor:string;username:string}>('/api/admin/session','GET')
+        if (!current()) return
         if (receipt.actor !== actor || receipt.username !== username) { end(); return }
-        setCheckingSession(false); refresh()
-      }).catch(() => { if (active && check === version) end() })
+        // The identity receipt alone does not prove that the administrator's grants are unchanged.
+        const info = await adminSessionTransport<AdminOverview>('/api/admin/console?view=overview','GET')
+        if (!current()) return
+        const next = info?.access
+        if (!next || next.viewerId !== actor || !['administrator','auditor','report_moderator'].includes(next.role) || typeof next.reports !== 'boolean' || typeof next.audit !== 'boolean' || typeof next.platform !== 'boolean' || (expected && adminAccessKey(expected) !== adminAccessKey(next)) || (lastAccess.current && adminAccessKey(lastAccess.current) !== adminAccessKey(next))) { end(); return }
+        lastAccess.current = next
+        hiddenAt = null
+        cancelDeadline()
+        setConcealingSession(false)
+        setCheckingSession(false)
+      })().catch(() => { if (current()) end() })
     }
     const pageShow = (event: PageTransitionEvent) => { if (event.persisted) end() }
     window.addEventListener('uu-admin-session-ended', end)
     window.addEventListener('storage', storage)
     window.addEventListener('pageshow', pageShow)
     document.addEventListener('visibilitychange', visibility)
-    return () => { active=false; ++version; cache.clear(); window.removeEventListener('uu-admin-session-ended',end); window.removeEventListener('storage',storage); window.removeEventListener('pageshow',pageShow); document.removeEventListener('visibilitychange',visibility) }
-  }, [actor, username, cache, clear, refresh])
+    return () => { active=false; ++version; cancelDeadline(); cache.clear(); window.removeEventListener('uu-admin-session-ended',end); window.removeEventListener('storage',storage); window.removeEventListener('pageshow',pageShow); document.removeEventListener('visibilitychange',visibility) }
+  }, [actor, username, cache, clear])
   const signOut = async () => {
     if (signOutPending.current) return
     signOutPending.current=true; setSigningOut(true); setError('')
@@ -188,7 +226,7 @@ function LiveAdminConsole({ actor, username }: { actor: string; username: string
   }
   useEffect(() => {
     const serial = ++request.current
-    if (!actor || checkingSession || sessionEnded) { setOverview(null); setReports(null); setLoading(false); return }
+    if (!actor || sessionEnded) { setOverview(null); setReports(null); setLoading(false); return }
     const overviewPath='/api/admin/console?view=overview'
     const query = new URLSearchParams({ view, status, kind })
     if (cursor) { query.set('at',cursor.at); query.set('id',cursor.id) }
@@ -225,9 +263,11 @@ function LiveAdminConsole({ actor, username }: { actor: string; username: string
     }
     void load()
     return () => { ++request.current }
-  }, [actor, cache, marketplaceRequest, checkingSession, sessionEnded, view, status, kind, cursor, epoch])
-  const access = !sessionEnded && !checkingSession && overview && overview.access.viewerId === actor ? overview.access : null
-  const switchView = (v: View) => { if(v===view||busy)return;clearView(); setView(v); setStack([null]) }
+  }, [actor, cache, marketplaceRequest, sessionEnded, view, status, kind, cursor, epoch])
+  const access = !sessionEnded && overview && overview.access.viewerId === actor ? overview.access : null
+  const [contactRecipient,setContactRecipient] = useState<string | undefined>(undefined)
+  const switchView = (v: View) => { if(v===view||busy||checkingSession)return;clearView(); setContactRecipient(undefined); setView(v); setStack([null]) }
+  const contactUser = (id:string) => { if(!access||!canWriteCommunications(access)||!reportUuid(id)||busy)return;clearView();setContactRecipient(id);setView('communications');setStack([null]) }
   const changeReportStatus = (value:ReportStatus) => { if(value===status||busy)return; clearView();setStatus(value);setStack([null]) }
   const changeReportKind = (value:ReportKind|'all') => { if(value===kind||busy)return;clearView();setKind(value);setStack([null]) }
   const decide = async (decision: 'upheld' | 'dismissed') => {
@@ -246,12 +286,13 @@ function LiveAdminConsole({ actor, username }: { actor: string; username: string
   return <AdminReadCacheContext.Provider value={cache}><div className={styles.shell}>
     <aside className={styles.sidebar}>
       <div className={styles.brand}><span className={styles.logo}>UU</span><span>Admin Console<small>Usual &amp; Unusual</small></span></div>
-      {access && <nav aria-label="Admin navigation">{(['overview','reports','reviews','listings','shops','users','audit','permissions'] as View[]).filter(v => allowed(v,access)).map(v => { const Icon = icons[v]; return <button type="button" key={v} aria-current={view === v ? 'page' : undefined} disabled={busy} className={styles.navItem} onClick={() => switchView(v)}><Icon width={20} height={20}/><span>{viewNames[v]}</span>{view === v && <ChevronRight size={15}/>}</button> })}</nav>}
+      {access && <nav aria-label="Admin navigation" ref={node => { if (node) node.inert = checkingSession }}>{(['overview','reports','reviews','content-safety','listings','shops','users','financial','communications','audit','permissions'] as View[]).filter(v => allowed(v,access)).map(v => { const Icon = icons[v]; return <button type="button" key={v} aria-current={view === v ? 'page' : undefined} disabled={busy} className={styles.navItem} onClick={() => switchView(v)}><Icon width={20} height={20}/><span>{viewNames[v]}</span>{view === v && <ChevronRight size={15}/>}</button> })}</nav>}
       <div className={styles.operatorFooter}><span className={styles.operatorName}>{username}<small>{access?.role.replace(/_/g,' ') || 'Administrator session'}</small></span><ShiningButton variant="outline" size="compact" showArrow={false} loading={signingOut} disabled={signingOut||busy} onClick={()=>void signOut()}><LogOut size={16}/> Sign out</ShiningButton></div>
     </aside>
     <main className={styles.main}>
-      <header className={styles.header}><div><p className={styles.eyebrow}>Platform management</p><h1>{access ? viewNames[view] : 'Admin Console'}</h1></div><div className={styles.headerActions}>{access && <span className={styles.role}>{access.role.replace(/_/g,' ')}</span>}<ShiningButton size="compact" variant="purple" showArrow={false} disabled={busy || signingOut || checkingSession || loading} loading={loading} onClick={refresh}><RefreshCw size={16}/> Refresh</ShiningButton></div></header>
-      {(checkingSession || loading) && <div aria-busy="true" aria-label="Loading admin data" className={styles.stats}><Skeleton className={styles.skeleton}/><Skeleton className={styles.skeleton}/><Skeleton className={styles.skeleton}/></div>}
+      <header className={styles.header}><div><p className={styles.eyebrow}>Platform management</p><h1>{access ? viewNames[view] : 'Admin Console'}</h1></div><div className={styles.headerActions}>{access && <span className={styles.role}>{access.role.replace(/_/g,' ')}</span>}{concealingSession && <span role="status" className={styles.metricNote}>Verifying session…</span>}<span style={{display:"inline-flex"}} ref={node => { if (node) node.inert = checkingSession }}><ShiningButton size="compact" variant="purple" showArrow={false} disabled={busy || signingOut || loading} loading={loading} onClick={()=>{if(!checkingSession)refresh()}}><RefreshCw size={16}/> Refresh</ShiningButton></span></div></header>
+      <div aria-busy={checkingSession || undefined} aria-hidden={concealingSession || undefined} ref={node => { if (node) node.inert = checkingSession }} style={concealingSession ? {visibility:'hidden',opacity:0} : undefined}>
+      {loading && <div aria-busy="true" aria-label="Loading admin data" className={styles.stats}><Skeleton className={styles.skeleton}/><Skeleton className={styles.skeleton}/><Skeleton className={styles.skeleton}/></div>}
       {error && <div className={styles.error} role="alert">{error}</div>}
       {notice && <p className={styles.notice} role="status">{notice}</p>}
       {!checkingSession && !access && !loading && !error && <section className={styles.panel}><p>Checking your admin access.</p></section>}
@@ -281,8 +322,8 @@ function LiveAdminConsole({ actor, username }: { actor: string; username: string
                   {row.targetKind === 'review' && access.platform && access.reports && <ReportReviewComparison key={row.id} access={access} reportId={row.id}/>}
                   {row.status === 'pending' ? selected === row.id ? <div className={styles.decision}><label>Decision note (required)<textarea value={note} maxLength={1000} placeholder="Enter the reason for your decision..." disabled={busy} onChange={e=>setNote(e.target.value)}/></label><div className={styles.reportDecisionActions}><ShiningButton variant="outline" showArrow={false} disabled={busy} onClick={()=>{setSelected('');setNote('')}}>Cancel</ShiningButton><span className={styles.reportActionSpacer}/><ShiningButton variant="outline" showArrow={false} disabled={busy||!note.trim()||!validReportText(note)} loading={busy} onClick={()=>void decide('dismissed')}>Dismiss</ShiningButton><ShiningButton variant="red" showArrow={false} disabled={busy||!note.trim()||!validReportText(note)} loading={busy} onClick={()=>void decide('upheld')}>Uphold</ShiningButton></div></div> : <div className={styles.reportDecisionActions}><span className={styles.reportActionSpacer}/><ShiningButton variant="purple" size="compact" disabled={busy} onClick={()=>{setSelected(row.id);setNote('')}}>Review report</ShiningButton></div> : <section className={styles.reportDecisionReceipt}><h3>Decision: {row.status}</h3><p className={styles.details}>{row.note}</p><p className={styles.metricNote}>Recorded in Audit Log{row.decidedAt&&` · ${date(row.decidedAt)}`}</p></section>}
                   {row.status !== 'pending' && access.reports && <AdminReportCommunication key={row.id+access.viewerId} reportId={row.id} viewerId={access.viewerId} status={row.status} platform={access.platform}/> }
-                  {row.status === 'upheld' && row.targetKind === 'product' && access.platform && access.reports && <AdminListingModeration key={'listing-moderation-'+row.id+access.viewerId} reportId={row.id} viewerId={access.viewerId}/>} 
-                  {row.status === 'upheld' && (row.targetKind === 'shop' || row.targetKind === 'seller') && access.platform && access.reports && <AdminSubjectModeration key={'subject-moderation-'+row.id+access.viewerId} reportId={row.id} viewerId={access.viewerId}/>} 
+                  {row.status === 'upheld' && row.targetKind === 'product' && access.platform && access.reports && <AdminListingModeration key={'listing-moderation-'+row.id+access.viewerId} reportId={row.id} viewerId={access.viewerId} targetId={row.targetId}/>}
+                  {row.status === 'upheld' && (row.targetKind === 'shop' || row.targetKind === 'seller') && access.platform && access.reports && <AdminSubjectModeration key={'subject-moderation-'+row.id+access.viewerId} reportId={row.id} viewerId={access.viewerId} targetId={row.targetId} targetKind={row.targetKind}/>}
                   {row.status === 'upheld' && access.platform && access.reports && <AdminRemediationMail key={row.id+access.viewerId} reportId={row.id} viewerId={access.viewerId}/>}
                 </div>}
               </article>
@@ -290,11 +331,15 @@ function LiveAdminConsole({ actor, username }: { actor: string; username: string
           </section>
         </>}
         {view === 'reviews' && access.platform && <AdminReviews key={adminAccessKey(access)+'-'+epoch} access={access}/>}
-        {isDirectory(view) && access.platform && <AdminDirectory key={adminAccessKey(access)+'-'+view+'-'+epoch} kind={view} access={access}/>} 
+        {view === 'content-safety' && access.reports && <AdminContentSafetyReviews key={'content-safety-'+adminAccessKey(access)+'-'+epoch} access={access}/>}
+        {isDirectory(view) && access.platform && <AdminDirectory key={adminAccessKey(access)+'-'+view+'-'+epoch} kind={view} access={access} onContact={canWriteCommunications(access)?contactUser:undefined}/>}
+        {view === 'financial' && canReadFinancial(access) && <AdminFinancial key={'financial-'+adminAccessKey(access)+'-'+epoch} access={access}/>}
+        {view === 'communications' && canReadCommunications(access) && <AdminCommunications key={'communications-'+adminAccessKey(access)+'-'+epoch+'-'+(contactRecipient||'')} access={access} initialRecipientId={contactRecipient}/>}
         {view === 'audit' && access.audit && <AdminAudit key={'audit-'+adminAccessKey(access)+'-'+epoch} access={access}/>}
-        {view === 'permissions' && <section className={styles.panel}><h2>Your permissions</h2><p>Current role: {access.role.replace(/_/g,' ')}</p><dl className={styles.permissions}><dt>Platform totals and review moderation</dt><dd>{access.platform ? 'Allowed' : 'Not granted'}</dd><dt>Review reports and record decisions</dt><dd>{access.reports ? 'Allowed' : 'Not granted'}</dd><dt>Read moderation audit log</dt><dd>{access.audit ? 'Allowed' : 'Not granted'}</dd></dl><p className={styles.intro}>Grants and revocations are separately authorized database operations. No self-service privilege changes.</p></section>}
+        {view === 'permissions' && <section className={styles.panel}><h2>Your permissions</h2><p>Current role: {access.role.replace(/_/g,' ')}</p><dl className={styles.permissions}><dt>Platform totals and review moderation</dt><dd>{access.platform ? 'Allowed' : 'Not granted'}</dd><dt>Review reports and record decisions</dt><dd>{access.reports ? 'Allowed' : 'Not granted'}</dd><dt>Read moderation audit log</dt><dd>{access.audit ? 'Allowed' : 'Not granted'}</dd><dt>Read financial monitoring</dt><dd>{canReadFinancial(access) ? 'Allowed' : 'Not granted'}</dd></dl><p className={styles.intro}>Grants and revocations are separately authorized database operations. No self-service privilege changes.</p></section>}
         {(view === 'reports' && reports && (stack.length>1||next)) && <div className={styles.pagination}><ShiningButton variant="outline" showArrow={false} disabled={busy || stack.length===1} onClick={() => {clearView();setStack(s=>s.slice(0,-1))}}>Previous</ShiningButton><span>Page {stack.length}</span><ShiningButton variant="outline" showArrow={false} disabled={busy || !next} onClick={() => {if(next){clearView();setStack(s=>[...s,next])}}}>Next</ShiningButton></div>}
       </>}
+      </div>
     </main>
   </div></AdminReadCacheContext.Provider>
 }

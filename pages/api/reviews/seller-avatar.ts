@@ -1,4 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { requireMarketplaceUser } from '@/lib/server/marketplace-auth'
+import { createMarketplaceClient } from '@/lib/supabase/server'
+import { ListingApiError } from '@/lib/listing-validation'
 
 import { publicSellerIdentifierPattern } from '@/lib/public-seller'
 import { getPublicSeller } from '@/lib/server/public-seller'
@@ -20,7 +23,9 @@ export default async function handler(
   )
     return res.status(404).end()
   try {
-    const seller = await getPublicSeller(id.toLowerCase())
+    const client = createMarketplaceClient({ req, res })
+    await requireMarketplaceUser(client)
+    const seller = await getPublicSeller(client, id.toLowerCase())
     if (!seller || seller.identifier !== id.toLowerCase())
       return res.status(404).end()
     // A completed Shop Listing is no longer `available`, so it cannot be used
@@ -30,7 +35,7 @@ export default async function handler(
     let shopLogoUrl: string | null = null
     if (kind === 'shop') {
       try {
-        const publicShop = await getPublicShop(seller.username, {
+        const publicShop = await getPublicShop(client, seller.username, {
           page: 1,
           pageSize: 1,
         })
@@ -51,7 +56,9 @@ export default async function handler(
       avatarUrl: seller.avatarUrl,
       shopLogoUrl,
     })
-  } catch {
+  } catch (error) {
+    if (error instanceof ListingApiError && [401, 403].includes(error.status))
+      return res.status(error.status).end()
     return res.status(503).end()
   }
 }

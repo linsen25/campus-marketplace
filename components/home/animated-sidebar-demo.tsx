@@ -482,7 +482,7 @@ export function AnimatedSidebarDemo() {
       const section = router.query.section
       if (section === 'shop-membership') {
         setActive('shop')
-        setExpanded(shopLocked ? null : 'shop')
+        setExpanded('shop')
         setSelected((current) => ({ ...current, shop: 'shop-membership' }))
         return
       }
@@ -527,7 +527,7 @@ export function AnimatedSidebarDemo() {
       }
       if (section === 'shop') {
         setActive('shop')
-        setExpanded(shopLocked ? null : 'shop')
+        setExpanded('shop')
         setSelected((current) => ({
           ...current,
           shop: shopLocked ? 'shop-membership' : 'my-shop',
@@ -540,7 +540,7 @@ export function AnimatedSidebarDemo() {
         setActive(target.id)
         const lockedShopTarget =
           target.id === 'shop' && shopLocked && section !== 'shop-favorites'
-        setExpanded(lockedShopTarget ? null : target.id)
+        setExpanded(target.id)
         setSelected((current) => ({
           ...current,
           [target.id]: lockedShopTarget ? 'shop-membership' : String(section),
@@ -564,9 +564,10 @@ export function AnimatedSidebarDemo() {
     if (
       shopLocked &&
       active === 'shop' &&
-      selected.shop !== 'shop-membership'
+      selected.shop !== 'shop-membership' &&
+      selected.shop !== 'shop-favorites'
     ) {
-      setExpanded(null)
+      setExpanded('shop')
       setSelected((current) => ({ ...current, shop: 'shop-membership' }))
     }
   }, [active, selected.shop, shopLocked])
@@ -609,7 +610,7 @@ export function AnimatedSidebarDemo() {
       }
       if (id === 'shop' && shopLocked && child !== 'shop-favorites') {
         setActive('shop')
-        setExpanded(null)
+        setExpanded('shop')
         setSelected((current) => ({ ...current, shop: 'shop-membership' }))
         return
       }

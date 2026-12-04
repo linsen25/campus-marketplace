@@ -1,4 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { requireMarketplaceUser } from '@/lib/server/marketplace-auth'
 
 import { ListingApiError } from '@/lib/listing-validation'
 import { readListingMedia } from '@/lib/server/listing-media'
@@ -18,6 +19,7 @@ export default async function handler(
   }
   try {
     const client = createMarketplaceClient({ req, res })
+    await requireMarketplaceUser(client)
     const image = await readListingMedia(client, String(req.query.imageId))
     res.setHeader('Cache-Control', 'private, no-store, max-age=0')
     res.setHeader('Content-Type', image.type)

@@ -2,6 +2,7 @@ import { validateListingInput, ListingApiError } from '@/lib/listing-validation'
 import { requireMarketplaceUser } from '@/lib/server/marketplace-auth'
 import { createMarketplaceClient } from '@/lib/supabase/server'
 import { createSupabaseListingsRepository } from '@/lib/server/supabase-listings-repository'
+import { ContentSafetyManualReviewError } from '@/lib/server/content-safety-review-write'
 import {
   importRemoteListingImages,
   validateImportImageUrl,
@@ -128,6 +129,7 @@ export async function executeListingImportRow(
     throw new ListingApiError('Unable to claim listing import row.', 503)
   const claimed = data as Record<string, unknown>
   if (claimed.state === 'created') return claimed
+  if (claimed.state === 'pending_review') return claimed
   if (
     typeof claimed.actionId !== 'string' ||
     (claimed.channel !== 'shop' && claimed.channel !== 'resale') ||
@@ -197,6 +199,20 @@ export async function executeListingImportRow(
     if (completed.error) throw databaseError(completed.error)
     return { state: 'created', listingId: listing.id }
   } catch (cause) {
+    if (cause instanceof ContentSafetyManualReviewError && listingId) {
+      const held = await client.rpc(
+        'marketplace_hold_listing_import_row_for_content_safety',
+        {
+          p_batch_id: batchId,
+          p_source_line: line,
+          p_listing_id: listingId,
+        }
+      )
+      if (held.error) throw databaseError(held.error)
+      if (!held.data || typeof held.data !== 'object')
+        throw new ListingApiError('Unable to hold listing import for review.', 503)
+      return { state: 'pending_review', listingId }
+    }
     await client.rpc('marketplace_record_listing_import_row', {
       p_batch_id: batchId,
       p_source_line: line,

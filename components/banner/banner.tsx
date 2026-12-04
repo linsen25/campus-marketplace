@@ -1,6 +1,6 @@
 import classNames from 'classnames'
-import type { ImageProps } from 'next/image'
-import Image from 'next/image'
+import type { ImageProps } from 'next/legacy/image'
+import Image from 'next/legacy/image'
 import { useCallback, useState } from 'react'
 
 import { Container } from '@/components/container/container'
@@ -78,7 +78,7 @@ export function Banner({
         {image && (
           <Image
             src={image}
-            alt={imageAlt}
+            alt={imageAlt ?? ''}
             layout="fill"
             objectFit="cover"
             objectPosition="center"

@@ -1,7 +1,7 @@
 import { ContentReadError } from '@/components/listings/content-state-error'
 import { LoadingFields } from '@/components/ui/data-loading-skeletons'
 import { LockKeyhole } from 'lucide-react'
-import Image from 'next/image'
+import Image from 'next/legacy/image'
 import { useState } from 'react'
 
 import PricingCard from '@/components/pricing-card'

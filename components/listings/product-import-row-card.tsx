@@ -21,8 +21,10 @@ export function ImportRowCard({
   const [imageFailed, setImageFailed] = useState(false)
   const published = mode === 'results' && result === 'Published'
   const skipped = mode === 'results' && result?.startsWith('Skipped:')
+  const awaitingReview =
+    mode === 'results' && result === 'Awaiting administrator review'
   const hasIssues = row.errors.length > 0
-  const failed = mode === 'results' && !published && !skipped
+  const failed = mode === 'results' && !published && !skipped && !awaitingReview
   const imageUrl = row.imageUrls[0]
   // A visible URL preview is not proof that a remote image was imported.
   // On the results screen, show the photo only after publication succeeds.
@@ -38,6 +40,8 @@ export function ImportRowCard({
       ? 'Published'
       : skipped
       ? 'Skipped'
+      : awaitingReview
+      ? 'Awaiting review'
       : 'Failed'
 
   return (
@@ -73,7 +77,7 @@ export function ImportRowCard({
             data-state={
               hasIssues || failed
                 ? 'error'
-                : imageFailed
+                : imageFailed || awaitingReview
                 ? 'warning'
                 : 'success'
             }
@@ -131,6 +135,11 @@ export function ImportRowCard({
         {mode === 'preview' && result && !hasIssues && (
           <p className={styles.rowProgress} role="status">
             {result}
+          </p>
+        )}
+        {mode === 'results' && awaitingReview && (
+          <p className={styles.rowProgress} role="status">
+            This row is held for administrator review and has not been published.
           </p>
         )}
         {mode === 'results' && (failed || skipped) && (

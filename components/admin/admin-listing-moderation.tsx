@@ -14,15 +14,19 @@ import styles from './admin-console.module.css'
 export default function AdminListingModeration({
   reportId,
   viewerId,
+  targetId,
+  onChanged,
 }: {
   reportId: string
   viewerId: string
+  targetId?: string
+  onChanged?: () => void
 }) {
   const cache = useAdminReadCache(),
     request = cache.request
   const path = `/api/admin/listing-moderation?reportId=${encodeURIComponent(
     reportId
-  )}`
+  )}${targetId ? `&targetId=${encodeURIComponent(targetId)}` : ''}`
   const [data, setData] = useState<ListingModerationStatus | null>(null)
   const [reason, setReason] = useState('')
   const [action, setAction] = useState<ListingModerationAction | null>(null)
@@ -34,11 +38,11 @@ export default function AdminListingModeration({
     pending = useRef(false)
   const accept = useCallback(
     (value: unknown) => {
-      if (!validListingModerationStatus(value, reportId))
+      if (!validListingModerationStatus(value, reportId) || (targetId !== undefined && (value.listingId !== targetId || (value as { viewerId?: string }).viewerId !== viewerId)))
         throw new Error('Listing moderation state changed.')
       setData(value)
     },
-    [reportId]
+    [reportId, targetId, viewerId]
   )
   useEffect(() => {
     const id = ++requestId.current
@@ -93,6 +97,7 @@ export default function AdminListingModeration({
       setReason('')
       setConfirmed(false)
       cache.clear()
+      onChanged?.()
     } catch (value) {
       setError(
         value instanceof Error

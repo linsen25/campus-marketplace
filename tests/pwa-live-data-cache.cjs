@@ -57,9 +57,15 @@ if (beforePrivateMedia) {
     assert.equal(first(url)?.handler, 'NetworkOnly', url)
     assert.equal(first(url)?.options?.fetchOptions?.cache, 'no-store', url)
   }
-  assert.notEqual(first(`${storageOrigin}/storage/v1/object/public/listing-images/photo.jpg`)?.handler, 'NetworkOnly')
+  for (const bucket of ['listing-images','listing-images-private','profile-avatars','shop-logos','review-photos']) {
+    for (const mode of ['public','sign','authenticated']) {
+      const rule = first(`${storageOrigin}/storage/v1/object/${mode}/${bucket}/photo.jpg`)
+      assert.equal(rule?.handler, 'NetworkOnly')
+      assert.equal(rule?.options?.fetchOptions?.cache, 'no-store')
+    }
+  }
   assert.notEqual(first(`${storageOrigin}/storage/v1/object/sign/order-snapshot-media-other/photo.jpg`)?.handler, 'NetworkOnly')
-  console.log('PASS private chat/order snapshot routes bypass service-worker and HTTP cache; public bucket remains unchanged (routing contract only)')
+  console.log('PASS private chat/order snapshot routes bypass service-worker and HTTP cache; marketplace media bypasses cache (routing contract only)')
   assert.equal(first('/api/order-domain/x/handoff', 'POST')?.handler, 'NetworkOnly')
   assert.equal(first('https://js.stripe.com/v3/')?.handler, 'NetworkOnly')
   assert.notEqual(first('https://other.test/api/favorites')?.handler, 'NetworkOnly')

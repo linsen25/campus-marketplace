@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useMarketplaceSession } from '@/components/listings/marketplace-session'
 import { getPublicReviews, subscribeReviewChanges } from '@/lib/reviews-api'
 import type { PublicReviewsPage, ReviewReply, ReviewSummary, SavedReview } from '@/types/review'
 
@@ -7,14 +8,16 @@ export function sortReviews(reviews: SavedReview[], sort: string) {
   return [...reviews].sort((a,b) => sort === 'highest' ? b.ratingUnits-a.ratingUnits : sort === 'lowest' ? a.ratingUnits-b.ratingUnits : sort === 'oldest' ? Date.parse(a.reviewedAt)-Date.parse(b.reviewedAt) : Date.parse(b.reviewedAt)-Date.parse(a.reviewedAt))
 }
 export function useShopReviews(shopId: string | undefined, subjectType: 'shop' | 'resale_seller' | 'shop_product' = 'shop') {
-  const scope = shopId ? `${subjectType}:${shopId}` : undefined
+  const actor = useMarketplaceSession().seller?.id
+  const subjectScope = shopId ? `${subjectType}:${shopId}` : undefined
+  const scope = actor && subjectScope ? `${actor}:${subjectScope}` : undefined
   const [state, setState] = useState<{ id?: string; reviews: SavedReview[]; summary: ReviewSummary | null; loading: boolean; error: string }>({ reviews: [], summary: null, loading: true, error: '' })
   const [attempt, setAttempt] = useState(0)
-  useEffect(() => shopId ? subscribeReviewChanges(() => setAttempt((value) => value + 1)) : undefined, [shopId])
+  useEffect(() => scope ? subscribeReviewChanges(() => setAttempt((value) => value + 1)) : undefined, [scope])
   useEffect(() => {
     let live = true
-    setState({ id: scope, reviews: [], summary: null, loading: Boolean(shopId), error: '' })
-    if (!shopId) return () => { live = false }
+    setState(previous => previous.id === scope && !previous.loading && !previous.error ? previous : { id: scope, reviews: [], summary: null, loading: Boolean(shopId), error: '' })
+    if (!shopId || !scope) return () => { live = false }
     const load = async () => {
       try {
         const rows: SavedReview[] = []; let before: PublicReviewsPage['nextCursor'] = null; let summary: ReviewSummary | null = null

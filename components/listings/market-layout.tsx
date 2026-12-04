@@ -218,13 +218,15 @@ export function MarketLayout({
   const [listingError, setListingError] = useState(initialError || '')
   const [listingPending, setListingPending] = useState(Boolean(initialError))
   const [reload, setReload] = useState(0)
+  const hasListingResult = useRef(initialListings !== undefined && !initialError)
   useEffect(() => {
     if (!initialListings) return undefined
     let active = true
     let version = 0
     const refresh = async () => {
       const request = ++version
-      setListingPending(true)
+      // An existing SSR result (including an empty result) stays visible during revalidation.
+      setListingPending(!hasListingResult.current)
       setListingError('')
       try {
         const rows: Listing[] = []
@@ -242,11 +244,11 @@ export function MarketLayout({
           if (!active || request !== version) return
         } while (next.length === 100)
         if (active && request === version) {
-          setRealListings(
-            rows.filter(
-              (item) => item.publishedAt && item.status === 'available'
-            )
+          hasListingResult.current = true
+          const next = rows.filter(
+            (item) => item.publishedAt && item.status === 'available'
           )
+          setRealListings(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next)
           setListingError('')
         }
       } catch (reason) {
@@ -487,7 +489,7 @@ export function MarketLayout({
     const controller = new AbortController()
     const refresh = async () => {
       const request = ++version
-      setShopSearchStatus('loading')
+      setShopSearchStatus(previous => previous === 'ready' ? previous : 'loading')
       try {
         const rows = new Map<string, Listing>()
         let page = 1
@@ -502,7 +504,8 @@ export function MarketLayout({
           page += 1
         } while (hasNext)
         if (active && request === version) {
-          setShopSearchRows(Array.from(rows.values()))
+          const next = Array.from(rows.values())
+          setShopSearchRows(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next)
           setShopSearchStatus('ready')
         }
       } catch {

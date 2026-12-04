@@ -18,7 +18,7 @@ export async function publicShopRequest<T>(
     {
       method: 'GET',
       cache: 'no-store',
-      credentials: 'omit',
+      credentials: 'same-origin',
       signal,
     }
   )

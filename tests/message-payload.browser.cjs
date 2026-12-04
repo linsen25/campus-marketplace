@@ -76,9 +76,7 @@ const build = (aliases = {}) =>
             // Browser fixtures bundle all imports through this resolver, so
             // pin only the fixture graph to Framer's already-installed v2
             // helper instead of changing production dependencies.
-            tslib: path.resolve(
-              'node_modules/framer-motion/node_modules/tslib/tslib.es6.js'
-            ),
+            tslib: require.resolve('tslib/tslib.es6.js'),
             '@/lib/messages-api': path.join(root, 'api.ts'),
             ...aliases,
             '@': path.resolve('.'),
@@ -96,6 +94,11 @@ const build = (aliases = {}) =>
           ],
         },
         plugins: [
+          new webpack.ProvidePlugin({
+            process: require.resolve('process/browser', {
+              paths: [path.resolve('tests/artifacts/browser-tools/node_modules')],
+            }),
+          }),
           new webpack.DefinePlugin({
             'process.env.NODE_ENV': JSON.stringify('development'),
           }),

@@ -1,5 +1,5 @@
 import { BarChart3, Crown, Megaphone, Package, Store } from 'lucide-react'
-import Image from 'next/image'
+import Image from 'next/legacy/image'
 
 import ShiningButton from '@/components/animata/button/shining-button'
 

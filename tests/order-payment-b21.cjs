@@ -76,28 +76,74 @@ function loadAdapter(state) {
               country: state.sellerCountry || 'CA',
               payouts_enabled: state.payoutsEnabled !== false,
               external_accounts: {
-                data: state.noBank ? [] : [{
-                  object: 'bank_account', currency: 'cad',
-                  default_for_currency: true, status: state.bankStatus || 'new',
-                }],
+                data: state.noBank
+                  ? []
+                  : [
+                      {
+                        object: 'bank_account',
+                        currency: 'cad',
+                        default_for_currency: true,
+                        status: state.bankStatus || 'new',
+                      },
+                    ],
               },
             }
-          : { id: 'acct_TestPlatform', country: 'CA', charges_enabled: state.platformReady !== false },
+          : {
+              id: state.platformId || 'acct_TestPlatform',
+              country: state.platformCountry || 'CA',
+              charges_enabled: state.platformReady !== false,
+            },
     },
-    v2: { core: { accounts: {
-      retrieve: async (id, params) => {
-        assert.deepEqual(params.include, ['configuration.recipient', 'requirements', 'identity'])
-        return {
-          id, livemode: state.sellerLive === true,
-          identity: { country: (state.sellerCountry || 'CA').toLowerCase() },
-          configuration: { recipient: { capabilities: { stripe_balance: {
-            stripe_transfers: { status: state.sellerReady === false ? 'inactive' : 'active' },
-            payouts: { status: state.recipientPayouts === false ? 'inactive' : 'active' },
-          } } } },
-          requirements: { summary: { minimum_deadline: state.due ? { status: state.due } : null } },
-        }
+    balance: {
+      retrieve: async () => {
+        state.balanceCalls = (state.balanceCalls || 0) + 1
+        if (state.balanceError) throw new Error('Synthetic balance error')
+        return state.balance || { livemode: false }
       },
-    } } },
+    },
+    v2: {
+      core: {
+        accounts: {
+          retrieve: async (id, params) => {
+            assert.deepEqual(params.include, [
+              'configuration.recipient',
+              'requirements',
+              'identity',
+            ])
+            return {
+              id,
+              livemode: state.sellerLive === true,
+              identity: {
+                country: (state.sellerCountry || 'CA').toLowerCase(),
+              },
+              configuration: {
+                recipient: {
+                  capabilities: {
+                    stripe_balance: {
+                      stripe_transfers: {
+                        status:
+                          state.sellerReady === false ? 'inactive' : 'active',
+                      },
+                      payouts: {
+                        status:
+                          state.recipientPayouts === false
+                            ? 'inactive'
+                            : 'active',
+                      },
+                    },
+                  },
+                },
+              },
+              requirements: {
+                summary: {
+                  minimum_deadline: state.due ? { status: state.due } : null,
+                },
+              },
+            }
+          },
+        },
+      },
+    },
     paymentIntents: {
       create: async (params, options) => {
         state.creates.push({ params, options })
@@ -162,7 +208,13 @@ function loadAdapter(state) {
       if (name === '@/lib/server/stripe-runtime')
         return {
           stripeRuntime: async () => ({
-            config: { platform: 'acct_TestPlatform' },
+            config: {
+              platform: 'acct_TestPlatform',
+              origin: 'http://localhost:3000',
+              secretKey: 'sk_test_Synthetic',
+              publishableKey: 'pk_test_Synthetic',
+              ...state.configOverrides,
+            },
             stripe,
           }),
         }
@@ -180,6 +232,11 @@ function state(overrides = {}) {
 
 async function main() {
   const original = process.env.STRIPE_ORDER_PAYMENTS_ENABLED
+  const localKeys = ['NODE_ENV', 'APP_ENV', 'UU_STRIPE_LOCAL_ORDER_TEST']
+  const localOriginal = Object.fromEntries(
+    localKeys.map((key) => [key, process.env[key]])
+  )
+  delete process.env.UU_STRIPE_LOCAL_ORDER_TEST
   try {
     delete process.env.STRIPE_ORDER_PAYMENTS_ENABLED
     assert.throws(
@@ -211,7 +268,10 @@ async function main() {
     assert.equal(params.confirm, false)
     assert(!('on_behalf_of' in params))
     assert.equal(params.metadata.uu_seller_account, 'acct_Seller')
-    assert.equal(params.metadata.uu_funds_flow, 'platform_charge_separate_transfer_v1')
+    assert.equal(
+      params.metadata.uu_funds_flow,
+      'platform_charge_separate_transfer_v1'
+    )
     assert.equal(params.transfer_group, baseRow.provider_transfer_group)
     assert(!('transfer_data' in params))
     assert(!('application_fee_amount' in params))
@@ -338,25 +398,109 @@ async function main() {
     }
 
     for (const blocked of [
-      { sellerReady: false }, { recipientPayouts: false },
-      { payoutsEnabled: false }, { noBank: true }, { bankStatus: 'errored' },
-      { due: 'currently_due' }, { due: 'past_due' },
-      { sellerCountry: 'US' }, { sellerLive: true },
+      { sellerReady: false },
+      { recipientPayouts: false },
+      { payoutsEnabled: false },
+      { noBank: true },
+      { bankStatus: 'errored' },
+      { due: 'currently_due' },
+      { due: 'past_due' },
+      { sellerCountry: 'US' },
+      { sellerLive: true },
     ]) {
       const notReady = state(blocked)
       await assert.rejects(
-        () => loadAdapter(notReady).prepareOrderPaymentConfirmation(baseRow.id, baseRow.buyer_id),
+        () =>
+          loadAdapter(notReady).prepareOrderPaymentConfirmation(
+            baseRow.id,
+            baseRow.buyer_id
+          ),
         (error) => error.status === 409
       )
       assert.equal(notReady.creates.length, 0)
     }
     const platformBlocked = state({ platformReady: false })
     await assert.rejects(
-      () => loadAdapter(platformBlocked).prepareOrderPaymentConfirmation(baseRow.id, baseRow.buyer_id),
+      () =>
+        loadAdapter(platformBlocked).prepareOrderPaymentConfirmation(
+          baseRow.id,
+          baseRow.buyer_id
+        ),
       (error) => error.status === 503
     )
     assert.equal(platformBlocked.creates.length, 0)
     assert.equal(platformBlocked.rpc.length, 0)
+
+    // A successful provider-only Sandbox probe proved that the live readiness
+    // flag can be false. Only explicit local test mode with test balance is allowed.
+    process.env.NODE_ENV = 'development'
+    process.env.APP_ENV = 'uu'
+    process.env.UU_STRIPE_LOCAL_ORDER_TEST = 'true'
+    const local = state({ platformReady: false })
+    await loadAdapter(local).prepareOrderPaymentConfirmation(
+      baseRow.id,
+      baseRow.buyer_id
+    )
+    assert.equal(local.balanceCalls, 1)
+    assert.equal(local.creates.length, 1)
+    for (const overrides of [
+      { balance: { livemode: true } },
+      { balance: {} },
+      { balanceError: true },
+      { platformId: 'acct_Other' },
+      { platformCountry: 'US' },
+      { configOverrides: { origin: 'https://example.com' } },
+      { configOverrides: { secretKey: 'sk_live_Synthetic' } },
+      { configOverrides: { publishableKey: 'pk_live_Synthetic' } },
+    ]) {
+      const blocked = state({ platformReady: false, ...overrides })
+      await assert.rejects(() =>
+        loadAdapter(blocked).prepareOrderPaymentConfirmation(
+          baseRow.id,
+          baseRow.buyer_id
+        )
+      )
+      assert.equal(blocked.creates.length, 0)
+      assert.equal(blocked.rpc.length, 0)
+    }
+    for (const [key, invalid] of [
+      ['NODE_ENV', 'production'],
+      ['APP_ENV', 'other'],
+      ['UU_STRIPE_LOCAL_ORDER_TEST', 'false'],
+    ]) {
+      const previous = process.env[key]
+      process.env[key] = invalid
+      const blocked = state({ platformReady: false })
+      await assert.rejects(
+        () =>
+          loadAdapter(blocked).prepareOrderPaymentConfirmation(
+            baseRow.id,
+            baseRow.buyer_id
+          ),
+        (error) => error.status === 503
+      )
+      assert.equal(blocked.creates.length, 0)
+      assert.equal(blocked.rpc.length, 0)
+      assert.equal(blocked.balanceCalls, undefined)
+      process.env[key] = previous
+    }
+    const localSellerBlocked = state({
+      platformReady: false,
+      sellerReady: false,
+    })
+    await assert.rejects(
+      () =>
+        loadAdapter(localSellerBlocked).prepareOrderPaymentConfirmation(
+          baseRow.id,
+          baseRow.buyer_id
+        ),
+      (error) => error.status === 409
+    )
+    assert.equal(localSellerBlocked.creates.length, 0)
+    delete process.env.UU_STRIPE_LOCAL_ORDER_TEST
+    console.log(
+      'PASS explicit local Sandbox balance proof; production, wrong platform, live balance, credentials and seller rejection preserved'
+    )
 
     const wrongCustomer = state({ paymentCustomer: 'cus_Other' })
     await assert.rejects(
@@ -399,14 +543,19 @@ async function main() {
         'grant execute on function public.marketplace_order_payment_provider(text,uuid,uuid,text,uuid,jsonb) to authenticated'
       )
     )
-    assert(ui.includes('stripe.confirmPayment({'))
-    assert(ui.includes('Stripe.js is not Order payment evidence'))
+    assert(ui.includes('stripe.confirmCardPayment(clientSecret)'))
+    assert(ui.includes('checkout cannot replace'))
+    assert(!ui.includes('<PaymentElement'))
     assert(!ui.includes("paymentStatus: 'paid'"))
     assert(api.includes('requireSameOriginWrite(req)'))
     console.log(
       'PASS B21 default-off gate, server-derived PaymentIntent contract, idempotent create/reuse/recovery, mismatch rejection, no money movement, and Buyer confirmation authority boundary'
     )
   } finally {
+    for (const key of localKeys) {
+      if (localOriginal[key] === undefined) delete process.env[key]
+      else process.env[key] = localOriginal[key]
+    }
     if (original === undefined) delete process.env.STRIPE_ORDER_PAYMENTS_ENABLED
     else process.env.STRIPE_ORDER_PAYMENTS_ENABLED = original
   }

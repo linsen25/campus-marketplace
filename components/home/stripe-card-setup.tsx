@@ -271,6 +271,7 @@ export function StripeCardSetup({
         stripe={getStripeClient(prepared.publishableKey)}
         options={{
           clientSecret: prepared.clientSecret,
+          locale: 'en',
           appearance: {
             theme: 'stripe',
             variables: {

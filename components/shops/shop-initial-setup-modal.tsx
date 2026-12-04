@@ -1,6 +1,6 @@
 import { Check, Star } from 'lucide-react'
 import { ShopCardPresentation } from '@/components/shops/shop-card-presentation'
-import Image from 'next/image'
+import Image from 'next/legacy/image'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 

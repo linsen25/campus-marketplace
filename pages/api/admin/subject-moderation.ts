@@ -28,25 +28,35 @@ export default async function handler(
       user = await requireAdminUser(client),
       reportId = req.query.reportId
     if (
-      Object.keys(req.query).some((key) => key !== 'reportId') ||
+      Object.keys(req.query).some((key) => !['reportId', 'targetId', 'targetKind'].includes(key)) ||
       !reportUuid(reportId)
     )
       throw new ListingApiError('Invalid subject moderation request.')
+    const targetId = req.query.targetId
+    const targetKind = req.query.targetKind
+    if ((targetId === undefined) !== (targetKind === undefined) || (targetKind !== undefined && targetKind !== 'shop' && targetKind !== 'seller')) throw new ListingApiError('Invalid moderation target.')
+    if (targetId !== undefined && !reportUuid(targetId)) throw new ListingApiError('Invalid moderation target.')
+    const matches = (value: unknown) => validSubjectModerationStatus(value, reportId) && (targetId === undefined || value.subjectId === targetId && value.subjectKind === targetKind)
     if (req.method === 'GET') {
       const result = await client.rpc(
         'marketplace_admin_subject_moderation_status',
         { p_report_id: reportId }
       )
       if (result.error) throw rpcError(result.error.code)
-      if (!validSubjectModerationStatus(result.data, reportId))
+      if (!matches(result.data))
         throw new ListingApiError('Invalid subject moderation response.', 503)
-      return res.status(200).json(result.data)
+      return res.status(200).json({ ...result.data, viewerId: user.id })
     }
     if (
       !validSubjectModerationRequest(req.body) ||
       req.body.viewerId !== user.id
     )
       throw new ListingApiError('Invalid subject moderation request.')
+    if (targetId !== undefined) {
+      const bound = await client.rpc('marketplace_admin_subject_moderation_status', { p_report_id: reportId })
+      if (bound.error) throw rpcError(bound.error.code)
+      if (!matches(bound.data)) throw new ListingApiError('Moderation target changed. Refresh before acting.',409)
+    }
     const result = await client.rpc('marketplace_admin_moderate_subject', {
       p_report_id: reportId,
       p_action_id: req.body.actionId,
@@ -54,9 +64,9 @@ export default async function handler(
       p_reason: req.body.reason.trim(),
     })
     if (result.error) throw rpcError(result.error.code)
-    if (!validSubjectModerationStatus(result.data, reportId))
+    if (!matches(result.data))
       throw new ListingApiError('Unable to confirm subject moderation.', 503)
-    return res.status(200).json(result.data)
+    return res.status(200).json({ ...result.data, viewerId: user.id })
   } catch (error) {
     return res
       .status(error instanceof ListingApiError ? error.status : 503)

@@ -171,6 +171,36 @@ export function currentOrderStep(
   return order.v2?.terms.fulfillment === 'delivery' ? 'checkout' : 'payment'
 }
 
+/** Compact workspace stepper: paused/unavailable flow never advertises an active step. */
+export function workspaceOrderProgress(
+  order: FormalOrder,
+  data: OrderFlowData | null,
+  flowUnavailable: boolean,
+  exchangeOrPaymentComplete: boolean
+) {
+  const agreement = data?.fulfillment.agreement
+  return {
+    steps: ['Agreement', 'Exchange', 'Completed'],
+    current:
+      order.lifecycle === 'open' && data && !flowUnavailable && !data.fulfillment.cancellation?.state
+        ? agreement?.complete && !exchangeOrPaymentComplete
+          ? 1
+          : agreement?.complete
+          ? null
+          : 0
+        : null,
+    completed:
+      order.lifecycle === 'completed'
+        ? 3
+        : exchangeOrPaymentComplete
+        ? 2
+        : agreement?.complete
+        ? 1
+        : 0,
+    terminal: order.lifecycle !== 'open',
+  }
+}
+
 /** Historical OrderProgress mapping. Local review/Next and tab selection are absent. */
 // eslint-disable-next-line complexity -- Explicit authoritative reached-stage mapping for the three approved fulfillment flows.
 export function currentOrderProgress(
@@ -193,7 +223,10 @@ export function currentOrderProgress(
       order.lifecycle === 'cancelled' || order.lifecycle === 'expired'
     return {
       steps,
-      current: terminal || reached === 4 || !data ? null : reached,
+      current:
+        terminal || reached === 4 || !data || data.fulfillment.cancellation?.state
+          ? null
+          : reached,
       completed: reached,
       terminal,
     }

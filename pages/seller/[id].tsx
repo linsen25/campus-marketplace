@@ -1,6 +1,10 @@
 import type { GetServerSideProps } from 'next'
 import Head from 'next/head'
 
+import { marketplaceAuthEntry } from '@/lib/marketplace-auth'
+import { getMarketplaceSession } from '@/lib/server/marketplace-auth'
+import { createMarketplaceClient } from '@/lib/supabase/server'
+
 import { PublishedListingCard } from '@/components/listings/published-listing-card'
 import { UserAvatar } from '@/components/ui/user-avatar'
 import type { PublicSeller } from '@/lib/public-seller'
@@ -87,21 +91,25 @@ export default function SellerPage({ seller }: Props) {
   )
 }
 
-export const getServerSideProps: GetServerSideProps<Props> = async ({
+export const getServerSideProps: GetServerSideProps<Props & { __uuMarketplaceActor: string }> = async ({
   params,
   query,
+  req,
   res,
+  resolvedUrl,
 }) => {
+  res.setHeader('Cache-Control', 'private, no-store, max-age=0')
+  const sellerSession = await getMarketplaceSession({ req, res })
+  if (!sellerSession) return { redirect: { destination: marketplaceAuthEntry(resolvedUrl), permanent: false } }
   const identifier = params?.id
   if (typeof identifier !== 'string') return { notFound: true }
   const page = query.page === undefined ? 1 : Number(query.page)
-  res.setHeader('Cache-Control', 'private, no-store')
   try {
-    const seller = await getPublicSeller(identifier, page)
-    return seller ? { props: { seller } } : { notFound: true }
+    const seller = await getPublicSeller(createMarketplaceClient({ req, res }), identifier, page)
+    return seller ? { props: { __uuMarketplaceActor: sellerSession.id, seller } } : { notFound: true }
   } catch {
     // eslint-disable-next-line no-param-reassign -- Return a real SSR service-unavailable status.
     res.statusCode = 503
-    return { props: { seller: null } }
+    return { props: { __uuMarketplaceActor: sellerSession.id, seller: null } }
   }
 }

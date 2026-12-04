@@ -230,7 +230,6 @@ export function AuthModalProvider({ children }: { children: ReactNode }) {
     if (success) return
     sessionId.current += 1
     setNavigationError('')
-    router.prefetch('/listings').catch(() => {})
     // An explicit auth entry opens in place; a session snapshot must not turn
     // it into an early redirect or execute an unauthenticated continuation.
     const next: AuthIntent = {

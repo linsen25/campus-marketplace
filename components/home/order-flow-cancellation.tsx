@@ -182,6 +182,7 @@ export function OrderFlowCancellation({
     order.lifecycle === 'open' &&
     state?.state === 'awaiting_seller' &&
     role === 'seller'
+  const channelVariant = order.listingProvenance?.channel === 'shop' ? 'green' : 'purple'
   return (
     <section className={pageStyles.cancelLayout} aria-label="Cancel Order">
       <div className={pageStyles.cancelLayoutHeader}>
@@ -252,7 +253,7 @@ export function OrderFlowCancellation({
         <div className={pageStyles.cancelLayoutNotice} role="alert">
           <p>{error}</p>
           <ShiningButton
-            variant="purple"
+            variant={channelVariant}
             desktopAppearance
             disabled={busy}
             loading={busy}
@@ -308,30 +309,7 @@ export function OrderFlowCancellation({
                 <p className={pageStyles.cancelLayoutDescription}>
                   Review the Buyer request. Agreement authorizes a full refund; a dispute holds settlement for Case review.
                 </p>
-                {role === 'seller' && (
-                  <div className={pageStyles.cancelLayoutActions}>
-                    <ShiningButton
-                      variant="green"
-                      desktopAppearance={true}
-                      showArrow={false}
-                      disabled={busy || acknowledged}
-                      loading={busy}
-                      onClick={() => execute('agree')}
-                    >
-                      Agree to full refund
-                    </ShiningButton>
-                    <ShiningButton
-                      variant="red"
-                      desktopAppearance={true}
-                      showArrow={false}
-                      disabled={busy || acknowledged}
-                      loading={busy}
-                      onClick={() => execute('dispute')}
-                    >
-                      Dispute
-                    </ShiningButton>
-                  </div>
-                )}
+
               </>
             ) : (
               <>
@@ -393,72 +371,109 @@ export function OrderFlowCancellation({
                 {reason === 'other' && !note.trim() && (
                   <p className={pageStyles.cancelReasonHelp}>Add a note when choosing Other.</p>
                 )}
-                <div className={pageStyles.cancelLayoutActions}>
-                  <ShiningButton
-                    variant="purple"
-                    desktopAppearance={true}
-                    showArrow={false}
-                    disabled={busy}
-                    onClick={() => setOpen(false)}
-                  >
-                    Keep Order
-                  </ShiningButton>
-                  <ShiningButton
-                    variant="red"
-                    desktopAppearance={true}
-                    showArrow={false}
-                    disabled={!canSubmit}
-                    loading={busy}
-                    onClick={() => setConfirmOpen(true)}
-                  >
-                    {confirmationLabel}
-                  </ShiningButton>
-                </div>
+
               </>
             )}
           </div>
+          {canRespond ? (
+            <div className={pageStyles.cancelLayoutActions}>
+              <ShiningButton
+                variant={channelVariant}
+                desktopAppearance={true}
+                showArrow={false}
+                disabled={busy || acknowledged}
+                loading={busy}
+                onClick={() => execute('agree')}
+              >
+                Agree to full refund
+              </ShiningButton>
+              <ShiningButton
+                variant="red"
+                desktopAppearance={true}
+                showArrow={false}
+                disabled={busy || acknowledged}
+                loading={busy}
+                onClick={() => execute('dispute')}
+              >
+                Dispute
+              </ShiningButton>
+            </div>
+          ) : (
+            <div className={pageStyles.cancelLayoutActions}>
+              <ShiningButton
+                variant={channelVariant}
+                desktopAppearance={true}
+                showArrow={false}
+                disabled={busy}
+                onClick={() => setOpen(false)}
+              >
+                Keep Order
+              </ShiningButton>
+              <ShiningButton
+                variant="red"
+                desktopAppearance={true}
+                showArrow={false}
+                disabled={!canSubmit}
+                loading={busy}
+                onClick={() => setConfirmOpen(true)}
+              >
+                Continue
+              </ShiningButton>
+            </div>
+          )}
         </div>
       )}
       {confirmOpen && (
         <FadingDialog
           className={pageStyles.cancellationDialog}
-          aria-labelledby="cancel-order-title"
+          data-order-channel={order.listingProvenance?.channel === 'shop' ? 'shop' : 'resale'}
+          aria-labelledby={`${disclosureId}-confirm-title`}
           onRequestClose={() => !busy && setConfirmOpen(false)}
           focusAtTop={true}
         >
           <header className={pageStyles.cancellationDialogHeader}>
-            <div>
-              <h2 id="cancel-order-title">
-                {refundRequest
-                  ? 'Request a full refund?'
-                  : 'Cancel this order?'}
-              </h2>
-              <p>{order.snapshot.listing.title}</p>
-            </div>
             <DialogCloseButton
+              className={pageStyles.cancellationDialogClose}
               disabled={busy}
               onClick={() => setConfirmOpen(false)}
             />
+            <span className={pageStyles.cancellationDialogWarning}>
+              <AlertTriangle size={26} aria-hidden="true" />
+            </span>
+            <h2 id={`${disclosureId}-confirm-title`}>
+              {refundRequest ? 'Request a full refund?' : 'Cancel this order?'}
+            </h2>
+            <p>Please review your cancellation details.</p>
           </header>
           <div className={pageStyles.cancellationDialogBody}>
-            <p>
-              <strong>Reason:</strong>{' '}
-              {options.find((option) => option.value === reason)?.label}
-            </p>
-            {note.trim() && (
-              <p>
-                <strong>Note:</strong> {note.trim()}
-              </p>
-            )}
-            <p>
-              {refundRequest
-                ? 'This sends a request for Seller agreement; it does not approve a refund automatically.'
-                : explanation}
-            </p>
+            <dl className={pageStyles.cancellationDialogSummary}>
+              <div>
+                <dt>Product</dt>
+                <dd>{order.snapshot.listing.title}</dd>
+              </div>
+              <div>
+                <dt>Cancellation reason</dt>
+                <dd>{options.find((option) => option.value === reason)?.label}</dd>
+              </div>
+              {note.trim() && (
+                <div>
+                  <dt>Additional note</dt>
+                  <dd>{note.trim()}</dd>
+                </div>
+              )}
+              <div>
+                <dt>Payment and settlement</dt>
+                <dd>
+                  {refundRequest
+                    ? 'This sends a request for Seller agreement; it does not approve a refund automatically.'
+                    : explanation}
+                </dd>
+              </div>
+            </dl>
           </div>
           <footer className={pageStyles.cancellationDialogActions}>
             <ShiningButton
-              variant="purple"
+              variant={channelVariant}
               desktopAppearance={true}
               showArrow={false}
               disabled={busy}

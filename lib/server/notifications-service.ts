@@ -1,9 +1,6 @@
 // Server-only; no privileged key or client-selected recipient is used.
 import { ListingApiError } from '@/lib/listing-validation'
-import {
-  notificationCategories,
-  notificationCategory,
-} from '@/lib/notification-category'
+import { notificationCategories } from '@/lib/notification-category'
 import type { NotificationItem } from '@/lib/notification-category'
 import { emptyNotificationWorkspaceCounts, notificationWorkspace, notificationWorkspaces } from '@/lib/notification-navigation'
 import type { NotificationWorkspace } from '@/lib/notification-navigation'
@@ -196,46 +193,27 @@ export function createNotificationsService(context: MarketplaceContext) {
           !Number.isFinite(Date.parse(before)))
       )
         throw new ListingApiError('Invalid notification cursor.')
-      let cursor = {
+      // Use the deployed recipient-scoped query: filter before the 51-row
+      // lookahead, preserving the database's cursor and global unread count.
+      const page = await call('marketplace_notifications_filtered', {
         p_before: before ?? null,
         p_before_id: missingId ? null : messageUuid(beforeId),
-      }
-      if (category === undefined && status === undefined)
-        return enrich(await call('marketplace_notifications', cursor))
-      // Scan authoritative recipient-scoped pages, not just the visible page.
-      const notifications: NotificationItem[] = []
-      let unreadCount = 0
-      const result = () => {
-        const hasMore = notifications.length > 50
-        const last = notifications[Math.min(notifications.length, 50) - 1]
-        return {
-          notifications: notifications.slice(0, 50),
-          unreadCount,
-          hasMore,
-          nextCursor: hasMore
-            ? { before: last.created_at, beforeId: last.id }
-            : null,
-        }
-      }
-      for (;;) {
-        const page = await call('marketplace_notifications', cursor)
-        unreadCount = page.unreadCount
-        for (let i = 0; i < page.notifications.length; i++) {
-          const item: NotificationItem = page.notifications[i]
-          cursor = { p_before: item.created_at, p_before_id: item.id }
-          if (
-            (category === undefined ||
-              notificationCategory(item) === category) &&
-            (status === undefined ||
-              (status === 'read' ? Boolean(item.read_at) : !item.read_at))
-          )
-            notifications.push(item)
-          // One matching lookahead avoids a misleading Load more for a tail
-          // containing only other categories. Resume at the 50th match.
-          if (notifications.length === 51) return enrich(result())
-        }
-        if (page.notifications.length < 50) return enrich(result())
-      }
+        p_category: category ?? null,
+        p_status: status ?? null,
+      })
+      if (
+        !Array.isArray(page?.notifications) || page.notifications.length > 50 ||
+        !Number.isSafeInteger(page.unreadCount) || page.unreadCount < 0 ||
+        typeof page.hasMore !== 'boolean' ||
+        (page.hasMore && (page.notifications.length !== 50 ||
+          typeof page.nextCursor?.before !== 'string' ||
+          !Number.isFinite(Date.parse(page.nextCursor.before)) ||
+          typeof page.nextCursor?.beforeId !== 'string' ||
+          page.nextCursor.before !== page.notifications[49]?.created_at ||
+          page.nextCursor.beforeId !== page.notifications[49]?.id)) ||
+        (!page.hasMore && page.nextCursor !== null)
+      ) throw new ListingApiError('Invalid notification page.', 503)
+      return enrich(page)
     },
     markRead(id: unknown) {
       return call('marketplace_mark_notification_read', {

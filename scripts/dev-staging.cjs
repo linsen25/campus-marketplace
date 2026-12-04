@@ -56,7 +56,7 @@ console.log(
 )
 const child = spawn(
   process.execPath,
-  [require.resolve('next/dist/bin/next'), 'dev', ...process.argv.slice(2)],
+  [require.resolve('next/dist/bin/next'), 'dev', '--webpack', ...process.argv.slice(2)],
   {
     stdio: 'inherit',
     windowsHide: true,

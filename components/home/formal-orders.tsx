@@ -7,6 +7,7 @@ import ShiningButton from '@/components/animata/button/shining-button'
 import FilterInteraction from '@/components/filter-interaction'
 import actionStyles from '@/components/listings/card-actions.module.css'
 import { WorkspaceEmpty } from '@/components/listings/workspace-empty'
+import { useMarketplaceSession } from '@/components/listings/marketplace-session'
 import { SegmentedContent } from '@/components/ui/segmented-content'
 import { useFormalOrders } from '@/hooks/use-formal-orders'
 import {
@@ -83,13 +84,18 @@ function OrderState({ order, offset }: { order: FormalOrder; offset: number }) {
     </div>
   )
 }
-export function FormalOrders({
-  mode,
-  onWorkspaceLoaded,
-}: {
+type FormalOrdersProps = {
   mode: OrderWorkspace
   onWorkspaceLoaded?: (workspace: OrderWorkspace) => void | Promise<void>
-}) {
+}
+
+// Orders and their review/detail state belong to one account and workspace.
+export function FormalOrders(props: FormalOrdersProps) {
+  const { seller } = useMarketplaceSession()
+  return <ScopedFormalOrders key={`${seller?.id ?? 'anonymous'}:${props.mode}`} {...props} />
+}
+
+function ScopedFormalOrders({ mode, onWorkspaceLoaded }: FormalOrdersProps) {
   const query = useFormalOrders(mode)
   const router = useRouter()
   const selected =
@@ -245,8 +251,7 @@ export function FormalOrders({
           onRefresh={() => query.refreshOrder(order.id)}
           onUpdated={(value, serverTime) => query.applyOrder(value, serverTime)}
           onCancelled={(value, serverTime) => {
-            query.applyOrder(value, serverTime)
-            navigate(undefined, 'history')
+            if (query.applyOrder(value, serverTime)) navigate(undefined, 'history')
           }}
           reviewState={reviewStates[order.id]}
           canRate={canRate(order)}

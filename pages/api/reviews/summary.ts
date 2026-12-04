@@ -1,4 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { requireMarketplaceUser } from '@/lib/server/marketplace-auth'
 
 import { ListingApiError } from '@/lib/listing-validation'
 import { createMarketplaceClient } from '@/lib/supabase/server'
@@ -30,6 +31,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     )
       throw new ListingApiError('Invalid review subject.')
     const client = createMarketplaceClient({ req, res })
+    await requireMarketplaceUser(client)
     const { data, error } = await client.rpc('marketplace_get_review_summary', {
       p_subject_type: subjectType,
       p_subject_id: subjectId,

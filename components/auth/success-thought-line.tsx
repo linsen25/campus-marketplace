@@ -31,7 +31,7 @@ export function SuccessThoughtLine({
   const [boundary, setBoundary] = useState(0)
   const [visibleBoundary, setVisibleBoundary] = useState(0)
   const [elapsed, setElapsed] = useState(0)
-  const lastUpdate = useRef(performance.now())
+  const lastUpdate = useRef<number | null>(null)
   const completionStarted = useRef(false)
   useEffect(() => {
     const inspect = () => {
@@ -74,6 +74,7 @@ export function SuccessThoughtLine({
     if (visibleBoundary >= actualBoundary) return undefined
     // A short floor only spaces already reached real boundaries. It never
     // marks an operation complete before its source signal has arrived.
+    if (lastUpdate.current === null) lastUpdate.current = performance.now()
     const timer = setTimeout(
       () => {
         lastUpdate.current = performance.now()
@@ -95,8 +96,11 @@ export function SuccessThoughtLine({
       completionStarted.current
     )
       return undefined
-    completionStarted.current = true
-    const timer = setTimeout(onComplete, reduced ? 0 : completionHold)
+    const timer = setTimeout(() => {
+      if (completionStarted.current) return
+      completionStarted.current = true
+      onComplete()
+    }, reduced ? 0 : completionHold)
     return () => clearTimeout(timer)
   }, [visibleBoundary, destinationReady, onComplete, reduced])
   return (

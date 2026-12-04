@@ -43,18 +43,33 @@ async function readMembership(): Promise<ShopMembership> {
 
 /** Real Shop Membership access comes from server projections only. */
 export function useShopMembershipAccess() {
-  const { seller, loading: sessionLoading } = useMarketplaceSession()
+  const { seller, loading: sessionLoading, error: sessionError } = useMarketplaceSession()
   // A Shop can only be created through the approved-owner RPC. Its owner
   // profile is therefore a server-derived Free Beta access signal, never a
   // client-side replacement for membership or Shop approval.
   const ownShop = useOwnShopProfile(!sessionLoading)
   const userId = seller?.id ?? null
-  const [state, setState] = useState<MembershipState>(empty)
   const [revision, setRevision] = useState(0)
+  const scope = JSON.stringify([userId, sessionLoading, sessionError, revision])
+  const [snapshot, setSnapshot] = useState<{
+    scope: string
+    state: MembershipState
+  }>({ scope: '', state: empty })
+  const state: MembershipState = sessionLoading
+    ? empty
+    : sessionError
+      ? { status: 'error', membership: null, error: sessionError }
+      : !userId
+        ? { status: 'anonymous', membership: null, error: '' }
+        : snapshot.scope === scope
+          ? snapshot.state
+          : empty
 
   useEffect(() => {
     let active = true
-    if (sessionLoading) {
+    const setState = (value: MembershipState) =>
+      setSnapshot({ scope, state: value })
+    if (sessionLoading || sessionError) {
       setState(empty)
       return () => {
         active = false
@@ -96,18 +111,20 @@ export function useShopMembershipAccess() {
     return () => {
       active = false
     }
-  }, [sessionLoading, userId, revision])
+  }, [sessionLoading, sessionError, userId, scope])
 
   const refresh = useCallback(() => setRevision((value) => value + 1), [])
 
   const realMembership = state.membership
   const paidAccess = Boolean(realMembership?.canOperateShop)
   const freeBetaAccess =
+    !sessionLoading &&
+    !sessionError &&
+    Boolean(userId) &&
     ownShop.status === 'ready' &&
     Boolean(ownShop.shop) &&
     ownShop.ownerId === userId
   const realAccess = paidAccess || freeBetaAccess
-  const access = realAccess
   return useMemo(
     () => ({
       userId,
@@ -122,7 +139,6 @@ export function useShopMembershipAccess() {
       refresh,
     }),
     [
-      access,
       realAccess,
       freeBetaAccess,
       ownShop.status,

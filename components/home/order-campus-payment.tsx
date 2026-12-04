@@ -1,7 +1,8 @@
 import { useRouter } from 'next/router'
 import { useCallback, useRef, useState } from 'react'
 
-import { CardAction } from '@/components/listings/card-actions'
+import ShiningButton from '@/components/animata/button/shining-button'
+import { DialogCloseButton } from '@/components/ui/dialog-close-button'
 import { PaymentUnavailableDialog } from '@/components/home/payment-unavailable-dialog'
 import { StripeOrderPayment } from '@/components/payments/stripe-order-payment'
 import { FadingDialog } from '@/components/ui/fading-dialog'
@@ -13,6 +14,7 @@ import type { FormalOrder } from '@/types/order'
 
 import detail from './order-detail-preview.module.css'
 import profile from './profile.module.css'
+import paymentStyles from './order-payment-ui.module.css'
 
 const paymentTitles = {
   pending: 'Payment pending',
@@ -23,7 +25,6 @@ const paymentTitles = {
 }
 
 // Local state blocks repeated interaction while reconciling; it never supplies a status.
-// eslint-disable-next-line complexity -- Explicit participant/payment branches do not advance transaction state.
 export function OrderCampusPayment({
   order,
   role,
@@ -49,13 +50,18 @@ export function OrderCampusPayment({
   const [running, setRunning] = useState(false)
   const [error, setError] = useState('')
   const [paymentPanel, setPaymentPanel] = useState(false)
+  const [confirming, setConfirming] = useState(false)
   const [sellerPaymentBlocked, setSellerPaymentBlocked] = useState(false)
   const [contactingSeller, setContactingSeller] = useState(false)
   const payment = order.campusPayment
   const buyer = role === 'buyer'
+  const channel = order.listingProvenance?.channel === 'shop' ? 'shop' : 'resale'
+  const variant = channel === 'shop' ? 'green' : 'purple'
   const active = order.lifecycle === 'open'
   const eligible =
-    !disabled && active && ['pending', 'failed'].includes(order.paymentStatus)
+    !disabled &&
+    active &&
+    ['pending', 'failed', 'processing'].includes(order.paymentStatus)
   const method = capability.data?.paymentMethod.status
   const refresh = useCallback(async () => {
     try {
@@ -123,10 +129,10 @@ export function OrderCampusPayment({
     title = 'Payment not completed'
   if (!active) title = 'Payment not completed'
   const pay = () => {
-    if (order.paymentStatus === 'processing') return refresh()
     setPaymentPanel(true)
   }
   const closePayment = () => {
+    if (running || confirming) return
     setPaymentPanel(false)
     setBlocked(false)
   }
@@ -156,6 +162,7 @@ export function OrderCampusPayment({
         className={showDetails ? profile.panel : undefined}
         aria-label="Payment"
         data-campus-payment={order.paymentStatus}
+        data-payment-channel={channel}
       >
         <h4>{title}</h4>
         {!active && <p>This Order is closed. No payment was completed.</p>}
@@ -207,58 +214,91 @@ export function OrderCampusPayment({
             cancellation will be processed automatically when payment resolves.
           </p>
         )}
-        {buyer && active && order.paymentStatus === 'processing' && (
-          <CardAction disabled={blocked || disabled} onClick={pay}>
-            Refresh payment
-          </CardAction>
-        )}
-        {buyer && eligible && (
-          <>
-            {method !== 'set' || capability.error ? (
-              <>
-                <p>
-                  {method === 'needs_attention'
-                    ? 'Your payment method needs attention.'
-                    : 'Set up a payment method before paying.'}
-                </p>
-                <CardAction onClick={manage}>Payments Settings</CardAction>
-              </>
-            ) : (
-              <CardAction
-                variant="green"
-                disabled={blocked || disabled}
+        {buyer && eligible && order.paymentStatus !== 'processing' &&
+          (method !== 'set' || capability.error) && (
+            <p>
+              {method === 'needs_attention'
+                ? 'Your payment method needs attention.'
+                : 'Set up a payment method before paying.'}
+            </p>
+          )}
+        {error && <p role="alert">{error}</p>}
+        {((buyer && active && order.paymentStatus === 'processing') ||
+          (buyer && eligible) || error || blocked) && (
+          <div className={paymentStyles.actions}>
+            {buyer && active && order.paymentStatus === 'processing' && (
+              <ShiningButton
+                variant="outline"
+                widthMode="intrinsic"
+                showArrow={false}
+                disabled={blocked || disabled || running}
                 onClick={pay}
               >
-                {order.paymentStatus === 'failed'
-                  ? 'Retry payment'
-                  : 'Pay by UU'}
-              </CardAction>
+                Resume payment
+              </ShiningButton>
             )}
-          </>
-        )}
-        {error && <p role="alert">{error}</p>}
-        {(error || blocked) && (
-          <CardAction disabled={running} onClick={refresh}>
-            Refresh Order
-          </CardAction>
+            {buyer && eligible && order.paymentStatus !== 'processing' &&
+              (method !== 'set' || capability.error ? (
+                <ShiningButton variant={variant} widthMode="intrinsic" onClick={manage}>
+                  Payments Settings
+                </ShiningButton>
+              ) : (
+                <ShiningButton
+                  variant={variant}
+                  widthMode="intrinsic"
+                  disabled={blocked || disabled || running}
+                  onClick={pay}
+                >
+                  {order.paymentStatus === 'failed' ? 'Retry payment' : 'Pay by UU'}
+                </ShiningButton>
+              ))}
+            {((buyer && active && order.paymentStatus === 'processing') || error || blocked) && (
+              <ShiningButton
+                variant={variant}
+                widthMode="intrinsic"
+                disabled={running || (disabled && !error && !blocked)}
+                onClick={refresh}
+              >
+                {error || blocked ? 'Refresh Order' : 'Refresh payment'}
+              </ShiningButton>
+            )}
+          </div>
         )}
       </section>
       {paymentPanel && (
         <FadingDialog
-          className={profile.dialog}
+          className={paymentStyles.dialog}
+          data-payment-channel={channel}
           aria-labelledby="stripe-order-payment-title"
           onRequestClose={closePayment}
+          focusAtTop
+          dismissOnBackdrop={false}
         >
-          <h3 id="stripe-order-payment-title">Complete payment</h3>
-          <p className={profile.caption}>
-            Secure CAD payment powered by Stripe. Payment does not release
-            Seller funds.
-          </p>
+          <header className={paymentStyles.header}>
+            <div>
+              <h3 id="stripe-order-payment-title">Complete payment</h3>
+              <p>Secure CAD payment powered by Stripe</p>
+            </div>
+            <DialogCloseButton
+              className={paymentStyles.close}
+              disabled={running || confirming}
+              onClick={closePayment}
+            />
+          </header>
+          {payment && (
+            <div className={paymentStyles.total}>
+              <span>Total to pay</span>
+              <strong>{offerAmount(payment.totalCents)}</strong>
+            </div>
+          )}
           <StripeOrderPayment
             prepare={preparePayment}
+            variant={variant}
+            onBusyChange={setConfirming}
             onCancel={closePayment}
             onComplete={async () => {
               await onRefresh()
+              setConfirming(false)
               setPaymentPanel(false)
               setBlocked(false)
               window.dispatchEvent(new Event('marketplace-orders-changed'))
@@ -269,6 +309,7 @@ export function OrderCampusPayment({
       {sellerPaymentBlocked && (
         <PaymentUnavailableDialog
           busy={contactingSeller}
+          channel={channel}
           onClose={() => setSellerPaymentBlocked(false)}
           onContact={contactSeller}
         />

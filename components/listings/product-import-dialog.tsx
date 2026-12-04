@@ -228,6 +228,10 @@ export function ProductImportDialog({
           const draft = await draftResponse.json()
           if (!draftResponse.ok || typeof draft?.listingId !== 'string')
             throw new Error(draft?.error || 'Unable to create listing draft.')
+          if (draft.state === 'pending_review') {
+            next[row.line] = 'Awaiting administrator review'
+            continue
+          }
           if (draft.state !== 'created')
             throw new Error(draft?.error || 'Unable to publish import listing.')
           next[row.line] = 'Published'
@@ -240,11 +244,14 @@ export function ProductImportDialog({
       const publishedCount = importableRows.filter(
         (row) => next[row.line] === 'Published'
       ).length
+      const pendingReviewCount = importableRows.filter(
+        (row) => next[row.line] === 'Awaiting administrator review'
+      ).length
       const failedCount = importableRows.length - publishedCount
       setProgressMessage(
         failedCount === 0
           ? `All ${publishedCount} products published.`
-          : `${publishedCount} published · ${failedCount} failed.`
+          : `${publishedCount} published · ${pendingReviewCount} awaiting review · ${failedCount - pendingReviewCount} failed.`
       )
       setStage('results')
       if (Object.values(next).some((value) => value === 'Published'))

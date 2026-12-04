@@ -1,4 +1,5 @@
-import { createClient } from '@supabase/supabase-js'
+import type { MarketplaceClient } from '@/lib/supabase/server'
+import { requireMarketplaceUser } from '@/lib/server/marketplace-auth'
 
 import { validUsername } from '@/lib/auth-username'
 import { ListingApiError } from '@/lib/listing-validation'
@@ -11,9 +12,10 @@ import { mapListing } from '@/lib/supabase/listing-mapper'
 
 const defaultPageSize = 24
 
-// Deliberately anonymous, even for a signed-in owner: public RLS, no cookies,
-// Auth admin lookup, service-role credential or private account projection.
+// Verified cookie-backed reads, with the original public field projection and
+// explicit published/available/unarchived filters (also for the owner).
 export async function getPublicSeller(
+  client: MarketplaceClient,
   identifier: string,
   page = 1,
   pageSize: 15 | 24 = defaultPageSize,
@@ -23,16 +25,7 @@ export async function getPublicSeller(
   const uuid = publicSellerIdentifierPattern.test(identifier)
   if (!uuid && !validUsername(identifier)) return null
   if (!Number.isSafeInteger(page) || page < 1 || page > 1000) return null
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  if (!url || !key) throw new ListingApiError('Seller page unavailable.', 503)
-  const client = createClient(url, key, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
-    },
-  })
+  await requireMarketplaceUser(client)
   const profile = await client
     .from('profiles')
     .select('id,username,display_name,avatar_path')
@@ -49,6 +42,7 @@ export async function getPublicSeller(
     .eq('seller_id', sellerProfile.id)
     .eq('listing_channel', 'resale')
     .eq('status', 'available')
+    .is('archived_at', null)
     .not('published_at', 'is', null)
     .order('created_at', { ascending: false })
     .order('id')

@@ -1,5 +1,7 @@
-import { createClient } from '@supabase/supabase-js'
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { requireMarketplaceUser } from '@/lib/server/marketplace-auth'
+import { createMarketplaceClient } from '@/lib/supabase/server'
+import { ListingApiError } from '@/lib/listing-validation'
 
 import {
   avatarUuid,
@@ -25,13 +27,9 @@ export default async function handler(
   )
     return res.status(404).end()
   try {
+    const client = createMarketplaceClient({ req, res })
+    await requireMarketplaceUser(client)
     const repository = avatarRepository()
-    // Same anonymous public-profile authority as the Seller page, no Auth lookup.
-    const client = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      { auth: { persistSession: false, autoRefreshToken: false } }
-    )
     const profile = await client
       .from('profiles')
       .select('avatar_path')
@@ -59,7 +57,9 @@ export default async function handler(
       return res.status(404).end()
     res.setHeader('Content-Type', 'image/webp')
     return res.status(200).send(Buffer.from(await object.data.arrayBuffer()))
-  } catch {
+  } catch (error) {
+    if (error instanceof ListingApiError && [401, 403].includes(error.status))
+      return res.status(error.status).end()
     return res.status(503).end()
   }
 }

@@ -36,14 +36,18 @@ async function main() {
   let calls = []
   const details = load('lib/resale-seller-details.ts', {})
   const publicSeller = load('lib/public-seller.ts', {'./auth-username': {validUsername: () => true}, './resale-seller-details': details})
+  const actorClient = {}
   const endpoint = load('pages/api/public-seller/[id].ts', {
+    '@/lib/listing-validation': { ListingApiError: Error },
+    '@/lib/server/marketplace-auth': { requireMarketplaceUser: async (client) => { assert.equal(client, actorClient); return { id } } },
+    '@/lib/supabase/server': { createMarketplaceClient: () => actorClient },
     '@/lib/server/public-seller': { getPublicSeller: async (...args) => { calls.push(args); return seller } },
     '@/lib/public-seller': publicSeller,
   }).default
   const res = () => ({ setHeader() {}, status(n) { this.code = n; return this }, json(v) { this.body = v; return this } })
   let result = res()
   await endpoint({ method:'GET', query:{ id, page:'2' } }, result)
-  assert.equal(result.code, 200); assert.deepEqual(calls, [[id,2,15,true]])
+  assert.equal(result.code, 200); assert.deepEqual(calls, [[actorClient,id,2,15,true]])
   result = res(); await endpoint({ method:'POST', query:{ id } }, result); assert.equal(result.code, 405)
   result = res(); await endpoint({ method:'GET', query:{ id, page:'0' } }, result); assert.equal(result.code, 400)
   const priorFetch = global.fetch
@@ -61,7 +65,8 @@ async function main() {
   const { ReviewCard } = load('components/reviews/review-card.tsx', {
     'lucide-react': Object.fromEntries(['ChevronLeft','ChevronRight','Flag','Reply','Star','StarHalf','X'].map(k => [k,stub])),
     '@/components/animata/button/shining-button': ({children})=>React.createElement('button',null,children),
-    '@/components/ui/fading-dialog': stub,
+    '@/components/ui/fading-dialog': { FadingDialog: stub },
+    '@/components/shops/report-shop-action': { ReportAction: ({ kind, targetId }) => { assert.equal(kind, 'review'); assert.equal(targetId, id); return React.createElement('button', null, 'Report Review') } },
     '@/components/ui/user-avatar': { UserAvatar: stub },
     '@/components/ui/rating-02': { Rating02Expression: stub },
     '@/lib/reviews-api': { submitReviewReply: () => { throw Error('SSR must not mutate') } },
@@ -69,7 +74,7 @@ async function main() {
   const review = { reviewId:id, subjectType:'resale_seller', ratingUnits:9, reviewerName:'Buyer', reviewedAt:'2026-11-30T00:00:00Z', quickTags:['Reliable'], comment:'Good exchange', photoUrls:['/example.jpg'], reply:null, canReply:true }
   const render = (props) => renderToStaticMarkup(React.createElement(ReviewCard,props))
   const markup = render({ review, showReplies:false, ownerMode:true })
-  for (const text of ['Reliable','Good exchange','Open review photo 1','4.5 / 5']) assert(markup.includes(text))
+  for (const text of ['Reliable','Good exchange','Open review photo 1','4.5 / 5','Report Review']) assert(markup.includes(text))
   assert(!markup.includes('Reply to this review'))
   const old = {...review,reply:{reply:'Old reply',repliedAt:review.reviewedAt}}
   assert(!render({review:old,showReplies:false}).includes('Old reply'))

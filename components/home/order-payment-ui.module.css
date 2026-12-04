@@ -1,0 +1,63 @@
+/* Transaction payment surfaces only; Settings and the Order workspace keep their own theme. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+}
+.dialog {
+  --payment-accent: var(--color-primary-purple, #7c3aed);
+  --uu-skeleton-base: #e4e4e7;
+  --uu-skeleton-shimmer: #ffffffb3;
+  box-sizing: border-box;
+  width: min(460px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  height: fit-content;
+  margin: auto;
+  padding: 24px;
+  border: 1px solid #e4e4e7;
+  border-radius: 20px;
+  background: #fff;
+  color: #18181b;
+  color-scheme: light;
+  overflow-y: auto;
+  overflow-x: hidden;
+  text-align: left;
+  overscroll-behavior: contain;
+}
+.dialog[open] { display: grid; gap: 16px; }
+.dialog[data-payment-channel='shop'] { --payment-accent: var(--color-shop-green, #008c19); }
+.dialog::backdrop { background: #08050dcc; }
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.header h3 { margin: 0; font-size: 20px; font-weight: 650; line-height: 1.3; color: #18181b; }
+.header p, .caption { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: #52525b; }
+.close.close { color: #52525b; }
+.close.close:is(:hover, :focus-visible):not(:disabled) { color: #fff; background: var(--payment-accent); }
+.total { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; border: 1px solid #e4e4e7; border-radius: 14px; background: #fafafa; }
+.total span { font-size: 13px; color: #52525b; }
+.total strong { font-size: 24px; font-weight: 700; color: var(--payment-accent); font-variant-numeric: tabular-nums; }
+.paymentForm { display: grid; gap: 16px; min-width: 0; }
+.method { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid #e4e4e7; border-radius: 14px; min-width: 0; }
+.method svg { flex: none; color: var(--payment-accent); }
+.method strong { color: #18181b; font-size: 14px; }
+.method p { margin: 3px 0 0; color: #52525b; font-size: 13px; line-height: 1.5; }
+.security { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; font-size: 12px; color: #52525b; line-height: 1.5; text-align: center; }
+.security svg { flex: none; }
+.error { color: #b91c1c; font-size: 13px; line-height: 1.5; }
+.dialog :global(.shining-button--outline) :global(.shining-button__body) { border-color: #d4d4d8; color: #18181b; }
+.dialog :global(.shining-button):focus-visible { outline-color: var(--payment-accent); }
+@media (max-width: 479px) {
+  .dialog { width: calc(100vw - 24px); max-width: calc(100vw - 24px); max-height: calc(100dvh - 24px); padding: 18px; }
+  .actions { justify-content: stretch; }
+  .actions > :global(.shining-button) { flex: 1 1 auto; }
+  .actions > :global(.shining-button) :global(.shining-button__body) { width: 100%; }
+}

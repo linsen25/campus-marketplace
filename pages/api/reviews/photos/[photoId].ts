@@ -1,4 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { requireMarketplaceUser } from '@/lib/server/marketplace-auth'
+import { createMarketplaceClient } from '@/lib/supabase/server'
+import { ListingApiError } from '@/lib/listing-validation'
 import { avatarRepository } from '@/lib/server/profile-avatar-repository'
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -15,6 +18,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (typeof photoId !== 'string' || !uuid.test(photoId) || typeof reviewId !== 'string' || !uuid.test(reviewId))
     return res.status(400).json({ error: 'Invalid review photo.' })
   try {
+    const client = createMarketplaceClient({ req, res })
+    await requireMarketplaceUser(client)
     const repository = avatarRepository()
     const lookup = await repository.client.rpc('marketplace_get_review_photo_path', { p_review_id: reviewId, p_photo_id: photoId })
     if (lookup.error) return res.status(503).json({ error: 'Review photo unavailable.' })
@@ -27,7 +32,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(503).json({ error: 'Review photo unavailable.' })
     res.setHeader('Content-Type', 'image/webp')
     return res.status(200).send(bytes)
-  } catch {
+  } catch (error) {
+    if (error instanceof ListingApiError && [401, 403].includes(error.status))
+      return res.status(error.status).end()
     return res.status(503).json({ error: 'Review photo unavailable.' })
   }
 }

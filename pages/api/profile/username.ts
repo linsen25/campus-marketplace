@@ -2,6 +2,7 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 
 import { ListingApiError } from '@/lib/listing-validation'
 import { requireUsername } from '@/lib/server/auth-username'
+import { prepareUsernameSafety } from '@/lib/server/content-safety-review-write'
 import {
   requireMarketplaceUser,
   requireSameOriginWrite,
@@ -22,8 +23,9 @@ export default async function handler(
   try {
     requireSameOriginWrite(req)
     const client = createMarketplaceClient({ req, res })
-    await requireMarketplaceUser(client)
+    const user = await requireMarketplaceUser(client)
     const candidate = requireUsername(req.body?.username)
+    await prepareUsernameSafety(client, user.id, candidate)
     const { data, error } = await client.rpc('marketplace_change_username', {
       candidate,
     })

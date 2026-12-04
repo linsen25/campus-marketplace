@@ -38,6 +38,11 @@ const client = {
     }),
   },
   rpc(name, params) {
+    if (name === 'marketplace_review_content_safety_status')
+      return Promise.resolve({
+        data: null,
+        error: { code: 'PGRST202' },
+      })
     assert.equal(name, 'marketplace_create_shop')
     assert.deepEqual(Object.keys(params), ['p_input'])
     rpcCalls.push({ name, params, actor })

@@ -77,7 +77,7 @@ export function ShopPage({
         : !revalidatePublicShop && page === 1
           ? Promise.resolve(initialResult)
           : readPublicShop(initial.shop.username, { page, pageSize: 15 }, signal),
-    !resale || page === 1 ? initialResult : undefined
+    page === 1 ? initialResult : undefined
   )
   const data = result.data?.state === 'available' ? result.data : undefined
 

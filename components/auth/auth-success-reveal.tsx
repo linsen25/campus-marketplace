@@ -1,6 +1,6 @@
 import { motion, useReducedMotion } from 'motion/react'
 import type { SyntheticEvent } from 'react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import TextType from '@/components/ui/TextType'
@@ -34,6 +34,7 @@ export function AuthSuccessReveal({
   const [failed, setFailed] = useState(false)
   const [readyAt, setReadyAt] = useState<number | null>(null)
   const [statusReady, setStatusReady] = useState(false)
+  const completeStatus = useCallback(() => setStatusReady(true), [])
   const message = validUsername(username)
     ? `Welcome back, ${username}`
     : 'Welcome back'
@@ -165,7 +166,7 @@ export function AuthSuccessReveal({
                 startedAt={startedAt}
                 readyAt={readyAt}
                 reduced={Boolean(reduced)}
-                onComplete={() => setStatusReady(true)}
+                onComplete={completeStatus}
               />
             </div>
           </motion.div>

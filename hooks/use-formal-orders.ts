@@ -16,7 +16,10 @@ export function useFormalOrders(workspace: 'purchases' | 'sales') {
   const generation = useRef(0)
   const version = useRef(0)
   const exactVersion = useRef(0)
+  const live = useRef(false)
   const applyOrder = useCallback((order: FormalOrder, serverTime: string) => {
+    if (!live.current || !userId || (workspace === 'purchases' ? order.buyerId : order.sellerId) !== userId)
+      return false
     version.current++
     exactVersion.current++
     setData((current) => ({
@@ -27,9 +30,10 @@ export function useFormalOrders(workspace: 'purchases' | 'sales') {
       ],
     }))
     setOffset(Date.parse(serverTime) - Date.now())
-  }, [])
+    return true
+  }, [userId, workspace])
   const refresh = useCallback(async () => {
-    if (!userId) return
+    if (!userId || !live.current) return
     const scope = generation.current
     const request = ++version.current
     try {
@@ -46,7 +50,7 @@ export function useFormalOrders(workspace: 'purchases' | 'sales') {
   }, [userId, workspace])
   const refreshOrder = useCallback(
     async (id: string) => {
-      if (!userId) throw new Error('Sign in to refresh the Order.')
+      if (!userId || !live.current) throw new Error('Sign in to refresh the Order.')
       const scope = generation.current
       const request = ++exactVersion.current
       // Background workspace reads must not invalidate the mutation's exact read.
@@ -86,12 +90,15 @@ export function useFormalOrders(workspace: 'purchases' | 'sales') {
     invalidate()
     setData(null)
     setError('')
+    live.current = Boolean(userId)
     if (!userId) return undefined
+    let active = true
     const update = () => {
       refresh().catch(() => {})
     }
     update()
     const stop = connectMessagesRealtime(userId, update, update, () => {
+      if (!active) return
       invalidate()
       setData(null)
       sessionRefresh().catch(() => {})
@@ -101,6 +108,8 @@ export function useFormalOrders(workspace: 'purchases' | 'sales') {
     // Read boundary also materializes elapsed unpaid reservations; never advance locally.
     const timer = setInterval(update, 15000)
     return () => {
+      active = false
+      live.current = false
       invalidate()
       stop()
       clearInterval(timer)

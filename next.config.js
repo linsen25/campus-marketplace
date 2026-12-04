@@ -1,4 +1,4 @@
-/* eslint import/no-commonjs: off, @typescript-eslint/no-var-requires: off, @typescript-eslint/naming-convention: off, import/order: off, jsdoc/valid-types: off -- Next.js 12 loads this configuration as CommonJS. */
+/* eslint import/no-commonjs: off, @typescript-eslint/no-var-requires: off, @typescript-eslint/naming-convention: off, import/order: off, jsdoc/valid-types: off -- Next.js loads this configuration as CommonJS. */
 const withNextPlugins = require('next-compose-plugins')
 const withBundleAnalyzer = require('@next/bundle-analyzer')({
   enabled: process.env.ANALYZE === 'true',
@@ -26,15 +26,13 @@ module.exports = withNextPlugins([withBundleAnalyzer, withPWA], {
     NEXT_PUBLIC_MESSAGES_ENV: process.env.APP_ENV || '',
     NEXT_PUBLIC_ORDER_PREVIEW: process.env.ORDER_PREVIEW_MODE || '',
   },
-  generateBuildId: () => 'build',
-  eslint: {
-    dirs: ['pages', 'components', 'config', 'layouts', 'lib', 'utils', 'hooks'],
-  },
   images: {
     formats: ['image/avif', 'image/webp'],
-    domains: [
-      'res.cloudinary.com',
-      ...(supabaseImageHost ? [supabaseImageHost] : []),
+    remotePatterns: [
+      { protocol: 'https', hostname: 'res.cloudinary.com', pathname: '/**' },
+      ...(supabaseImageHost
+        ? [{ protocol: 'https', hostname: supabaseImageHost, pathname: '/**' }]
+        : []),
     ],
     deviceSizes: [375, 425, 768, 828, 1024, 1440, 1920, 2560],
     minimumCacheTTL: 60 * 60 * 24,
@@ -67,6 +65,19 @@ module.exports = withNextPlugins([withBundleAnalyzer, withPWA], {
         options: {},
       },
       {
+        // Device registration and delivery resolution must always use the live session.
+        urlPattern: ({ url }) => url.origin === self.location.origin && url.pathname === '/api/web-push',
+        handler: 'NetworkOnly',
+        method: 'GET',
+        options: { fetchOptions: { cache: 'no-store' } },
+      },
+      {
+        urlPattern: ({ url }) => url.origin === self.location.origin && url.pathname === '/api/web-push',
+        handler: 'NetworkOnly',
+        method: 'POST',
+        options: { fetchOptions: { cache: 'no-store' } },
+      },
+      {
         // Credentials and verification must never fall back to a cached response.
         urlPattern: ({ url }) =>
           url.origin === self.location.origin &&
@@ -86,7 +97,7 @@ module.exports = withNextPlugins([withBundleAnalyzer, withPWA], {
       {
         // Private chat and order snapshot media must never use persistent app caches.
         urlPattern: ({ url }) =>
-          /\/storage\/v1\/object\/(?:sign|authenticated)\/(?:chat-images|order-snapshot-media)\//.test(
+          /\/storage\/v1\/(?:object|render\/image)\/(?:public|sign|authenticated)\/(?:listing-images(?:-private)?|chat-images|order-snapshot-media|profile-avatars|shop-logos|review-photos)\//.test(
             url.pathname
           ),
         handler: 'NetworkOnly',

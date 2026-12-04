@@ -1968,3 +1968,73 @@
 /* Public Welcome example is embedded inside the narrower workbench. */
 .detail[data-order-example][data-order-page='completed'] .completedColumns { grid-template-columns: minmax(0, 1fr); }
 .detail[data-order-example] { min-width: 0; width: 100%; }
+
+/* Transaction confirmation is a light surface; destructive action remains red. */
+.cancellationDialog { --order-dialog-accent: var(--color-primary-purple, #7c3aed); background: #fff; color: #18181b; color-scheme: light; border-color: #e4e4e7; }
+.cancellationDialog[data-order-channel='shop'] { --order-dialog-accent: var(--color-shop-green, #008c19); }
+.cancellationDialogHeader, .cancellationDialogActions { border-color: #e4e4e7; }
+.cancellationDialogHeader p, .cancellationDialogBody p { color: #52525b; }
+.cancellationDialogClose.cancellationDialogClose { color: #52525b; }
+.cancellationDialogClose.cancellationDialogClose:is(:hover, :focus-visible):not(:disabled) { color: #fff; background: var(--order-dialog-accent); }
+
+/* Cancellation only: shared action bar, single white confirmation surface. */
+.cancelLayoutColumns > .cancelLayoutActions {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--order-outline, #76509266);
+  flex-wrap: wrap;
+}
+.cancelLayoutColumns > .cancelLayoutActions :global(.shining-button) { min-width: 0; }
+.cancelLayoutColumns > .cancelLayoutActions :global(.shining-button__body) { white-space: normal; }
+.cancellationDialog[open] {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: hidden;
+}
+.cancellationDialogHeader {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 0 0 auto;
+  padding: 52px 20px 12px;
+  border-bottom: 0;
+  text-align: center;
+}
+.cancellationDialogHeader .cancellationDialogClose { position: absolute; top: 12px; right: 12px; }
+.cancellationDialogWarning {
+  display: inline-flex;
+  width: 52px;
+  height: 52px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: #b91c1c;
+  background: #fef2f2;
+}
+.cancellationDialogHeader h2 { line-height: 1.3; }
+.cancellationDialogHeader p { margin: 0; font-size: 13px; }
+.cancellationDialogBody { flex: 1 1 auto; min-height: 0; max-height: none; overflow: auto; padding: 4px 20px 16px; }
+.cancellationDialogSummary { margin: 0; padding: 0 14px; border-radius: 12px; background: #f6f6f8; }
+.cancellationDialogSummary > div { padding: 12px 0; }
+.cancellationDialogSummary > div + div { border-top: 1px solid #e4e4e7; }
+.cancellationDialogSummary dt { font-size: 12px; color: #52525b; }
+.cancellationDialogSummary dd { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: #18181b; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cancellationDialogActions { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); flex: 0 0 auto; gap: 10px; padding: 14px 20px 20px; }
+.cancellationDialogActions :global(.shining-button) { width: 100%; min-width: 0; }
+.cancellationDialogActions :global(.shining-button__body) { width: 100%; min-width: 0; box-sizing: border-box; white-space: normal; padding-inline: 12px; }
+.cancellationDialogActions :global(.shining-button__label) { text-align: center; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .cancelLayoutColumns > .cancelLayoutActions { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px; }
+  .cancelLayoutColumns > .cancelLayoutActions :global(.shining-button) { width: 100%; }
+  .cancelLayoutColumns > .cancelLayoutActions :global(.shining-button__body) { width: 100%; box-sizing: border-box; }
+}
+@media (max-height: 480px) {
+  .cancellationDialogHeader { padding-top: 42px; gap: 4px; }
+  .cancellationDialogWarning { width: 36px; height: 36px; }
+  .cancellationDialogActions { padding-block: 8px; }
+}

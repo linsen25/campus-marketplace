@@ -1,30 +1,28 @@
 import { LoadingFields } from '@/components/ui/data-loading-skeletons'
-import {
-  Elements,
-  PaymentElement,
-  useElements,
-  useStripe,
-} from '@stripe/react-stripe-js'
+import { Elements, useStripe } from '@stripe/react-stripe-js'
 import { useEffect, useRef, useState } from 'react'
 
-import { CardAction } from '@/components/listings/card-actions'
-import { ActionRow } from '@/components/ui/action-row'
+import ShiningButton from '@/components/animata/button/shining-button'
+import { CreditCard, LockKeyhole } from 'lucide-react'
+import styles from '@/components/home/order-payment-ui.module.css'
 import { getStripeClient } from '@/lib/stripe-client'
 
 type Confirmation = { clientSecret: string; paymentIntentId: string }
 
 function PaymentForm({
+  clientSecret,
   onComplete,
-  onCancel,
+  variant,
+  onBusyChange,
 }: {
+  clientSecret: string
   onComplete: () => Promise<void>
-  onCancel: () => void
+  variant: 'purple' | 'green'
+  onBusyChange?: (busy: boolean) => void
 }) {
   const stripe = useStripe()
-  const elements = useElements()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [ready, setReady] = useState(false)
   const mounted = useRef(true)
   useEffect(
     () => () => {
@@ -33,19 +31,15 @@ function PaymentForm({
     []
   )
   const submit = async () => {
-    if (!stripe || !elements || busy) return
+    if (!stripe || busy) return
     setBusy(true)
+    onBusyChange?.(true)
     setError('')
     try {
-      const validation = await elements.submit()
-      if (validation.error) throw new Error('Review your payment details.')
-      // Stripe.js is not Order payment evidence; the server reconciles the
-      // bound PaymentIntent from the signed webhook before displaying Paid.
-      const result = await stripe.confirmPayment({
-        elements,
-        redirect: 'if_required',
-        confirmParams: { return_url: `${window.location.origin}/home` },
-      })
+      // The trusted server has already frozen this PaymentIntent's buyer-owned
+      // PaymentMethod. Confirm it without Elements so checkout cannot replace
+      // that bound instrument with newly entered card data.
+      const result = await stripe.confirmCardPayment(clientSecret)
       if (result.error)
         throw new Error(
           'Payment could not be confirmed. Check the details and retry.'
@@ -60,29 +54,32 @@ function PaymentForm({
         setError(e instanceof Error ? e.message : 'Payment failed. Retry.')
     } finally {
       if (mounted.current) setBusy(false)
+      onBusyChange?.(false)
     }
   }
   return (
-    <div>
-      <div aria-busy={!ready}>
-        <PaymentElement
-          onReady={() => setReady(true)}
-          onLoadError={() => setError('Secure payment form unavailable.')}
-        />
+    <div className={styles.paymentForm}>
+      <div className={styles.method}>
+        <CreditCard size={24} aria-hidden="true" />
+        <div>
+          <strong>Saved payment method</strong>
+          <p>Using the payment method selected in Payment Settings.</p>
+        </div>
       </div>
-      {error && <p role="alert">{error}</p>}
-      <ActionRow>
-        <CardAction onClick={onCancel} disabled={busy}>
-          Cancel
-        </CardAction>
-        <CardAction
-          variant="green"
-          onClick={submit}
-          disabled={!ready || busy || !stripe}
-        >
-          {busy ? 'Confirming...' : 'Pay securely'}
-        </CardAction>
-      </ActionRow>
+      {error && <p className={styles.error} role="alert">{error}</p>}
+      <ShiningButton
+        variant={variant}
+        widthMode="full"
+        disabled={busy || !stripe}
+        loading={busy}
+        onClick={submit}
+      >
+        {busy ? 'Confirming...' : 'Pay securely'}
+      </ShiningButton>
+      <p className={styles.security}>
+        <LockKeyhole size={14} aria-hidden="true" />
+        Payment does not release Seller funds.
+      </p>
     </div>
   )
 }
@@ -91,16 +88,26 @@ export function StripeOrderPayment({
   prepare,
   onComplete,
   onCancel,
+  variant = 'purple',
+  onBusyChange,
 }: {
   prepare: () => Promise<Confirmation>
   onComplete: () => Promise<void>
   onCancel: () => void
+  variant?: 'purple' | 'green'
+  onBusyChange?: (busy: boolean) => void
 }) {
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null)
   const [error, setError] = useState('')
+  // The parent records the authoritative processing state while this dialog
+  // awaits its first response. Capture the mount-time operation: later parent
+  // projections may recreate the callback, but must neither start another
+  // PaymentIntent preparation nor invalidate the first response.
+  const initialPrepare = useRef(prepare)
   useEffect(() => {
     let active = true
-    prepare()
+    initialPrepare
+      .current()
       .then((value) => {
         if (active) setConfirmation(value)
       })
@@ -113,26 +120,31 @@ export function StripeOrderPayment({
     return () => {
       active = false
     }
-  }, [prepare])
+  }, [])
   if (error)
     return (
       <div>
-        <p role="alert">{error}</p>
-        <CardAction onClick={onCancel}>Close</CardAction>
+        <p className={styles.error} role="alert">{error}</p>
+        <ShiningButton variant={variant} widthMode="full" showArrow={false} onClick={onCancel}>
+          Close
+        </ShiningButton>
       </div>
     )
   if (!confirmation)
-    return (
-      <LoadingFields label="Preparing secure payment" count={3} action />
-    )
+    return <LoadingFields label="Preparing secure payment" count={3} action />
   const stripe = getStripeClient()
   if (!stripe) return <p role="alert">Secure payment is unavailable.</p>
   return (
     <Elements
       stripe={stripe}
-      options={{ clientSecret: confirmation.clientSecret }}
+      options={{ clientSecret: confirmation.clientSecret, locale: 'en' }}
     >
-      <PaymentForm onComplete={onComplete} onCancel={onCancel} />
+      <PaymentForm
+        clientSecret={confirmation.clientSecret}
+        onComplete={onComplete}
+        variant={variant}
+        onBusyChange={onBusyChange}
+      />
     </Elements>
   )
 }

@@ -9,6 +9,7 @@ import type { OrderFlowData } from '@/hooks/use-order-flow'
 import {
   currentOrderStep,
   participantOrderStatus,
+  workspaceOrderProgress,
 } from '@/lib/order-current-step'
 import { orderNumber } from '@/lib/order-presentation'
 import { openAgreementPrint, openCompletedOrderPrint } from '@/lib/order-agreement-print'
@@ -305,26 +306,12 @@ function V2OrderPresentation({
     terms.paymentMode === 'external'
       ? exchange?.status === 'confirmed'
       : Boolean(flow.data?.fulfillment.protectionCompletedAt)
-  const progress = {
-    steps: ['Agreement', 'Exchange', 'Completed'],
-    current:
-      order.lifecycle === 'open'
-        ? agreement?.complete && !exchangeOrPaymentComplete
-          ? 1
-          : agreement?.complete
-          ? null
-          : 0
-        : null,
-    completed:
-      order.lifecycle === 'completed'
-        ? 3
-        : exchangeOrPaymentComplete
-        ? 2
-        : agreement?.complete
-        ? 1
-        : 0,
-    terminal: order.lifecycle !== 'open',
-  }
+  const progress = workspaceOrderProgress(
+    order,
+    flow.data,
+    flowUnavailable,
+    exchangeOrPaymentComplete
+  )
   const backToWorkspace = () => {
     if (navigating) return
     setNavigating(true)

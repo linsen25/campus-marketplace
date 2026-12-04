@@ -21,7 +21,8 @@ import type {
   SavedReview,
   ReviewSubjectType,
 } from '@/types/review'
-import { REVIEW_COMMENT_MAX_LENGTH } from '@/types/review'
+import { REVIEW_COMMENT_MAX_LENGTH, reviewTagChoices, reviewSubjectGroup } from '@/types/review'
+export { reviewTagChoices } from '@/types/review'
 
 import styles from './review-composer.module.css'
 
@@ -43,39 +44,6 @@ export type ReviewOrderSummary = {
   fulfillment?: 'on_campus' | 'delivery'
 }
 
-const serviceTags = {
-  low: ['Slow Response', 'Poor Communication', 'Unfriendly', 'Unreliable', 'Poor Service'],
-  mid: ['As Expected', 'Fair Service', 'Decent Communication', 'Room for Improvement'],
-  high: ['Friendly', 'Fast Response', 'Great Communication', 'Helpful', 'Reliable', 'Great Service'],
-}
-const tags: Record<'seller' | 'shop' | 'product', Record<'low' | 'mid' | 'high', string[]>> = {
-  seller: {
-    low: ['Slow Response', 'Poor Communication', 'Unfriendly', 'Unreliable', 'Difficult Interaction'],
-    mid: ['As Expected', 'Fair Experience', 'Decent Communication', 'Room for Improvement'],
-    high: ['Friendly', 'Fast Response', 'Great Communication', 'Helpful', 'Reliable', 'Great Experience'],
-  },
-  shop: serviceTags,
-  product: {
-    low: ['Poor Quality', 'Not as Described', 'Damaged', 'Overpriced', 'Poor Condition', 'Disappointing'],
-    mid: ['Fair Price', 'Acceptable Quality', 'As Expected', 'Decent Condition'],
-    high: ['Great Quality', 'Great Value', 'As Described', 'Excellent Condition', 'Worth Buying', 'Would Recommend'],
-  },
-}
-
-function group(subject: ReviewSubjectType) {
-  return subject === 'resale_seller'
-    ? 'seller'
-    : subject === 'shop'
-    ? 'shop'
-    : 'product'
-}
-
-function ratingGroup(units: number | null): 'low' | 'mid' | 'high' {
-  if (!units || units <= 4) return 'low'
-  if (units <= 7) return 'mid'
-  return 'high'
-}
-
 const experienceLabels = ['Terrible', 'Bad', 'Okay', 'Good', 'Excellent']
 
 function ratingLabel(units: number | null) {
@@ -85,19 +53,6 @@ function ratingLabel(units: number | null) {
   if (units <= 6) return 'Okay'
   if (units <= 8) return 'Good'
   return 'Excellent'
-}
-
-export function reviewTagChoices(
-  subjectType: ReviewSubjectType,
-  ratingUnits: number | null,
-  fulfillment?: ReviewOrderSummary['fulfillment']
-) {
-  const band = ratingUnits ? ratingGroup(ratingUnits) : 'mid'
-  const extra = fulfillment === 'delivery'
-    ? { high: ['Fast Delivery', 'Careful Delivery'], mid: ['Reasonable Delivery Time'], low: ['Slow Delivery', 'Poor Delivery Service'] }[band]
-    : fulfillment === 'on_campus'
-    ? { high: ['On Time', 'Smooth Handoff'], mid: ['Acceptable Meetup'], low: ['Late Arrival', 'Difficult Meetup'] }[band] : []
-  return [...tags[group(subjectType)][band], ...(group(subjectType) === 'product' ? [] : extra)]
 }
 
 export function EmojiRatingInput({
@@ -448,7 +403,7 @@ export function ReviewComposer({ orderId, order, sections, onClose, onSubmitted,
   const product = section?.subjectType === 'shop_product' || section?.subjectType === 'resale_product'
   const name = product ? order.title : seller ? order.sellerName : order.shopName || order.sellerName
   const image = product ? order.imageUrl : seller ? (localExample ? localExample.sellerAvatarUrl : sellerAvatar?.sellerId === sellerId ? sellerAvatar?.url : null) : order.shopLogo
-  const stepLabel = (item: ReviewSection) => group(item.subjectType) === 'product' ? 'Product' : item.subjectType === 'shop' ? 'Shop' : 'User'
+  const stepLabel = (item: ReviewSection) => reviewSubjectGroup(item.subjectType) === 'product' ? 'Product' : item.subjectType === 'shop' ? 'Shop' : 'User'
   const shopReview = sections.some(({ subjectType }) => subjectType === 'shop' || subjectType === 'shop_product')
   const reviewVariant = shopReview ? 'green' : 'purple'
   const disabled = busy || Boolean(section && submittedSubjects.has(section.subjectType))

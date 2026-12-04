@@ -24,8 +24,14 @@ import {
   correctPendingUsername,
   isPendingSignupResumable,
   newSignupTicket,
+  pendingSignupOwner,
+  pendingSignupTicket,
   setSignupTicket,
 } from '@/lib/server/pending-signup'
+import {
+  prepareSignupUsernameSafety,
+  prepareUsernameSafety,
+} from '@/lib/server/content-safety-review-write'
 import { createMarketplaceClient } from '@/lib/supabase/server'
 
 function authFailure(
@@ -206,7 +212,7 @@ export default async function handler(
     }
     const verifiedSession = async () => {
       try {
-        await requireMarketplaceUser(client)
+        return await requireMarketplaceUser(client)
       } catch (cause) {
         await client.auth.signOut({ scope: 'local' })
         throw cause
@@ -250,10 +256,14 @@ export default async function handler(
         )
     }
     if (action === 'signup-code') {
-      const ticket = newSignupTicket()
+      const ticket = pendingSignupTicket(req) ?? newSignupTicket()
       const username = requireUsername(body.username)
       if (!(await usernameAvailable(client, username)))
         throw new ListingApiError(usernameTakenMessage, 409)
+      // Persist the opaque capability before a possible manual-review response.
+      // It remains HttpOnly and binds a later approved retry to this exact ticket.
+      setSignupTicket(req, res, ticket)
+      await prepareSignupUsernameSafety(client, ticket, username)
       const password = canonicalPassword(body.password as string)
       const { data, error } = await client.auth.signUp({
         email,
@@ -328,7 +338,10 @@ export default async function handler(
       return res.status(200).json(null)
     }
     if (action === 'correct-signup-username') {
-      await correctPendingUsername(req, email, requireUsername(body.username))
+      const username = requireUsername(body.username)
+      const pending = await pendingSignupOwner(req, email)
+      await prepareUsernameSafety(client, pending.ownerId, username)
+      await correctPendingUsername(req, email, username)
       // Separate from resend: if delivery fails, the browser knows which name
       // is now reserved, while old tokens remain invalidated.
       return res.status(200).json(null)
@@ -336,7 +349,10 @@ export default async function handler(
     if (action === 'resend-signup') {
       // A cookie's presence and browser draft are not proof of a pending user.
       // The RPC checks the capability hash/expiry and authoritative Auth state.
-      await correctPendingUsername(req, email, requireUsername(body.username))
+      const username = requireUsername(body.username)
+      const pending = await pendingSignupOwner(req, email)
+      await prepareUsernameSafety(client, pending.ownerId, username)
+      await correctPendingUsername(req, email, username)
       const { error } = await client.auth.resend({ email, type: 'signup' })
       failAuth(error, 'Unable to resend verification. Please try again later.')
       return res.status(200).json(null)
@@ -359,9 +375,14 @@ export default async function handler(
         error,
         'This code is incorrect or expired. Request another code.'
       )
-      await verifiedSession()
+      const verifiedUser = await verifiedSession()
       if (action === 'verify-signup') {
         try {
+          await prepareUsernameSafety(
+            client,
+            verifiedUser.id,
+            requireUsername(body.username)
+          )
           await confirmUsername(client, requireUsername(body.username))
         } catch (cause) {
           await client.auth.signOut({ scope: 'local' })

@@ -28,25 +28,33 @@ export default async function handler(
       user = await requireAdminUser(client)
     const reportId = req.query.reportId
     if (
-      Object.keys(req.query).some((key) => key !== 'reportId') ||
+      Object.keys(req.query).some((key) => !['reportId', 'targetId'].includes(key)) ||
       !reportUuid(reportId)
     )
       throw new ListingApiError('Invalid listing moderation request.')
+    const targetId = req.query.targetId
+    if (targetId !== undefined && !reportUuid(targetId)) throw new ListingApiError('Invalid moderation target.')
+    const matches = (value: unknown) => validListingModerationStatus(value, reportId) && (targetId === undefined || value.listingId === targetId)
     if (req.method === 'GET') {
       const result = await client.rpc(
         'marketplace_admin_listing_moderation_status',
         { p_report_id: reportId }
       )
       if (result.error) throw rpcError(result.error.code)
-      if (!validListingModerationStatus(result.data, reportId))
+      if (!matches(result.data))
         throw new ListingApiError('Invalid listing moderation response.', 503)
-      return res.status(200).json(result.data)
+      return res.status(200).json({ ...result.data, viewerId: user.id })
     }
     if (
       !validListingModerationRequest(req.body) ||
       req.body.viewerId !== user.id
     )
       throw new ListingApiError('Invalid listing moderation request.')
+    if (targetId !== undefined) {
+      const bound = await client.rpc('marketplace_admin_listing_moderation_status', { p_report_id: reportId })
+      if (bound.error) throw rpcError(bound.error.code)
+      if (!matches(bound.data)) throw new ListingApiError('Moderation target changed. Refresh before acting.',409)
+    }
     const result = await client.rpc('marketplace_admin_moderate_listing', {
       p_report_id: reportId,
       p_action_id: req.body.actionId,
@@ -54,9 +62,9 @@ export default async function handler(
       p_reason: req.body.reason.trim(),
     })
     if (result.error) throw rpcError(result.error.code)
-    if (!validListingModerationStatus(result.data, reportId))
+    if (!matches(result.data))
       throw new ListingApiError('Unable to confirm listing moderation.', 503)
-    return res.status(200).json(result.data)
+    return res.status(200).json({ ...result.data, viewerId: user.id })
   } catch (error) {
     return res
       .status(error instanceof ListingApiError ? error.status : 503)

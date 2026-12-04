@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useMarketplaceSession } from '@/components/listings/marketplace-session'
 import { PublicOwnerVerificationBadge } from '@/components/shops/public-identity-badge'
 import { X } from 'lucide-react'
 import { RatingStars } from '@/components/reviews/rating-stars'
@@ -118,10 +119,16 @@ export function ListingCardPreview({
   )
 }
 
-// Public identity only. Share in-flight reads and a short-lived cache across
-// cards for the same seller/shop; never cache authentication or owner data.
+// Authenticated projections only. Share in-flight reads for the same actor and subject.
 type Identity = { avatar?: string; shop?: ShopPreview; summary?: ReviewSummary; profileError: boolean; ratingError: boolean }
 const identityCache = new Map<string, { at: number; pending: boolean; promise: Promise<Identity> }>()
+let identityActor = ''
+function bindIdentityActor(actor: string) {
+  if (identityActor !== actor) {
+    identityCache.clear()
+    identityActor = actor
+  }
+}
 function readIdentity(listing: Listing, key: string, refresh: boolean) {
   const cached = identityCache.get(key)
   if (cached && (cached.pending || Date.now() - cached.at < (refresh ? 800 : 30000))) return cached.promise
@@ -136,7 +143,7 @@ function readIdentity(listing: Listing, key: string, refresh: boolean) {
       return { shop: result.shop, avatar: `/api/shop/logo-image/${encodeURIComponent(result.shop.username)}` }
     }
     if (!publicSellerIdentifierPattern.test(listing.seller.id)) throw new Error('Invalid seller identity')
-    const response = await fetch(`/api/reviews/seller-avatar?id=${encodeURIComponent(listing.seller.id)}`, { cache: 'no-store', credentials: 'omit' })
+    const response = await fetch(`/api/reviews/seller-avatar?id=${encodeURIComponent(listing.seller.id)}`, { cache: 'no-store', credentials: 'same-origin' })
     if (!response.ok) throw new Error('Seller profile unavailable')
     const result: { sellerId: string; avatarUrl: string | null } = await response.json()
     if (result.sellerId !== listing.seller.id.toLowerCase()) throw new Error('Seller identity mismatch')
@@ -162,7 +169,8 @@ function readIdentity(listing: Listing, key: string, refresh: boolean) {
   return promise
 }
 export function useListingIdentity(listing: Listing, enabled: boolean) {
-  const key = `${listing.listingChannel}:${listing.seller.id}:${listing.shop?.id ?? ""}:${listing.shop?.username ?? ""}`
+  const actor = useMarketplaceSession().seller?.id ?? ''
+  const key = JSON.stringify([actor, listing.listingChannel, listing.seller.id, listing.shop?.id ?? "", listing.shop?.username ?? ""])
   const listingRef = useRef(listing)
   listingRef.current = listing
   const [result, setResult] = useState<{ key: string; value: Identity }>()
@@ -172,14 +180,18 @@ export function useListingIdentity(listing: Listing, enabled: boolean) {
     return subscribeReviewChanges(() => setRevision(n => n + 1))
   }, [enabled])
   useEffect(() => {
-    if (!enabled) return undefined
+    bindIdentityActor(actor)
+    setResult(previous => actor && previous?.key === key ? previous : undefined)
+    if (!enabled || !actor) return undefined
     let live = true
+    const clear = () => { live = false; identityCache.clear(); setResult(undefined) }
+    window.addEventListener('marketplace-session-signout-confirmed', clear)
     void readIdentity(listingRef.current, key, revision > 0).then(value => {
       if (live) setResult({ key, value })
     })
-    return () => { live = false }
-  }, [enabled, key, revision])
-  return { data: result?.key === key ? result.value : undefined, retry: () => { identityCache.delete(key); setRevision(n => n + 1) } }
+    return () => { live = false; window.removeEventListener('marketplace-session-signout-confirmed', clear) }
+  }, [enabled, actor, key, revision])
+  return { data: actor && result?.key === key ? result.value : undefined, retry: () => { identityCache.delete(key); setRevision(n => n + 1) } }
 }
 export function ListingIdentityPresentation({ listing, identity, expanded = false }: { listing: Listing; identity?: Identity; expanded?: boolean }) {
   const shop = listing.listingChannel === 'shop'

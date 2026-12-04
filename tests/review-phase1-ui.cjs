@@ -16,7 +16,7 @@ assert.match(composer, /ReviewOrderSummary/)
 // and a subject-specific avatar/name. Verify the rendered context, not a CSS name.
 assert.match(
   composer,
-  /<h3\s+id="review-composer-title">#\{order\.id\.slice\(0, 8\)\.toUpperCase\(\)\}<\/h3>/
+  /<h3\s+id="review-composer-title">\{localExample \? 'Review example' : `#\$\{order\.id\.slice\(0, 8\)\.toUpperCase\(\)\}`\}<\/h3>/
 )
 assert.match(
   composer,
@@ -28,8 +28,12 @@ assert.match(
 )
 assert.match(
   composer,
-  /const image = product \? order\.imageUrl : seller \? \(sellerAvatar\?\.sellerId === sellerId \? sellerAvatar\?\.url : null\) : order\.shopLogo/
+  /const image = product \? order\.imageUrl : seller \? \(localExample \? localExample\.sellerAvatarUrl : sellerAvatar\?\.sellerId === sellerId \? sellerAvatar\?\.url : null\) : order\.shopLogo/
 )
+// The Welcome example is explicitly isolated from actual order submission.
+assert.match(composer, /if \(localExample && \(!orderId\.startsWith\('welcome-demo-'\) \|\| order\.id !== orderId\)\)\s*throw new Error/)
+assert.match(composer, /if \(localExample \|\| !seller \|\| !sellerId\) return/)
+assert.match(composer, /if \(localExample\) \{\s*\/\/ The same rating[\s\S]*?for \(const item of steps\) onSubmitted\(item\.subjectType\)\s*onClose\(\)\s*return\s*\}\s*if \(hasPhotoStep\)/)
 assert.match(composer, /\/api\/reviews\/seller-avatar\?id=/)
 assert.match(composer, /failedImage !== image/)
 assert.match(detail, /sellerId: order\.sellerId/)
@@ -41,9 +45,10 @@ assert.match(detail, /shopLogoUrl\?: string \| null/)
 assert.match(detail, /setShopLogo\(result\.shopLogoUrl\)/)
 assert.doesNotMatch(detail, /readPublicShopListing\(order\.listingId/)
 const avatarApi = read('pages/api/reviews/seller-avatar.ts')
-assert.match(avatarApi, /getPublicSeller\(id\.toLowerCase\(\)\)/)
+assert.match(avatarApi, /const client = createMarketplaceClient\(\{ req, res \}\)/)
+assert.match(avatarApi, /await requireMarketplaceUser\(client\)\s*const seller = await getPublicSeller\(client, id\.toLowerCase\(\)\)/)
 assert.match(avatarApi, /kind !== undefined && kind !== 'shop'/)
-assert.match(avatarApi, /getPublicShop\(seller\.username/)
+assert.match(avatarApi, /getPublicShop\(client, seller\.username, \{/)
 assert.match(
   avatarApi,
   /\/api\/shop\/logo-image\/\$\{encodeURIComponent\(\s*publicShop\.shop\.username\s*\)\}/

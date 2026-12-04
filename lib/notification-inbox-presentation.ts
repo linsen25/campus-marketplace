@@ -36,6 +36,9 @@ export function inboxPresentation(item: NotificationItem) {
   const category = notificationCategory(item)
   const icon: NotificationCategory | 'offer' = item.destination.section === 'messages' && /^(incoming_|offer_)/.test(item.event_type)
     ? 'offer' : category
+  if (item.event_type === 'admin_customer_message' && item.destination.section === 'system' && typeof item.destination.customerSubject === 'string' && Array.from(item.destination.customerSubject).length <= 120 && item.destination.customerSubject.trim() && typeof item.destination.customerMessage === 'string' && Array.from(item.destination.customerMessage).length <= 1000 && item.destination.customerMessage.trim()) {
+    return { title: item.destination.customerSubject, body: item.destination.customerMessage, path: null, icon: 'system' as const, subject: 'UU Customer Support', accessibleTitle: item.destination.customerSubject }
+  }
   const title = item.event_type === 'new_message' && item.counterpartName
     ? `New message from ${item.counterpartName}` : copy.title
   const moderationMessage = ['content_report_reply','content_report_warning','content_report_correction'].includes(item.event_type) && item.destination.section === 'system' && typeof item.destination.moderationMessage === 'string' && Array.from(item.destination.moderationMessage).length <= 1000 && item.destination.moderationMessage.trim()

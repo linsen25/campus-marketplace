@@ -22,7 +22,7 @@ for (const name of [
 
 const child = spawn(
   process.execPath,
-  ['node_modules/next/dist/bin/next', 'dev', '-p', '3001'],
+  ['node_modules/next/dist/bin/next', 'dev', '--webpack', '-p', '3001'],
   {
     cwd: process.cwd(),
     env: {

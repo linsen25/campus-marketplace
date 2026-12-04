@@ -212,10 +212,24 @@ export async function prepareOrderPaymentConfirmation(
   const platformAccount = await stripe.accounts.retrieve(null)
   if (
     platformAccount.id !== config.platform ||
-    platformAccount.country !== 'CA' ||
-    !platformAccount.charges_enabled
+    platformAccount.country !== 'CA'
   )
     throw new ListingApiError('Platform payment account is not ready.', 503)
+  if (platformAccount.charges_enabled !== true) {
+    // Sandbox charges can succeed while live account activation is incomplete.
+    // Only the dedicated loopback development launcher may use that behavior.
+    // A real provider balance must independently confirm test mode.
+    const localSandbox =
+      platformAccount.charges_enabled === false &&
+      process.env.NODE_ENV === 'development' &&
+      process.env.APP_ENV === 'uu' &&
+      process.env.UU_STRIPE_LOCAL_ORDER_TEST === 'true' &&
+      config.origin === 'http://localhost:3000' &&
+      /^sk_test_[A-Za-z0-9]+$/.test(config.secretKey) &&
+      /^pk_test_[A-Za-z0-9]+$/.test(config.publishableKey)
+    if (!localSandbox || (await stripe.balance.retrieve()).livemode !== false)
+      throw new ListingApiError('Platform payment account is not ready.', 503)
+  }
   const claimed = await providerRpc({
     action: 'claim',
     attemptId,

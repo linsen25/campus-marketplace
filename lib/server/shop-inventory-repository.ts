@@ -27,7 +27,11 @@ export function projectShopInventory(value: unknown): ShopInventory {
       (key) =>
         !whole(item[key], key === 'revision' ? 1 : 0, Number.MAX_SAFE_INTEGER)
     ) ||
-    typeof item.updatedAt !== 'string'
+    typeof item.updatedAt !== 'string' ||
+    !Number.isFinite(Date.parse(item.updatedAt)) ||
+    (item.availableQuantity as number) !== (item.onHandQuantity as number) - (item.reservedQuantity as number) ||
+    (item.listingStatus !== undefined &&
+      !['available', 'pending', 'reserved', 'sold', 'moderated'].includes(item.listingStatus as string))
   )
     throw new ListingApiError('Inventory is temporarily unavailable.', 503)
   return {
@@ -37,6 +41,7 @@ export function projectShopInventory(value: unknown): ShopInventory {
     lowStockThreshold: item.lowStockThreshold as number,
     revision: item.revision as number,
     updatedAt: item.updatedAt as string,
+    ...(item.listingStatus !== undefined ? { listingStatus: item.listingStatus as ShopInventory['listingStatus'] } : {}),
   }
 }
 
@@ -47,6 +52,8 @@ function databaseError(error: { code?: string; message?: string } | null) {
       'You do not have permission to manage this inventory.',
       403
     )
+  if (error.code === '23505')
+    throw new ListingApiError('Inventory adjustment action conflict. Reload inventory.', 409)
   if (error.code === '40001')
     throw new ListingApiError('Inventory changed. Reload before saving.', 409)
   if (['23514', '22P02', '22003'].includes(error.code || ''))

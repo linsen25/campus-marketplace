@@ -28,9 +28,9 @@ function useProfileRead<T>(scope: string, load: () => Promise<T>, retry: number)
     const run = () => {
       if (!scope) return
       const current = ++serial
-      setState({ scope, status: 'loading' })
+      setState(previous => previous.scope === scope && previous.status === 'ready' ? previous : { scope, status: 'loading' })
       load().then(data => {
-        if (active && serial === current) setState({ scope, status: 'ready', data })
+        if (active && serial === current) setState(previous => previous.scope === scope && previous.status === 'ready' && JSON.stringify(previous.data) === JSON.stringify(data) ? previous : { scope, status: 'ready', data })
       }).catch(() => {
         if (active && serial === current) setState({ scope, status: 'error' })
       })

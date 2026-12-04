@@ -53,18 +53,27 @@ export type MessageUnreadCounts = {
 }
 const mergeMessages = mergeCanonicalMessages
 
-// eslint-disable-next-line complexity -- Owns the existing two responsive screens and their async lifecycle.
-export function Messages({
-  destination,
-  mobile = false,
-  onUnreadCounts,
-  onWorkspaceLoaded,
-}: {
+type MessagesProps = {
   destination: string
   mobile?: boolean
   onUnreadCounts?: (counts: MessageUnreadCounts) => void
   onWorkspaceLoaded?: (workspace: 'buying' | 'selling') => void
-}) {
+}
+
+// Account changes must discard the entire chat tree before rendering the next owner.
+// Buying/Selling transitions still share the same responsive workspace instance.
+export function Messages(props: MessagesProps) {
+  const { seller } = useMarketplaceSession()
+  return <ScopedMessages key={seller?.id ?? 'anonymous'} {...props} />
+}
+
+// eslint-disable-next-line complexity -- Owns the existing two responsive screens and their async lifecycle.
+function ScopedMessages({
+  destination,
+  mobile = false,
+  onUnreadCounts,
+  onWorkspaceLoaded,
+}: MessagesProps) {
   const active = destination === 'selling' ? 'selling' : 'buying'
   const router = useRouter()
   const {
@@ -386,24 +395,31 @@ export function Messages({
   useEffect(() => {
     acknowledged.current = {}
     pendingRead.current = {}
-    reading.current.clear()
+    reading.current = new Set<string>()
   }, [userId])
+  const readGeneration = accountGeneration.current
   const markRendered = useCallback(
     (sequence: number) => {
       if (
         !sessionOpen.current ||
+        !mounted.current ||
+        accountGeneration.current !== readGeneration ||
+        account.current !== userId ||
         !selectedId ||
         !chatActive ||
         !userId ||
+        realtimeView.current.selectedId !== selectedId ||
+        !realtimeView.current.chatActive ||
         document.visibilityState !== 'visible' ||
         sequence <= (acknowledged.current[selectedId] || 0)
       )
         return
       const id = selectedId
-      const generation = accountGeneration.current
+      const generation = readGeneration
+      const readLocks = reading.current
       pendingRead.current[id] = Math.max(pendingRead.current[id] || 0, sequence)
-      if (reading.current.has(id)) return
-      reading.current.add(id)
+      if (readLocks.has(id)) return
+      readLocks.add(id)
       const flush = async () => {
         try {
           while (
@@ -417,7 +433,12 @@ export function Messages({
             (pendingRead.current[id] || 0) > (acknowledged.current[id] || 0)
           ) {
             const result = await readConversation(id, pendingRead.current[id])
-            if (!mounted.current || account.current !== userId) return
+            if (
+              !mounted.current ||
+              account.current !== userId ||
+              !sessionOpen.current ||
+              accountGeneration.current !== generation
+            ) return
             acknowledged.current[id] = Math.max(
               acknowledged.current[id] || 0,
               result.lastReadSequence
@@ -434,12 +455,12 @@ export function Messages({
           )
             setHistoryError('Unable to acknowledge messages. Please retry.')
         } finally {
-          reading.current.delete(id)
+          readLocks.delete(id)
         }
       }
       flush()
     },
-    [selectedId, chatActive, userId, active]
+    [selectedId, chatActive, userId, active, readGeneration]
   )
   const select = (conversation: Conversation) =>
     setSelectedIds((current) => ({ ...current, [active]: conversation.id }))

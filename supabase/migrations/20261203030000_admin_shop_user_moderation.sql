@@ -257,5 +257,58 @@ end;$fn$;
 revoke all on function public.marketplace_admin_subject_moderation_status(uuid),public.marketplace_admin_moderate_subject(uuid,uuid,text,text) from public,anon,authenticated,service_role,uu_admin_operator;
 grant execute on function public.marketplace_admin_subject_moderation_status(uuid),public.marketplace_admin_moderate_subject(uuid,uuid,text,text) to uu_admin_operator;
 revoke all on function public.marketplace_admin_report_audit(integer,timestamptz,uuid) from public,anon,service_role;
+create or replace function public.marketplace_admin_directory(p_kind text,p_search text,p_limit integer,p_cursor_at timestamptz,p_cursor_id uuid)
+returns jsonb language plpgsql stable security definer set search_path='' as $fn$
+declare access jsonb:=marketplace_private.admin_console_access(); result jsonb; needle text:=lower(btrim(coalesce(p_search,'')));
+begin
+ if not (access->>'platform')::boolean then raise exception 'Administrator required.' using errcode='42501'; end if;
+ if p_kind is null or p_kind not in ('listings','shops','users') or char_length(needle)>100 or p_limit is null or p_limit not between 1 and 50 or (p_cursor_at is null)<>(p_cursor_id is null) or (p_cursor_at is not null and not isfinite(p_cursor_at)) then raise exception 'Invalid directory request.' using errcode='23514'; end if;
+ with candidates as (
+  select l.id,l.title name,coalesce(p.username,p.display_name,'UU member') owner,l.category context,case when l.archived_at is not null then 'archived' when l.published_at is null then 'draft' else l.status end status,l.listing_channel channel,l.price_cents "priceCents",l.currency,l.created_at "createdAt",null::bigint "listingCount",null::boolean verified,null::boolean "uwoVerified",'product' report_kind
+  from public.listings l join public.profiles p on p.id=l.seller_id where p_kind='listings'
+  union all
+  select s.id,s.name,coalesce(p.username,p.display_name,'UU member'),s.category,'registered',null,null,null,s.created_at,(select count(*) from public.listings l where l.seller_id=s.owner_id and l.listing_channel='shop'),null,null,'shop'
+  from public.shops s join public.profiles p on p.id=s.owner_id where p_kind='shops'
+  union all
+  select p.id,coalesce(p.username,p.display_name,'UU member'),null,null,case when u.email_confirmed_at is not null then 'verified' else 'unverified' end,null,null,null,p.created_at,(select count(*) from public.listings l where l.seller_id=p.id),u.email_confirmed_at is not null,p.uwo_email_verified,'seller'
+  from public.profiles p join auth.users u on u.id=p.id where p_kind='users'
+ ), limited as (
+  select c.* from candidates c where (needle='' or strpos(lower(concat_ws(' ',c.name,c.owner,c.context,c.id::text)),needle)>0) and (p_cursor_at is null or (c."createdAt",c.id)<(p_cursor_at,p_cursor_id))
+  order by c."createdAt" desc,c.id desc limit p_limit+1
+ ), numbered as (select l.*,row_number() over(order by "createdAt" desc,id desc) rn from limited l), decorated as (
+  select n.*,case n.report_kind
+    when 'product' then coalesce((select state from marketplace_private.admin_listing_moderation_states where listing_id=n.id),'active')
+    when 'shop' then coalesce((select state from marketplace_private.admin_shop_moderation_states where shop_id=n.id),'active')
+    when 'seller' then coalesce((select state from marketplace_private.admin_transaction_restriction_states where user_id=n.id),'active')
+   end "moderationStatus",case when (access->>'reports')::boolean then (select count(*) from marketplace_private.content_reports r where r.target_kind=n.report_kind and r.target_id=n.id and r.status='pending' and marketplace_private.admin_report_visible(r,auth.uid())) else null end "pendingReports" from numbered n
+ )
+ select jsonb_build_object('access',access,'kind',p_kind,'rows',coalesce(jsonb_agg(to_jsonb(d)-'rn'-'report_kind' order by rn) filter(where rn<=p_limit),'[]'::jsonb),'next',case when count(*)>p_limit then (select jsonb_build_object('at',"createdAt",'id',id) from numbered where rn=p_limit) else null end) into result from decorated d;
+ return result;
+end;$fn$;
+
+-- Directory report selector: no evidence, reporter identity, or general report search.
+create function public.marketplace_admin_moderation_reports(p_target_kind text,p_target_id uuid,p_limit integer,p_cursor_at timestamptz,p_cursor_id uuid)
+returns jsonb language plpgsql stable security definer set search_path='' as $fn$
+declare access jsonb:=marketplace_private.admin_console_access(); result jsonb; target_owner uuid;
+begin
+ if not coalesce((access->>'platform')::boolean,false) or not coalesce((access->>'reports')::boolean,false) then raise exception 'Administrator and report permission required.' using errcode='42501'; end if;
+ if p_target_kind is null or p_target_kind not in ('product','shop','seller') or p_target_id is null or p_limit is null or p_limit not between 1 and 50 or (p_cursor_at is null)<>(p_cursor_id is null) or (p_cursor_at is not null and not isfinite(p_cursor_at)) then raise exception 'Invalid moderation report page.' using errcode='23514'; end if;
+ if p_target_kind='product' then select seller_id into target_owner from public.listings where id=p_target_id;
+ elsif p_target_kind='shop' then select owner_id into target_owner from public.shops where id=p_target_id;
+ else select id into target_owner from public.profiles where id=p_target_id; end if;
+ if target_owner is null then raise exception 'Target unavailable.' using errcode='23514'; end if;
+ with candidates as (
+  select r.id,r.target_kind "targetKind",r.target_id "targetId",r.reason,r.status,d.decided_at "decidedAt"
+  from marketplace_private.content_reports r join marketplace_private.content_report_decisions d on d.report_id=r.id
+  where r.target_kind=p_target_kind and r.target_id=p_target_id and r.target_owner_id=target_owner and r.status='upheld' and d.decision='upheld' and marketplace_private.admin_report_visible(r,auth.uid())
+  and (p_cursor_at is null or (d.decided_at,r.id)<(p_cursor_at,p_cursor_id))
+  order by d.decided_at desc,r.id desc limit p_limit+1
+ ), numbered as (select c.*,row_number() over(order by "decidedAt" desc,id desc) rn from candidates c)
+ select jsonb_build_object('access',access,'targetKind',p_target_kind,'targetId',p_target_id,'rows',coalesce(jsonb_agg(to_jsonb(n)-'rn' order by rn) filter(where rn<=p_limit),'[]'::jsonb),'next',case when count(*)>p_limit then (select jsonb_build_object('at',"decidedAt",'id',id) from numbered where rn=p_limit) else null end) into result from numbered n;
+ return result;
+end;$fn$;
+revoke all on function public.marketplace_admin_moderation_reports(text,uuid,integer,timestamptz,uuid) from public,anon,authenticated,service_role,uu_admin_operator;
+grant execute on function public.marketplace_admin_moderation_reports(text,uuid,integer,timestamptz,uuid) to uu_admin_operator;
+
 notify pgrst,'reload schema';
 commit;

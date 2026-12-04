@@ -115,12 +115,18 @@ begin
           (active_report,active_offer_listing.id,active_offer_listing.seller_id,active_offer_listing.title,reporter,'00000000-0000-4000-8000-000000000302','other','fixture', 'upheld','product');
   insert into marketplace_private.content_reports(id,target_id,target_owner_id,target_name,reporter_id,action_id,reason,details,status,target_kind)
     values(shop_report,shop_listing.id,shop_listing.seller_id,shop_listing.title,reporter,'00000000-0000-4000-8000-000000000303','other','fixture', 'upheld','product');
+  insert into marketplace_private.content_report_decisions(report_id,moderator_id,decision,note) values(remove_report,administrator,'upheld','Fixture decision'),(active_report,administrator,'upheld','Fixture decision'),(shop_report,administrator,'upheld','Fixture decision');
   perform set_config('request.jwt.claim.sub',administrator::text,true);
+  result:=public.marketplace_admin_moderation_reports('product',removable.id,1,null,null);
+  if jsonb_array_length(result->'rows')<>1 or result->'rows'->0->>'id' is distinct from remove_report::text or result->>'targetId' is distinct from removable.id::text or result->'next' <> 'null'::jsonb then raise exception 'Directory report binding mismatch'; end if;
+  result:=public.marketplace_admin_moderation_reports('product',removable.id,1,(result->'rows'->0->>'decidedAt')::timestamptz,remove_report);
+  if jsonb_array_length(result->'rows')<>0 then raise exception 'Directory cursor repeated report'; end if;
   result:=public.marketplace_admin_listing_moderation_status(remove_report);
   if result->>'status'<>'active' or result->>'canRemove'<>'true' then raise exception 'Expected removable active listing, got %',result; end if;
   result:=public.marketplace_admin_moderate_listing(remove_report,remove_action,'remove','Fixture removal reason');
   if result->>'status'<>'removed' or result->>'canRestore'<>'true' then raise exception 'Removal result mismatch: %',result; end if;
   if (select status from public.listings where id=removable.id)<>'moderated' then raise exception 'Listing was not removed'; end if;
+  if not exists(select 1 from jsonb_array_elements(public.marketplace_admin_directory('listings',removable.id::text,25,null,null)->'rows') j where j->>'id'=removable.id::text and j->>'moderationStatus'='removed') then raise exception 'Listing directory state mismatch'; end if;
   if not exists(select 1 from marketplace_private.admin_listing_moderation_states where listing_id=removable.id and state='removed') then raise exception 'Moderation state missing'; end if;
   if not exists(select 1 from marketplace_private.admin_listing_moderation_actions where action_id=remove_action and actor_id=administrator and action='remove') then raise exception 'Removal audit missing'; end if;
   result:=public.marketplace_admin_moderate_listing(remove_report,remove_action,'remove','Fixture removal reason');
@@ -170,11 +176,17 @@ begin
  insert into marketplace_private.content_reports(id,target_id,target_owner_id,target_name,reporter_id,action_id,reason,details,status,target_kind)
  values(shop_report,'20000000-0000-4000-8000-000000000102',shop_owner,'Fixture Shop',reporter,'00000000-0000-4000-8000-000000000403','other','fixture','upheld','shop'),
        (seller_report,resale_owner,resale_owner,'listing_owner',reporter,'00000000-0000-4000-8000-000000000404','other','fixture','upheld','seller');
+ insert into marketplace_private.content_report_decisions(report_id,moderator_id,decision,note) values(shop_report,administrator,'upheld','Fixture decision'),(seller_report,administrator,'upheld','Fixture decision');
  perform set_config('request.jwt.claim.sub',administrator::text,true);
+ result:=public.marketplace_admin_moderation_reports('shop','20000000-0000-4000-8000-000000000102',25,null,null);
+ if jsonb_array_length(result->'rows')<>1 or result->'rows'->0->>'id' is distinct from shop_report::text then raise exception 'Shop report binding mismatch'; end if;
+ result:=public.marketplace_admin_moderation_reports('seller',resale_owner,25,null,null);
+ if jsonb_array_length(result->'rows')<>1 or result->'rows'->0->>'id' is distinct from seller_report::text then raise exception 'Seller report binding mismatch'; end if;
  result:=public.marketplace_admin_subject_moderation_status(shop_report);
  if result->>'status'<>'active' or result->>'canRestrict'<>'true' then raise exception 'Shop should be pausable: %',result; end if;
  result:=public.marketplace_admin_moderate_subject(shop_report,'00000000-0000-4000-8000-000000000405','pause','Fixture Shop pause');
  if result->>'status'<>'paused' or marketplace_private.public_shop_eligibility(shop_owner) is not null or not marketplace_private.is_shop_approved(shop_owner) then raise exception 'Shop pause must be independent of membership: %',result; end if;
+ if not exists(select 1 from jsonb_array_elements(public.marketplace_admin_directory('shops','Fixture Shop',25,null,null)->'rows') j where j->>'id'='20000000-0000-4000-8000-000000000102' and j->>'moderationStatus'='paused') then raise exception 'Shop directory state mismatch'; end if;
  if not exists(select 1 from public.listings where id='30000000-0000-4000-8000-000000000105' and seller_id=shop_owner and listing_channel='resale' and status='available' and published_at is not null) then raise exception 'Shop pause affected same-owner Resale listing'; end if;
  if (public.marketplace_public_shop_products(jsonb_build_object('id','30000000-0000-4000-8000-000000000102'))->>'state') is distinct from 'unavailable' then raise exception 'Paused Shop product projection still available'; end if;
  if public.marketplace_public_shop_image('50000000-0000-4000-8000-000000000102') is not null then raise exception 'Paused Shop image projection still available'; end if;
@@ -192,6 +204,7 @@ begin
  if result->>'status'<>'active' or marketplace_private.public_shop_eligibility(shop_owner) is null then raise exception 'Shop resume failed: %',result; end if;
  result:=public.marketplace_admin_moderate_subject(seller_report,'00000000-0000-4000-8000-000000000407','restrict','Fixture transaction restriction');
  if result->>'status'<>'restricted' or not marketplace_private.admin_transaction_restricted(resale_owner) then raise exception 'Seller restriction failed: %',result; end if;
+ if not exists(select 1 from jsonb_array_elements(public.marketplace_admin_directory('users',resale_owner::text,25,null,null)->'rows') j where j->>'id'=resale_owner::text and j->>'moderationStatus'='restricted') then raise exception 'User directory state mismatch'; end if;
  begin
   perform public.marketplace_admin_moderate_subject(seller_report,'00000000-0000-4000-8000-000000000417','restrict','Duplicate restriction');
   raise exception 'Repeated restriction accepted';
@@ -231,11 +244,30 @@ begin
     or has_function_privilege('anon','public.marketplace_admin_moderate_subject(uuid,uuid,text,text)','execute') then
     raise exception 'Subject moderation RPC ACL mismatch';
   end if;
+  if not has_function_privilege('uu_admin_operator','public.marketplace_admin_moderation_reports(text,uuid,integer,timestamptz,uuid)','execute') or has_function_privilege('authenticated','public.marketplace_admin_moderation_reports(text,uuid,integer,timestamptz,uuid)','execute') or has_function_privilege('anon','public.marketplace_admin_moderation_reports(text,uuid,integer,timestamptz,uuid)','execute') then raise exception 'Directory report RPC ACL mismatch'; end if;
   if position('admin_subject_moderation_actions' in pg_get_functiondef('public.marketplace_admin_report_audit(integer,timestamptz,uuid)'::regprocedure))=0 then
     raise exception 'Subject moderation actions are absent from the Admin audit projection';
   end if;
 end;
 $fn$;
+-- Exercise the new read RPC using the actual admin role and grant revocation.
+select set_config('request.jwt.claim.sub',(select user_id::text from marketplace_private.admin_members where role='administrator' order by user_id limit 1),true);
+set local role uu_admin_operator;
+do $fn$
+begin
+ if jsonb_array_length(public.marketplace_admin_moderation_reports('product','30000000-0000-4000-8000-000000000101',25,null,null)->'rows')<>1 then raise exception 'Admin-role report selector failed'; end if;
+end;$fn$;
+reset role;
+delete from marketplace_private.content_report_moderators where user_id=auth.uid();
+set local role uu_admin_operator;
+do $fn$
+begin
+ begin
+  perform public.marketplace_admin_moderation_reports('product','30000000-0000-4000-8000-000000000101',25,null,null);
+  raise exception 'Revoked report grant was accepted';
+ exception when insufficient_privilege then null; end;
+end;$fn$;
+reset role;
 -- Exercise public RLS using the actual ordinary database role, not only a JWT under postgres.
 select set_config('request.jwt.claim.sub','',true);
 set local role anon;

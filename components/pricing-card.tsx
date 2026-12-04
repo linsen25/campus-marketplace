@@ -14,6 +14,7 @@ import {
 import { useEffect, useId, useRef, useState } from 'react'
 
 import ShiningButton from '@/components/animata/button/shining-button'
+import { shopPlanPricesCents } from '@/lib/shop-plan-prices'
 
 import styles from './pricing-card.module.css'
 
@@ -43,8 +44,14 @@ const plans = {
   },
 } as const
 const billingPrices = {
-  plus: { auto: 1.99, 'one-time': 2.99 },
-  pro: { auto: 4.99, 'one-time': 5.99 },
+  plus: {
+    auto: shopPlanPricesCents.plus.auto_renew / 100,
+    'one-time': shopPlanPricesCents.plus.one_month / 100,
+  },
+  pro: {
+    auto: shopPlanPricesCents.pro.auto_renew / 100,
+    'one-time': shopPlanPricesCents.pro.one_month / 100,
+  },
 } as const
 const TRANSITION = {
   type: 'spring' as const,

@@ -1,4 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { requireMarketplaceUser } from '@/lib/server/marketplace-auth'
+import { createMarketplaceClient } from '@/lib/supabase/server'
+import { ListingApiError } from '@/lib/listing-validation'
 
 import { getPublicShop } from '@/lib/server/public-shop'
 import {
@@ -21,7 +24,9 @@ export default async function handler(
   )
     return res.status(404).end()
   try {
-    const publicShop = await getPublicShop(req.query.username, { pageSize: 1 })
+    const client = createMarketplaceClient({ req, res })
+    await requireMarketplaceUser(client)
+    const publicShop = await getPublicShop(client, req.query.username, { pageSize: 1 })
     if (publicShop.state !== 'available') return res.status(404).end()
     const repo = avatarRepository(avatarDeadline(30000))
     const record = await repo.client
@@ -50,7 +55,9 @@ export default async function handler(
     res.setHeader('Content-Type', 'image/webp')
     res.setHeader('Content-Length', String(buffer.length))
     return res.status(200).end(buffer)
-  } catch {
+  } catch (error) {
+    if (error instanceof ListingApiError && [401, 403].includes(error.status))
+      return res.status(error.status).end()
     return res.status(503).end()
   }
 }

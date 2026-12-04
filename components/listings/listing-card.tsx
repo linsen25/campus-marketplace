@@ -1,5 +1,5 @@
 import classNames from 'classnames'
-import Image from 'next/image'
+import Image from 'next/legacy/image'
 
 import { useMarketplaceSession } from '@/components/listings/marketplace-session'
 import { recordMarketplaceView } from '@/lib/record-marketplace-view'

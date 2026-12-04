@@ -1,8 +1,12 @@
 import type { WritableAtom } from 'jotai'
 import { useAtom } from 'jotai'
-import type { Scope, SetAtom } from 'jotai/core/atom'
 import { useCallback, useEffect, useRef } from 'react'
 import isEqual from 'react-fast-compare'
+
+type Scope = Exclude<Parameters<typeof useAtom>[1], undefined>
+type SetAtom<Update, Result> = undefined extends Update
+  ? (update?: Update) => Result
+  : (update: Update) => Result
 
 type Awaited<T> = T extends Promise<infer V> ? Awaited<V> : T
 

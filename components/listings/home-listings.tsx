@@ -805,11 +805,13 @@ function OwnerListings({
             listing={inventoryProduct}
             onClose={() => setInventoryProduct(null)}
             onSaved={(inventory) => {
+              ++version.current
               setItems((current) =>
                 current.map((item) =>
                   item.id === inventoryProduct.id
                     ? {
                         ...item,
+                        status: inventory.listingStatus ?? item.status,
                         inventory,
                         inventoryStatus:
                           inventory.availableQuantity <= 0
@@ -823,6 +825,7 @@ function OwnerListings({
                     : item
                 )
               )
+              window.dispatchEvent(new Event('marketplace-listings-changed'))
             }}
           />
         )}
