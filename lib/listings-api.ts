@@ -1,4 +1,3 @@
-﻿import type { MarketplaceContext } from '@/lib/supabase/server'
 import type {
   CreateListingInput,
   Listing,
@@ -6,17 +5,6 @@ import type {
   OwnerListingQuery,
   UpdateListingInput,
 } from '@/types/listing'
-
-async function repository(context?: MarketplaceContext) {
-  if (!context)
-    throw new Error(
-      'A request context is required for server-side listing access.'
-    )
-  const { createSupabaseListingsRepository } = await import(
-    /* webpackChunkName: 'supabase-listings-repository' */ '@/lib/server/supabase-listings-repository'
-  )
-  return createSupabaseListingsRepository(context)
-}
 
 export async function marketplaceRequest<T>(
   path: string,
@@ -52,94 +40,50 @@ export async function marketplaceRequest<T>(
 }
 
 export async function getListings(
-  query: ListingQuery = {},
-  context: MarketplaceContext | undefined = undefined
+  query: ListingQuery = {}
 ): Promise<Listing[]> {
-  if (typeof window === 'undefined')
-    return (await repository(context)).getListings(query)
   const params = new URLSearchParams()
   Object.entries(query).forEach(([key, value]) => {
     if (value !== undefined) params.set(key, String(value))
   })
   return marketplaceRequest(`/api/listings?${params}`, 'GET')
 }
-export async function getListing(
-  id: string,
-  context?: MarketplaceContext
-): Promise<Listing | null> {
-  if (typeof window === 'undefined')
-    return (await repository(context)).getListing(id)
+export async function getListing(id: string): Promise<Listing | null> {
   return marketplaceRequest(`/api/listings/${encodeURIComponent(id)}`, 'GET')
 }
 export async function createListing(
-  input: CreateListingInput,
-  context?: MarketplaceContext
+  input: CreateListingInput
 ): Promise<Listing> {
-  if (typeof window === 'undefined')
-    return (await repository(context)).createListing(input)
   return marketplaceRequest('/api/listings', 'POST', input)
 }
 export async function createShopListing(
   input: CreateListingInput,
-  actionId: string,
-  context?: MarketplaceContext
+  actionId: string
 ): Promise<Listing> {
-  if (typeof window === 'undefined')
-    return (await repository(context)).createShopListing(input, actionId)
   return marketplaceRequest('/api/listings/shop', 'POST', { input, actionId })
 }
 export async function updateListing(
   id: string,
-  input: UpdateListingInput,
-  context?: MarketplaceContext
+  input: UpdateListingInput
 ): Promise<Listing> {
-  if (typeof window === 'undefined')
-    return (await repository(context)).updateListing(id, input)
   return marketplaceRequest(
     `/api/listings/${encodeURIComponent(id)}`,
     'PATCH',
     input
   )
 }
-export async function deleteListing(
-  id: string,
-  context?: MarketplaceContext
-): Promise<void> {
-  if (typeof window === 'undefined')
-    await (await repository(context)).deleteListing(id)
-  else
-    await marketplaceRequest(
-      `/api/listings/${encodeURIComponent(id)}`,
-      'DELETE'
-    )
+export async function deleteListing(id: string): Promise<void> {
+  await marketplaceRequest(`/api/listings/${encodeURIComponent(id)}`, 'DELETE')
 }
-export async function markListingSold(
-  id: string,
-  context?: MarketplaceContext
-): Promise<Listing> {
-  if (typeof window === 'undefined')
-    return (await repository(context)).markListingSold(id)
+export async function markListingSold(id: string): Promise<Listing> {
   return marketplaceRequest(
     `/api/listings/${encodeURIComponent(id)}/sold`,
     'POST'
   )
 }
-export function getMyListings(
-  query?: OwnerListingQuery,
-  context?: MarketplaceContext
-): Promise<Listing[]>
-/** Preserve existing server-side getMyListings(context) callers. */
-export function getMyListings(context?: MarketplaceContext): Promise<Listing[]>
 export async function getMyListings(
-  queryOrContext?: MarketplaceContext | OwnerListingQuery,
-  context?: MarketplaceContext
+  query: OwnerListingQuery = {}
 ): Promise<Listing[]> {
-  const input = queryOrContext ?? {}
-  const legacyContext = 'req' in input
-  const query = legacyContext ? {} : input
-  const requestContext = legacyContext ? input : context
-  if (typeof window === 'undefined')
-    return (await repository(requestContext)).getMyListings(query)
   const params = new URLSearchParams({ mine: 'true' })
   if (query.channel !== undefined) params.set('channel', query.channel)
   return marketplaceRequest(`/api/listings?${params}`, 'GET')
@@ -180,36 +124,21 @@ export function removeListingImage(id: string, url: string): Promise<Listing> {
   )
 }
 
-export async function finalizeListing(
-  id: string,
-  context?: MarketplaceContext
-): Promise<Listing> {
-  if (typeof window === 'undefined')
-    return (await repository(context)).finalizeListing(id)
+export async function finalizeListing(id: string): Promise<Listing> {
   return marketplaceRequest(
     `/api/listings/${encodeURIComponent(id)}/finalize`,
     'POST'
   )
 }
-export async function abandonListing(
-  id: string,
-  context?: MarketplaceContext
-): Promise<void> {
-  if (typeof window === 'undefined')
-    return (await repository(context)).abandonListing(id)
-  return marketplaceRequest(
+export async function abandonListing(id: string): Promise<void> {
+  await marketplaceRequest(
     `/api/listings/${encodeURIComponent(id)}/abandon`,
     'POST'
   )
 }
 
 /** Owner-only reconciliation, including unpublished creation state. */
-export async function getCreationListing(
-  id: string,
-  context?: MarketplaceContext
-): Promise<Listing> {
-  if (typeof window === 'undefined')
-    return (await repository(context)).getCreationListing(id)
+export async function getCreationListing(id: string): Promise<Listing> {
   return marketplaceRequest(
     `/api/listings/${encodeURIComponent(id)}/creation`,
     'GET'

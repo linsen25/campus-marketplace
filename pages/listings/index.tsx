@@ -1,12 +1,16 @@
 import type { GetServerSideProps } from 'next'
 import Head from 'next/head'
 
+import { marketplaceAuthEntry } from '@/lib/marketplace-auth'
+import { getMarketplaceSession } from '@/lib/server/marketplace-auth'
+import { createMarketplaceClient } from '@/lib/supabase/server'
+
 import { MarketLayout } from '@/components/listings/market-layout'
 import type { ListingFilterValues } from '@/lib/listing-filters'
 import { parseListingFilters } from '@/lib/listing-filters'
 import { ListingApiError } from '@/lib/listing-validation'
-import { getListings } from '@/lib/listings-api'
 import { getPublicShops } from '@/lib/server/public-shop'
+import { createSupabaseListingsRepository } from '@/lib/server/supabase-listings-repository'
 import type { Listing } from '@/types/listing'
 import type { ShopPreview } from '@/types/shop'
 
@@ -39,10 +43,10 @@ export default function ListingsPage({
     </>
   )
 }
-export const getServerSideProps: GetServerSideProps<
-  ListingsPageProps
-> = async ({ query: params, req, res }) => {
+export const getServerSideProps: GetServerSideProps<ListingsPageProps & { __uuMarketplaceActor: string }> = async ({ query: params, req, res, resolvedUrl }) => {
   res.setHeader('Cache-Control', 'private, no-store, max-age=0')
+  const sellerSession = await getMarketplaceSession({ req, res })
+  if (!sellerSession) return { redirect: { destination: marketplaceAuthEntry(resolvedUrl), permanent: false } }
   const { values, query, error } = parseListingFilters(params || {})
   const requestedPage = Number(params?.page || 1)
   const page =
@@ -50,19 +54,22 @@ export const getServerSideProps: GetServerSideProps<
   const pageSize = 20
   let shops: ShopPreview[] = []
   try {
-    shops = (await getPublicShops({ pageSize: 8 })).shops
+    shops = (await getPublicShops(createMarketplaceClient({ req, res }), { pageSize: 8 })).shops
   } catch {
     /* Client read owns the independent Shop loading/error state. */
   }
   try {
     const listings = error
       ? []
-      : await getListings(
-          { ...query, page, pageSize, channel: 'resale', status: 'available' },
-          { req, res }
-        )
+      : await createSupabaseListingsRepository({ req, res }).getListings({
+          ...query,
+          page,
+          pageSize,
+          channel: 'resale',
+          status: 'available',
+        })
     return {
-      props: {
+      props: { __uuMarketplaceActor: sellerSession.id,
         listings,
         shops,
         values,
@@ -75,7 +82,7 @@ export const getServerSideProps: GetServerSideProps<
     // eslint-disable-next-line no-param-reassign -- Set the HTTP status for the SSR error page.
     res.statusCode = 503
     return {
-      props: {
+      props: { __uuMarketplaceActor: sellerSession.id,
         listings: [],
         shops,
         values,

@@ -2,19 +2,11 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 
 import { ListingApiError } from '@/lib/listing-validation'
 import {
-  createListing,
-  createShopListing,
-  finalizeListing,
-  abandonListing,
-  deleteListing,
-  getListing,
-  getCreationListing,
-  getListings,
-  getMyListings,
-  markListingSold,
-  updateListing,
-} from '@/lib/listings-api'
-import { requireSameOriginWrite } from '@/lib/server/marketplace-auth'
+  requireMarketplaceUser,
+  requireSameOriginWrite,
+} from '@/lib/server/marketplace-auth'
+import { createSupabaseListingsRepository } from '@/lib/server/supabase-listings-repository'
+import { createMarketplaceClient } from '@/lib/supabase/server'
 import type { ListingQuery } from '@/types/listing'
 
 export function queryFromRequest(req: NextApiRequest): ListingQuery {
@@ -51,14 +43,6 @@ export function queryFromRequest(req: NextApiRequest): ListingQuery {
   return query as ListingQuery
 }
 
-const listingActions = {
-  creation: getCreationListing,
-  finalize: finalizeListing,
-  abandon: abandonListing,
-  sold: markListingSold,
-}
-
-// eslint-disable-next-line complexity -- Preserve existing route actions and add only the explicit Shop-create namespace with its strict envelope.
 export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse
@@ -84,6 +68,9 @@ export default async function handler(
   try {
     if (req.method !== 'GET') requireSameOriginWrite(req)
     const context = { req, res }
+    const repository = createSupabaseListingsRepository(context)
+    if (req.method === 'GET')
+      await requireMarketplaceUser(createMarketplaceClient(context))
     if (id === 'shop' && parts.length === 1) {
       if (
         !req.body ||
@@ -98,35 +85,38 @@ export default async function handler(
       return res
         .status(201)
         .json(
-          await createShopListing(req.body.input, req.body.actionId, context)
+          await repository.createShopListing(req.body.input, req.body.actionId)
         )
     }
     if (!id) {
       if (req.method === 'POST')
-        return res.status(201).json(await createListing(req.body, context))
-      return res
-        .status(200)
-        .json(
-          req.query.mine === 'true'
-            ? await getMyListings(
-                { channel: queryFromRequest(req).channel },
-                context
-              )
-            : await getListings(queryFromRequest(req), context)
-        )
+        return res.status(201).json(await repository.createListing(req.body))
+      return res.status(200).json(
+        req.query.mine === 'true'
+          ? await repository.getMyListings({
+              channel: queryFromRequest(req).channel,
+            })
+          : await repository.getListings(queryFromRequest(req))
+      )
     }
     if (action) {
-      const actionHandler =
-        listingActions[action as keyof typeof listingActions]
-      return res.status(200).json((await actionHandler(id, context)) ?? null)
+      if (action === 'creation')
+        return res.status(200).json(await repository.getCreationListing(id))
+      if (action === 'finalize')
+        return res.status(200).json(await repository.finalizeListing(id))
+      if (action === 'abandon') {
+        await repository.abandonListing(id)
+        return res.status(200).json(null)
+      }
+      return res.status(200).json(await repository.markListingSold(id))
     }
     if (req.method === 'PATCH')
-      return res.status(200).json(await updateListing(id, req.body, context))
+      return res.status(200).json(await repository.updateListing(id, req.body))
     if (req.method === 'DELETE') {
-      await deleteListing(id, context)
+      await repository.deleteListing(id)
       return res.status(200).json(null)
     }
-    return res.status(200).json(await getListing(id, context))
+    return res.status(200).json(await repository.getListing(id))
   } catch (error) {
     recordCleanupFailure(action, id, error)
     if (error instanceof ListingApiError)
@@ -141,7 +131,6 @@ export const config = { api: { bodyParser: { sizeLimit: '32kb' } } }
 
 function recordCleanupFailure(action: string, id: string, error: unknown) {
   if (action !== 'abandon' || !/^[0-9a-f-]{36}$/i.test(id)) return
-  // eslint-disable-next-line no-console -- Trace only the listing identifier and status.
   console.warn('Listing draft cleanup unconfirmed', {
     listingId: id,
     status: error instanceof ListingApiError ? error.status : 500,

@@ -59,13 +59,11 @@ async function run() {
   ]) {
     const source = fs.readFileSync(file, 'utf8')
     assert(source.includes('marketplaceAuthEntry('))
+    const reader = file.includes('/profile/')
+      ? 'createSupabaseListingsRepository(context).getMyListings()'
+      : 'const repository = createSupabaseListingsRepository({ req, res })'
     assert(
-      source.indexOf('getMarketplaceSession(') <
-        source.indexOf(
-          file.includes('/profile/')
-            ? 'getMyListings(context)'
-            : 'getListing(params.id'
-        ),
+      source.indexOf('getMarketplaceSession(') < source.lastIndexOf(reader),
       `${file} checks the server session before reading protected Listing data`
     )
   }

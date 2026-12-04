@@ -13,6 +13,7 @@ import { removeListingImageObjects } from '@/lib/server/listing-image-storage'
 import { requireMarketplaceUser } from '@/lib/server/marketplace-auth'
 import { assertMeetingPlaceSelection } from '@/lib/server/places-service'
 import { projectShopInventory } from '@/lib/server/shop-inventory-repository'
+import { preparePublicTextSafety } from '@/lib/server/content-safety-review-write'
 import {
   getPublicShopListing,
   getPublicShopProducts,
@@ -21,7 +22,10 @@ import {
 } from '@/lib/server/public-shop'
 import type { ListingRow } from '@/lib/supabase/listing-mapper'
 import { mapListing } from '@/lib/supabase/listing-mapper'
-import type { MarketplaceContext } from '@/lib/supabase/server'
+import type {
+  MarketplaceClient,
+  MarketplaceContext,
+} from '@/lib/supabase/server'
 import { createMarketplaceClient } from '@/lib/supabase/server'
 import type {
   CreateListingInput,
@@ -199,6 +203,7 @@ function validateQuery(query: ListingQuery) {
 }
 
 async function publicShopRows(
+  client: MarketplaceClient,
   query: ListingQuery,
   page: number,
   pageSize: number
@@ -213,7 +218,7 @@ async function publicShopRows(
   )
     throw new ListingApiError('Unsupported public Shop product filter.')
   return (
-    await getPublicShopProducts({
+    await getPublicShopProducts(client, {
       page,
       pageSize,
       ...(query.search ? { search: query.search } : {}),
@@ -232,12 +237,17 @@ export function createSupabaseListingsRepository(context: MarketplaceContext) {
     )
 
   async function withOwnerDestination(listing: Listing): Promise<Listing> {
-    if (!listing.preferredDeliveryArea) return {...listing,preferredDestination:null}
-    const {data,error} = await client.rpc('marketplace_own_product_destination',{p_listing_id:listing.id})
+    if (!listing.preferredDeliveryArea)
+      return { ...listing, preferredDestination: null }
+    const { data, error } = await client.rpc(
+      'marketplace_own_product_destination',
+      { p_listing_id: listing.id }
+    )
     databaseError(error)
     const destination = parseProductDestination(data)
-    if (!destination?.placeId) throw new ListingApiError('Unable to load saved Destination.',503)
-    return {...listing,preferredDestination:destination}
+    if (!destination?.placeId)
+      throw new ListingApiError('Unable to load saved Destination.', 503)
+    return { ...listing, preferredDestination: destination }
   }
   async function withOwnerShopIdentity(listing: Listing, ownerId: string) {
     listing = await withOwnerDestination(listing)
@@ -254,14 +264,15 @@ export function createSupabaseListingsRepository(context: MarketplaceContext) {
     const inventory = projectShopInventory(data)
     return {
       ...listing,
+      status: inventory.listingStatus ?? listing.status,
       shop,
       inventory,
       inventoryStatus: (inventory.availableQuantity <= 0
         ? 'out_of_stock'
         : inventory.lowStockThreshold > 0 &&
-          inventory.availableQuantity <= inventory.lowStockThreshold
-        ? 'low_stock'
-        : 'in_stock') as NonNullable<Listing['inventoryStatus']>,
+            inventory.availableQuantity <= inventory.lowStockThreshold
+          ? 'low_stock'
+          : 'in_stock') as NonNullable<Listing['inventoryStatus']>,
     }
   }
 
@@ -269,6 +280,7 @@ export function createSupabaseListingsRepository(context: MarketplaceContext) {
     id: string,
     publicOnly = true
   ): Promise<Listing | null> {
+    await requireMarketplaceUser(client)
     if (!uuid.test(id)) return null
     let request = client
       .from('listings')
@@ -279,7 +291,7 @@ export function createSupabaseListingsRepository(context: MarketplaceContext) {
     const { data, error } = await request.maybeSingle()
     databaseError(error)
     if (publicOnly && (!data || data.listing_channel === 'shop')) {
-      const result = await getPublicShopListing(id)
+      const result = await getPublicShopListing(client, id)
       if (result.state === 'unavailable')
         throw new ListingApiError('This shop is temporarily unavailable.', 404)
       return result.state === 'available' ? result.listing : null
@@ -300,9 +312,10 @@ export function createSupabaseListingsRepository(context: MarketplaceContext) {
     query: ListingQuery = {},
     favoriteUserId: string | undefined = undefined
   ) {
+    await requireMarketplaceUser(client)
     const { page, pageSize } = validateQuery(query)
     if (query.channel === 'shop' && !favoriteUserId) {
-      return publicShopRows(query, page, pageSize)
+      return publicShopRows(client, query, page, pageSize)
     }
     let request = client
       .from('listings')
@@ -385,7 +398,10 @@ export function createSupabaseListingsRepository(context: MarketplaceContext) {
       )
       if (validated.photoUrls.length)
         throw new ListingApiError('Upload images after creating the listing.')
-      const destination = await stageProductDestination(validated.preferredDestination,user.id)
+      const destination = await stageProductDestination(
+        validated.preferredDestination,
+        user.id
+      )
       const { data, error } = await client.rpc(
         'marketplace_create_shop_listing',
         {
@@ -403,7 +419,8 @@ export function createSupabaseListingsRepository(context: MarketplaceContext) {
             meeting_location_detail: validated.meetingLocationDetail,
             estimated_delivery_fee_cents:
               validated.estimatedDeliveryFeeCents ?? 0,
-            preferred_delivery_method: validated.preferredDeliveryMethod ?? null,
+            preferred_delivery_method:
+              validated.preferredDeliveryMethod ?? null,
           },
         }
       )
@@ -418,8 +435,10 @@ export function createSupabaseListingsRepository(context: MarketplaceContext) {
     getCreationListing: owned,
     async findImportListing(channel: 'resale' | 'shop', actionId: string) {
       const user = await requireMarketplaceUser(client)
-      if (!uuid.test(actionId)) throw new ListingApiError('Invalid import action ID.')
-      const { data, error } = await client.from('listings')
+      if (!uuid.test(actionId))
+        throw new ListingApiError('Invalid import action ID.')
+      const { data, error } = await client
+        .from('listings')
         .select<string, ListingRow>(selection)
         .eq('seller_id', user.id)
         .eq('listing_channel', channel)
@@ -513,8 +532,16 @@ export function createSupabaseListingsRepository(context: MarketplaceContext) {
       return { favorited: true }
     },
     async finalizeListing(id: string) {
-      await requireMarketplaceUser(client)
+      const user = await requireMarketplaceUser(client)
       if (!uuid.test(id)) throw new ListingApiError('Invalid listing ID.')
+      const draft = await owned(id)
+      await preparePublicTextSafety(client, user.id, [
+        {
+          surface: 'listing_text',
+          subjectKey: `${id.toLowerCase()}:public_text`,
+          text: `${draft.title}\n${draft.description}`,
+        },
+      ])
       const { error } = await client.rpc('marketplace_finalize_listing', {
         listing_id: id,
       })
@@ -596,7 +623,10 @@ export function createSupabaseListingsRepository(context: MarketplaceContext) {
         databaseError(existingError)
         if (existing) return toListing(existing)
       }
-      const destination = await stageProductDestination(validated.preferredDestination,user.id)
+      const destination = await stageProductDestination(
+        validated.preferredDestination,
+        user.id
+      )
       const { data, error } = await client
         .from('listings')
         .insert({
@@ -626,8 +656,26 @@ export function createSupabaseListingsRepository(context: MarketplaceContext) {
         validated.meetingArea,
         validated.meetingLocation
       )
-      const destinationChanged = JSON.stringify(validated.preferredDestination ?? null) !== JSON.stringify(listing.preferredDestination ?? null)
-      const destination = destinationChanged ? await stageProductDestination(validated.preferredDestination,listing.seller.id) : {}
+      if (
+        validated.title !== listing.title ||
+        validated.description !== listing.description
+      )
+        await preparePublicTextSafety(client, listing.seller.id, [
+          {
+            surface: 'listing_text',
+            subjectKey: `${id.toLowerCase()}:public_text`,
+            text: `${validated.title}\n${validated.description}`,
+          },
+        ])
+      const destinationChanged =
+        JSON.stringify(validated.preferredDestination ?? null) !==
+        JSON.stringify(listing.preferredDestination ?? null)
+      const destination = destinationChanged
+        ? await stageProductDestination(
+            validated.preferredDestination,
+            listing.seller.id
+          )
+        : {}
       const { data, error } = await client
         .from('listings')
         .update({
@@ -648,7 +696,8 @@ export function createSupabaseListingsRepository(context: MarketplaceContext) {
             meeting_location_detail: validated.meetingLocationDetail ?? null,
             estimated_delivery_fee_cents:
               validated.estimatedDeliveryFeeCents ?? 0,
-            preferred_delivery_method: validated.preferredDeliveryMethod ?? null,
+            preferred_delivery_method:
+              validated.preferredDeliveryMethod ?? null,
           }),
         })
         .eq('id', id)
@@ -661,7 +710,7 @@ export function createSupabaseListingsRepository(context: MarketplaceContext) {
           404
         )
       return {
-        ...await withOwnerDestination(toListing(data)),
+        ...(await withOwnerDestination(toListing(data))),
         ...(listing.listingChannel === 'shop' ? { shop: listing.shop } : {}),
       }
     },
@@ -679,7 +728,15 @@ export function createSupabaseListingsRepository(context: MarketplaceContext) {
       if (!data) throw new ListingApiError('Listing not found.', 404)
       return {
         ...toListing(data),
-        ...(listing.listingChannel === 'shop' ? { shop: listing.shop } : {}),
+        ...(listing.listingChannel === 'shop'
+          ? {
+              shop: listing.shop,
+              inventory: listing.inventory
+                ? { ...listing.inventory, listingStatus: 'sold' as const }
+                : undefined,
+              inventoryStatus: listing.inventoryStatus,
+            }
+          : {}),
       }
     },
     async deleteListing(id: string) {

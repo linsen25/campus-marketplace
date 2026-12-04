@@ -1,0 +1,40 @@
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const ts = require('typescript')
+const Module = require('node:module')
+const root = path.resolve(__dirname, '..')
+const file = path.join(root, 'types/review.ts')
+const m = new Module(file, module)
+m._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, file)
+const { reviewTagChoices, reviewQuickTagsAllowed, reviewSubjectGroup } = m.exports
+assert.equal(reviewSubjectGroup('resale_seller'), 'seller')
+assert.equal(reviewSubjectGroup('shop'), 'shop')
+assert.equal(reviewSubjectGroup('shop_product'), 'product')
+assert.equal(reviewSubjectGroup('resale_product'), 'product')
+const composer = fs.readFileSync(path.join(root, 'components/home/review-composer.tsx'), 'utf8')
+assert.match(composer, /import \{[^}]*reviewSubjectGroup[^}]*\} from '@\/types\/review'/)
+assert.match(composer, /const stepLabel = .*reviewSubjectGroup\(item.subjectType\)/)
+assert.doesNotMatch(composer, /\bgroup\(/)
+const step = composer.match(/const stepLabel = \(item: ReviewSection\) => ([^\r\n]+)/)
+assert(step)
+const label = new Function('reviewSubjectGroup', 'item', 'return ' + step[1]).bind(null, reviewSubjectGroup)
+for (const [subjectType, expected] of [['resale_seller','User'],['shop','Shop'],['shop_product','Product'],['resale_product','Product']]) assert.equal(label({subjectType}), expected)
+console.log('PASS review step label regression: all four subjects')
+for (const subject of ['resale_seller','shop','shop_product','resale_product']) {
+  for (let rating=1; rating<=10; rating++) {
+    for (const mode of [undefined,'delivery','on_campus']) {
+      const tags = reviewTagChoices(subject,rating,mode)
+      assert(reviewQuickTagsAllowed(subject,rating,tags))
+      assert(reviewQuickTagsAllowed(subject,rating,[]))
+      assert(!reviewQuickTagsAllowed(subject,rating,['arbitrary public text']))
+      assert(!reviewQuickTagsAllowed(subject,rating,[tags[0],tags[0]]))
+    }
+  }
+}
+assert(!reviewQuickTagsAllowed('shop_product',10,['Fast Delivery']))
+assert(!reviewQuickTagsAllowed('shop',1,['Great Service']))
+assert(reviewQuickTagsAllowed('shop',10,['Great Service','Fast Delivery']))
+const api=fs.readFileSync(path.join(root,'pages/api/orders/[orderId]/review.ts'),'utf8')
+assert.match(api,/reviewQuickTagsAllowed\(reviewSubject, ratingUnits, quickTags\)/)
+console.log('PASS shared fixed tag policy: 120 UI combinations, unknown/duplicate/wrong band/product tags denied; API static wiring only')

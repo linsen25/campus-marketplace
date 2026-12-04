@@ -4,9 +4,9 @@ import Head from 'next/head'
 import { Container } from '@/components/container/container'
 import { BackButton } from '@/components/listings/back-button'
 import { ListingForm } from '@/components/listings/listing-form'
-import { getListing, getMyListings } from '@/lib/listings-api'
 import { marketplaceAuthEntry } from '@/lib/marketplace-auth'
 import { getMarketplaceSession } from '@/lib/server/marketplace-auth'
+import { createSupabaseListingsRepository } from '@/lib/server/supabase-listings-repository'
 import type { Listing } from '@/types/listing'
 
 type EditListingPageProps = { listing: Listing }
@@ -33,9 +33,7 @@ export default function EditListingPage({ listing }: EditListingPageProps) {
   )
 }
 
-export const getServerSideProps: GetServerSideProps<
-  EditListingPageProps
-> = async ({ params, req, res }) => {
+export const getServerSideProps: GetServerSideProps<EditListingPageProps & { __uuMarketplaceActor: string }> = async ({ params, req, res }) => {
   const seller = await getMarketplaceSession({ req, res })
   if (!seller)
     return {
@@ -45,9 +43,10 @@ export const getServerSideProps: GetServerSideProps<
       },
     }
   if (typeof params?.id !== 'string') return { notFound: true }
-  const listing = await getListing(params.id, { req, res })
+  const repository = createSupabaseListingsRepository({ req, res })
+  const listing = await repository.getListing(params.id)
   if (!listing) return { notFound: true }
-  const mine = await getMyListings({ req, res })
+  const mine = await repository.getMyListings()
   if (!mine.some((item) => item.id === listing.id)) return { notFound: true }
-  return { props: { listing } }
+  return { props: { __uuMarketplaceActor: seller.id, listing } }
 }

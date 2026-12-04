@@ -3,6 +3,9 @@ import { ListingDetailLoading } from '@/components/ui/data-loading-skeletons'
 import type { GetServerSideProps } from 'next'
 import Head from 'next/head'
 
+import { marketplaceAuthEntry } from '@/lib/marketplace-auth'
+import { getMarketplaceSession } from '@/lib/server/marketplace-auth'
+
 import { Container } from '@/components/container/container'
 import { BackButton } from '@/components/listings/back-button'
 import { useMarketplaceSession } from '@/components/listings/marketplace-session'
@@ -12,9 +15,9 @@ import { ProductImage } from '@/components/product/product-image'
 import { usePublicShopRead } from '@/hooks/use-public-shop-read'
 import { listingCategories, listingConditions } from '@/lib/listing-metadata'
 import { ListingApiError } from '@/lib/listing-validation'
-import { getListing } from '@/lib/listings-api'
 import { readPublicShopListing } from '@/lib/public-shop-api'
 import type { Listing } from '@/types/listing'
+import { createSupabaseListingsRepository } from '@/lib/server/supabase-listings-repository'
 import { formatListingPrice } from '@/utils/format-listing-price'
 import { Button } from '@ui/button/button'
 
@@ -174,32 +177,35 @@ function ListingContent({ listing, error }: ListingPageProps) {
   )
 }
 
-export const getServerSideProps: GetServerSideProps<ListingPageProps> = async ({
+export const getServerSideProps: GetServerSideProps<ListingPageProps & { __uuMarketplaceActor: string }> = async ({
   params,
   req,
   res,
+  resolvedUrl,
 }) => {
   res.setHeader('Cache-Control', 'private, no-store, max-age=0')
+  const sellerSession = await getMarketplaceSession({ req, res })
+  if (!sellerSession) return { redirect: { destination: marketplaceAuthEntry(resolvedUrl), permanent: false } }
   const id = params?.id
   if (typeof id !== 'string') return { notFound: true }
   let listing: Listing | null
   try {
-    listing = await getListing(id, { req, res })
+    listing = await createSupabaseListingsRepository({ req, res }).getListing(id)
   } catch (error) {
     if (
       error instanceof ListingApiError &&
       error.message === 'This shop is temporarily unavailable.'
     )
-      return { props: { listing: null, error: error.message } }
+      return { props: { __uuMarketplaceActor: sellerSession.id, listing: null, error: error.message } }
     // eslint-disable-next-line no-param-reassign -- Set the HTTP status for the SSR error page.
     res.statusCode = 503
     return {
-      props: {
+      props: { __uuMarketplaceActor: sellerSession.id,
         listing: null,
         error: 'Marketplace unavailable. Check Supabase setup and try again.',
       },
     }
   }
   if (!listing) return { notFound: true }
-  return { props: { listing } }
+  return { props: { __uuMarketplaceActor: sellerSession.id, listing } }
 }

@@ -6,11 +6,11 @@ import { BackButton } from '@/components/listings/back-button'
 import { PublishedListingCard } from '@/components/listings/published-listing-card'
 import {
   deleteListing,
-  getMyListings,
   markListingSold,
 } from '@/lib/listings-api'
 import { marketplaceAuthEntry } from '@/lib/marketplace-auth'
 import { getMarketplaceSession } from '@/lib/server/marketplace-auth'
+import { createSupabaseListingsRepository } from '@/lib/server/supabase-listings-repository'
 import type { Listing } from '@/types/listing'
 import { Button } from '@ui/button/button'
 import { Link } from '@ui/link/link'
@@ -162,9 +162,7 @@ export default function MyListingsPage({
   )
 }
 
-export const getServerSideProps: GetServerSideProps<
-  MyListingsPageProps
-> = async (context) => {
+export const getServerSideProps: GetServerSideProps<MyListingsPageProps & { __uuMarketplaceActor: string }> = async (context) => {
   const seller = await getMarketplaceSession(context)
   if (!seller)
     return {
@@ -173,5 +171,10 @@ export const getServerSideProps: GetServerSideProps<
         permanent: false,
       },
     }
-  return { props: { listings: await getMyListings(context) } }
+  return {
+    props: {
+      __uuMarketplaceActor: seller.id,
+      listings: await createSupabaseListingsRepository(context).getMyListings(),
+    },
+  }
 }

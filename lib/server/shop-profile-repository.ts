@@ -2,12 +2,16 @@ import { createHash } from 'crypto'
 
 import { ListingApiError } from '@/lib/listing-validation'
 import { requireMarketplaceUser } from '@/lib/server/marketplace-auth'
+import { preparePublicTextSafety } from '@/lib/server/content-safety-review-write'
 import {
   validateCreateShopProfile,
   validateShopProfilePatch,
 } from '@/lib/shop-profile'
 import { createMarketplaceClient } from '@/lib/supabase/server'
-import type { MarketplaceContext } from '@/lib/supabase/server'
+import type {
+  MarketplaceClient,
+  MarketplaceContext,
+} from '@/lib/supabase/server'
 import type { OwnerShop } from '@/types/shop'
 
 type ShopProfileRow = {
@@ -26,6 +30,34 @@ const selection =
   'id,owner_id,name,category,description,about,tags,logo_path,created_at,updated_at'
 const legacySelection =
   'id,owner_id,name,category,description,created_at,updated_at'
+
+/**
+ * This must stay byte-for-byte aligned with
+ * `guard_shop_profile_content_safety` in the forward migration. A Shop's
+ * category is enumerated; public free text is its name, description, and
+ * optional About copy.
+ */
+function publicShopText(input: {
+  name: string
+  description: string
+  about?: string | null
+}) {
+  return `${input.name}\n${input.description}\n${input.about ?? ''}`
+}
+
+async function prepareShopProfileSafety(
+  client: MarketplaceClient,
+  ownerId: string,
+  input: { name: string; description: string; about?: string | null }
+) {
+  await preparePublicTextSafety(client, ownerId, [
+    {
+      surface: 'shop_text',
+      subjectKey: `${ownerId.toLowerCase()}:shop-profile`,
+      text: publicShopText(input),
+    },
+  ])
+}
 
 /** Opaque validator; retain PostgreSQL's full timestamp string, never Date.parse. */
 export function ownerShopETag(shop: OwnerShop): string {
@@ -109,8 +141,9 @@ export function createShopProfileRepository(context: MarketplaceContext) {
   }
   return {
     async createOwnShop(input: unknown): Promise<OwnerShop> {
-      await requireMarketplaceUser(client)
+      const user = await requireMarketplaceUser(client)
       const fields = validateCreateShopProfile(input)
+      await prepareShopProfileSafety(client, user.id, fields)
       const { data, error } = await client
         .rpc('marketplace_create_shop', {
           p_input: {
@@ -134,7 +167,7 @@ export function createShopProfileRepository(context: MarketplaceContext) {
       input: unknown,
       actionId: string
     ): Promise<OwnerShop> {
-      await requireMarketplaceUser(client)
+      const user = await requireMarketplaceUser(client)
       const fields = validateCreateShopProfile(input)
       if (
         !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
@@ -142,6 +175,7 @@ export function createShopProfileRepository(context: MarketplaceContext) {
         )
       )
         throw new ListingApiError('A valid Shop setup action is required.')
+      await prepareShopProfileSafety(client, user.id, fields)
       const { data, error } = await client
         .rpc('marketplace_provision_initial_paid_shop', {
           p_input: fields,
@@ -168,6 +202,11 @@ export function createShopProfileRepository(context: MarketplaceContext) {
       const current = await read(user.id)
       if (!current) throw new ListingApiError('Shop profile not found.', 404)
       const patch = validateShopProfilePatch(input, current)
+      await prepareShopProfileSafety(client, user.id, {
+        name: patch.name ?? current.name,
+        description: patch.description ?? current.description,
+        about: patch.about === undefined ? current.about : patch.about,
+      })
       if (ifMatch !== undefined && !/^"shop-[a-f0-9]{64}"$/.test(ifMatch))
         throw new ListingApiError('Invalid Shop version.')
       if (

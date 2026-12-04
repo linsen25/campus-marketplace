@@ -29,6 +29,8 @@ export type ShopInventory = {
   lowStockThreshold: number
   revision: number
   updatedAt: string
+  /** Authoritative owner-only lifecycle, available after the inventory closure migration. */
+  listingStatus?: ListingStatus
 }
 
 /** Public Shop browsing deliberately exposes only this non-sensitive state. */

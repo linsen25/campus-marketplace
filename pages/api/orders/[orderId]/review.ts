@@ -5,9 +5,11 @@ import {
   requireMarketplaceUser,
   requireSameOriginWrite,
 } from '@/lib/server/marketplace-auth'
+import { prepareReviewText } from '@/lib/server/content-safety-review-write'
 import { createMarketplaceClient } from '@/lib/supabase/server'
 import {
   REVIEW_COMMENT_MAX_LENGTH,
+  reviewQuickTagsAllowed,
   type ReviewSubjectType,
 } from '@/types/review'
 
@@ -50,6 +52,15 @@ function unavailable(error: unknown) {
     )
   if (code === '42501') return new ListingApiError('Review is not permitted for this account.', 403)
   if (code === '23505') return new ListingApiError('This review or photo command conflicts with a previous submission. Refresh the order before retrying.', 409)
+  const message =
+    error && typeof error === 'object' && 'message' in error
+      ? String((error as { message?: unknown }).message)
+      : ''
+  // Receipt enforcement is intentionally fail-closed after its migration is
+  // present.  Expose it as a retryable service outage instead of incorrectly
+  // telling a buyer that an otherwise eligible review is invalid.
+  if (code === '23514' && message === 'Content safety approval is required.')
+    return new ListingApiError('Content safety service is temporarily unavailable. Please retry.', 503)
   if (code === '23514' || code === '22P02') return new ListingApiError('Review or photo submission is invalid or no longer eligible. Check your selection and retry.', 400)
   return error
 }
@@ -73,9 +84,11 @@ function parseReview(body: Record<string, unknown>) {
     )
   )
     throw new ListingApiError('Choose valid review tags.')
-  const quickTags = body.quickTags as string[]
+  const quickTags = (body.quickTags as string[]).map(tag => tag.trim())
+  if (!reviewQuickTagsAllowed(reviewSubject, ratingUnits, quickTags))
+    throw new ListingApiError('Choose valid review tags.')
   const actionId = uuid(body.actionId, 'review action ID')
-  return { subjectType: reviewSubject, ratingUnits, comment, quickTags: quickTags.map((tag: string) => tag.trim()), actionId }
+  return { subjectType: reviewSubject, ratingUnits, comment, quickTags, actionId }
 }
 
 export default async function handler(
@@ -86,7 +99,7 @@ export default async function handler(
   try {
     const orderId = uuid(req.query.orderId, 'order ID')
     const client = createMarketplaceClient({ req, res })
-    await requireMarketplaceUser(client)
+    const user = await requireMarketplaceUser(client)
     if (req.method === 'GET') {
       const reviewSubject = subject(req.query.subjectType)
       const { data, error } = await client.rpc(
@@ -117,6 +130,7 @@ export default async function handler(
           throw new ListingApiError('Choose one to six review photos.')
         if ('photoCount' in body && process.env.UU_REVIEW_PHOTOS_ENABLED !== '1')
           throw new ListingApiError('Review photo submission is not enabled.', 503)
+        await prepareReviewText(client, user.id, orderId, [service, product])
         const { data, error } = 'photoCount' in body
           ? await client.rpc('marketplace_submit_order_review_with_photos', { ...args, p_photo_count: body.photoCount })
           : await client.rpc('marketplace_submit_order_review_pair', args)
@@ -133,6 +147,7 @@ export default async function handler(
           throw new ListingApiError('Choose one to six review photos.')
         if (process.env.UU_REVIEW_PHOTOS_ENABLED !== '1')
           throw new ListingApiError('Review photo submission is not enabled.', 503)
+        await prepareReviewText(client, user.id, orderId, [{ subjectType: reviewSubject, ratingUnits, comment, quickTags, actionId }])
         const { data, error } = await client.rpc('marketplace_submit_remaining_product_review_with_photos', {
           p_order_id: orderId,
           p_product: { subjectType: reviewSubject, ratingUnits, comment, quickTags, actionId },
@@ -143,6 +158,7 @@ export default async function handler(
           throw new ListingApiError('Review submission is unavailable.', 503)
         return res.status(200).json(data)
       }
+      await prepareReviewText(client, user.id, orderId, [{ subjectType: reviewSubject, ratingUnits, comment, quickTags, actionId }])
       const { data, error } = await client.rpc(
         'marketplace_submit_order_review',
         {

@@ -5,6 +5,7 @@ import {
   requireMarketplaceUser,
   requireSameOriginWrite,
 } from '@/lib/server/marketplace-auth'
+import { prepareReviewReply } from '@/lib/server/content-safety-review-write'
 import { createMarketplaceClient } from '@/lib/supabase/server'
 
 const uuid =
@@ -32,17 +33,20 @@ export default async function handler(
     )
       throw new ListingApiError('Reply must be between 1 and 500 characters.')
     const client = createMarketplaceClient({ req, res })
-    await requireMarketplaceUser(client)
+    const user = await requireMarketplaceUser(client)
+    await prepareReviewReply(client, user.id, reviewId, reply.trim())
     const { data, error } = await client.rpc(
       'marketplace_submit_review_reply',
       { p_review_id: reviewId, p_reply: reply.trim() }
     )
     if (error)
       throw new ListingApiError(
-        error.code === '23505'
+        error.code === '23514' && error.message === 'Content safety approval is required.'
+          ? 'Content safety service is temporarily unavailable. Please retry.'
+          : error.code === '23505'
           ? 'A reply has already been submitted.'
           : 'Unable to submit review reply.',
-        error.code === '42501' ? 403 : 409
+        error.code === '42501' ? 403 : error.code === '23514' ? 503 : 409
       )
     return res.status(200).json(data)
   } catch (error) {
